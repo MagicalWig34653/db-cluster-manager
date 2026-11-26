@@ -90,6 +90,9 @@ func (r SSHRunner) Run(ctx context.Context, h Host, cred Credential, command, st
 	}
 	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", address)
 	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		return "", fmt.Errorf("provision: SSH dial failed")
 	}
 	defer conn.Close()

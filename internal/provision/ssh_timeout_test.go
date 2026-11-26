@@ -110,3 +110,28 @@ func TestSSHRunnerBoundsHandshakeAndSession(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHRunnerReportsCancellationDuringDial(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	host, portText, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portText)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = (SSHRunner{Port: port, Timeout: time.Minute}).Run(ctx, Host{Address: host, User: "u"}, Credential{
+		Password: "test", KnownHosts: knownhosts.Line([]string{ln.Addr().String()}, signer.PublicKey())}, "true", "")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("lost cancellation during dial: %v", err)
+	}
+}
