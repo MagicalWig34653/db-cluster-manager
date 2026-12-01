@@ -42,7 +42,9 @@ export function validatePatchGroup(id: string, name: string): MessageKey[] {
 
 /** A copy of the policy with the documented defaults filled in, so every select shows the effective value. */
 export function editablePatchPolicy(p: PatchPolicy = {}): PatchPolicy {
-	return { ...structuredClone(p), mode: p.mode ?? 'report_only', containerRuntime: p.containerRuntime ?? 'report_only', reboot: p.reboot ?? 'never', windows: structuredClone(p.windows ?? []) };
+	// JSON copy: the policy is plain data, and structuredClone throws on Svelte state proxies.
+	const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+	return { ...copy(p), mode: p.mode ?? 'report_only', containerRuntime: p.containerRuntime ?? 'report_only', reboot: p.reboot ?? 'never', windows: copy(p.windows ?? []) };
 }
 
 /** The request body: empty optional fields are left out (an emptied number input reads as null). */

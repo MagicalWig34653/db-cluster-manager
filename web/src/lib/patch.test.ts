@@ -108,3 +108,13 @@ describe('patch groups and policy', () => {
 		await expect(client.savePatchPolicy({})).rejects.toMatchObject({ kind: 'forbidden', status: 403 });
 	});
 });
+
+describe('editablePatchPolicy with reactive state', () => {
+	it('copies a policy that is a Svelte state proxy (structuredClone throws on proxies)', () => {
+		const proxied = new Proxy({ mode: 'approval_required', windows: [{ start: '03:00', durationMinutes: 60 }] } as PatchPolicy, {});
+		const copy = editablePatchPolicy(proxied);
+		expect(copy.windows).toEqual([{ start: '03:00', durationMinutes: 60 }]);
+		expect(copy.containerRuntime).toBe('report_only');
+		expect(copy.windows).not.toBe(proxied.windows);
+	});
+});
