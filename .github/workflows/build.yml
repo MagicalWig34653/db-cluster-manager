@@ -87,6 +87,15 @@ jobs:
       - name: Test frontend
         working-directory: web
         run: npm test
+      # Browser E2E against the development mock backend; once is enough.
+      - name: Install E2E browser
+        if: matrix.arch == 'amd64'
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Test frontend in a browser
+        if: matrix.arch == 'amd64'
+        working-directory: web
+        run: npm run test:e2e
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       # OCI outputs retain attestations without registry access or a push.
       - name: Build manager and agent image

@@ -1,8 +1,19 @@
 # Current status
 
-Updated: 2026-11-02.
+Updated: 2026-12-02.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
+
+## UI views: restic source edit/restore, engine-guard details, agent runtimes (2026-12-02; browser E2E against the mock backend)
+
+New in the UI, all behind their existing module pages (`host-backups`, `patch`; the host runtime panel is on `/hosts`), German and English:
+
+- **Host backups** (`/host-backups`): "Edit" opens a form for name, paths, excludes, repository, schedule and check subset (`PUT /host-sources/{id}`; kind, host and transport are shown fixed). The password is write-only: the field starts empty and is only sent when typed; empty keeps the stored secret (manager behavior, `host_sources.go`). "Restore" plans a restore of a snapshot ID into a new absolute target path (`POST /host-sources/{id}/restore`) and links the approval-gated operation (`/operations`); nothing runs before the digest approval. Restore is disabled while no agent runtime reports restic and absent for external SSH-plan sources. Client checks mirror the manager (name, absolute paths, five-field cron, subset percent, snapshot ID, absolute target).
+- **Engine guard** (`/patch`, plan table): "Guard details" on a container-runtime plan shows allowed/blocked, engine version, the restart note, each of the six checks (probe, docker-info, node-ready, tasks, manager-quorum, live-restore) with passed/failed and detail, the acknowledged Swarm tasks and the version change after an apply. The guard is a snapshot of the last evaluation; `internal/patch/service.go` re-evaluates it at apply and refuses while a check fails, so **Approve stays enabled** and the panel says so.
+- **Agent runtimes** (`/hosts`): "Runtimes" opens the slots of a host (native, container) with certificate state, expiry, capabilities and an inconsistent-report warning; "Revoke certificate" revokes one slot (`POST /hosts/{id}/agents/{runtime}/revoke`) after a confirmation that names the consequence (new enrollment needed, other runtime unaffected).
+- **Defect found and fixed with a test first:** `editablePatchPolicy` used `structuredClone`, which throws on Svelte state proxies, so `/patch` crashed with a 500 in the browser as soon as the groups section rendered (never seen before because the patch module was off in the mock). Now a JSON copy (`patch.test.ts`).
+
+Verified (executed, in `web/`): `npm run test:e2e` 17 Playwright tests (Chromium) passed, written first and red (17 failed on the missing views) before the implementation; every scenario runs in light and dark mode and the screenshots under `web/e2e-results/shots` were inspected (error frames, badges, checks readable in both); one German-text test. `npm run check` 0 errors, `npm run check:i18n` passed, `npm test` 280 tests passed (new `hostsource.test.ts`, patch proxy regression), `npm run build`, `go test -count=1 -p 2 ./...` all packages ok. Not verified: the views against a real manager (the E2E drives the development mock that replays `api/openapi.yaml`; the `PUT` body and the restore request follow the contract), real restic snapshots (there is no snapshot listing endpoint, so the snapshot ID is typed), creating and deleting sources, proposing an engine plan with acknowledged tasks from the UI, role-dependent hiding of buttons. CI runs the browser E2E once (amd64 job).
 
 ## Review corrections (2026-11-17; static inspection only, not executed)
 

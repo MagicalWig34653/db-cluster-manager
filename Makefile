@@ -17,6 +17,9 @@ test: ## Run Go and frontend tests
 	go test ./...
 	cd web && npm test
 
+test-e2e: ## Browser E2E of the UI views against the mock backend (needs: cd web && npx playwright install chromium)
+	cd web && npm run test:e2e
+
 check: ## Static checks and documentation check
 	gofmt -l . | (! grep .)
 	go vet ./...
