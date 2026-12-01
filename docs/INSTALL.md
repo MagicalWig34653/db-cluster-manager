@@ -4,19 +4,20 @@ title: Installation and packaging
 
 # Installation and packaging
 
-Technical guide for installing the manager. The arm64 manager image and single-instance stack ran on lab VMs in [E7](../tests/p0/results/e7-stack-deploy.md); the whole path below, including backups and a point-in-time restore, was followed by a reader who used only this page and the linked guides in [E16](../tests/p0/results/e16-install-walkthrough.md) (three lab VMs, arm64, Docker 29.9.2). Native amd64 deployment, Compose, the new three-service HA stack and the updated CI/release workflows remain unverified. Static deployment checks do not prove image builds or runtime compatibility. No release image or signature exists yet; manager configuration backup has no scheduler or API.
+Technical guide for installing the manager. The arm64 manager image and single-instance stack ran on lab VMs in [E7](../tests/p0/results/e7-stack-deploy.md); the whole path below, including backups and a point-in-time restore, was followed by a reader who used only this page and the linked guides in [E16](../tests/p0/results/e16-install-walkthrough.md) (three lab VMs, arm64, Docker 29.9.2). The three-service HA stack ran on lab Swarms in [E9](../tests/p0/results/e9-ha-proxy-writer.md) and [E12](../tests/p0/results/e12-recovery-autofailover-rolling.md) through test scripts, and its install steps were followed by hand in the [independent walkthrough](INSTALL-WALKTHROUGH.md). Native amd64 deployment, Compose and the updated CI/release workflows remain unverified. Static deployment checks do not prove image builds or runtime compatibility. No release image or signature exists yet; manager configuration backup has no scheduler or API.
 
 ## Before you start
 
-- **A Docker Swarm that you own**, at least three nodes for a three-node Galera cluster (the manager does not create the Swarm): `docker swarm init --advertise-addr <ip>` on the first node, then `docker swarm join` on the others (as managers if you want a redundant Swarm). Docker 29.x with Buildx (`docker buildx version`) on the node that builds the images.
+- **A Docker Swarm that you own**, at least three nodes for a three-node Galera cluster (the manager does not create the Swarm): `docker swarm init --advertise-addr <ip>` on the first node, then on each other node the `docker swarm join ...` command that `docker swarm join-token manager` (or `worker`) prints on the first node (managers if you want a redundant Swarm; the HA stack needs three managers). Docker 29.x with Buildx (`docker buildx version`) on the node that builds the images.
 - **The repository** (a `git clone` or an unpacked source archive) on the node where you build the images and deploy the stack: the commands below use `deploy/Dockerfile`, `deploy/Dockerfile.jobs` and `deploy/stack.yaml` from it. There is no release image yet.
+- **Rootful Docker.** The stacks mount `/var/run/docker.sock` and rely on Swarm's host networking; rootless Docker (for example the default of Lima's `docker` template) is not supported. The lab enabled the system daemon instead.
 - **Docker access.** The commands assume your user may run `docker` (group `docker`). With `sudo`, environment variables are dropped: write `sudo env DBCM_MANAGER_NODE=... docker stack deploy ...` (step 5), not `VAR=... sudo docker ...`.
 - **Internet access** from every node to pull the database image, or a registry/`docker save | docker load` path (the manager never pulls images).
 - **Names you will reuse.** Choose the installation ID (`-installation`, for example `prod1`) once: the secrets, networks and the agent service are all named after it.
 
 ## What the manager does today
 
-Without a configuration the image serves only the web UI, `GET /api/v1/health` and `GET /api/v1/version`, stores no state and has no Docker access (prototype mode). `deploy/stack.yaml` and `deploy/compose.yaml` start **managed mode**: they require a configuration file (from `manager init`), mount a data volume and the local Docker socket, and pin the manager to one Swarm manager node ([ADR 0014](decisions/0014-manager-container-docker-access.md)). Configuration fields are documented in the header of `cmd/manager/main.go`; unknown fields are rejected.
+Without a configuration the image serves only the web UI, `GET /api/v1/health` and `GET /api/v1/version`, stores no state and has no Docker access (prototype mode). `deploy/stack.yaml` and `deploy/compose.yaml` start **managed mode**: they require a configuration file (from `manager init`), mount a data volume and the local Docker socket, and pin the manager to one Swarm manager node ([ADR 0014](decisions/0014-manager-container-docker-access.md)). Configuration fields are documented in the [configuration reference](guides/en/12-configuration-reference.md); unknown fields are rejected.
 
 ## Artifacts
 
@@ -106,7 +107,7 @@ Lab E4 ([results](../tests/p0/results/e4-manager-galera.md)) ran the manager as 
      "prefix": "<inst>", "addressing_style": "path", "access_key": "...", "secret_key": "...", "ca_pem": "-----BEGIN CERTIFICATE-----\n..."}}
    ```
 
-   The bucket must already exist; the manager does not create it. Object names are `<prefix><cluster id>-<backup id>...` (the prefix is concatenated without a slash).
+   `ca_pem` is the whole PEM file as one JSON string with `\n` for line breaks; `jq -Rs . ca.pem` prints it in that form. The bucket must already exist; the manager does not create it. Object names are `<prefix><cluster id>-<backup id>...` (the prefix is concatenated without a slash).
 3. **Copy targets** (optional, for `POST /clusters/{id}/backup-copies`): add `"targets": {"<name>": "<path of a backend file inside the manager container>"}` below `manager.backup`. The manager itself writes these, so `{"type": "local", "dir": "/var/lib/dbcm/copies"}` (in the manager data volume) works.
 4. **Mount the secrets into the manager.** Work on a copy of `deploy/stack.yaml`. Uncomment **both** the service-level `secrets:` block (below `configs:`, six lines) and the top-level `secrets:` block (at the end, four lines) and keep the YAML indentation: the service-level `secrets:` sits under `manager:` (4 spaces), `- source: backend` 6 spaces, its fields 8 spaces; the top-level `secrets:` has no indentation and `backend:` 2 spaces. Add one entry per extra target (`target: dbcm-target-<name>.json`, uid/gid 65532, mode 0400). Deploy this copy with a new config name and `DBCM_BACKEND_SECRET=<installation secret name of the backend, e.g. dbcm-<inst>-backend>`; the secret must have been created before the deploy.
 5. Create the recovery-key secret from the file `init` wrote and the inspection network; keep a copy of the recovery key outside the Swarm.
@@ -117,20 +118,39 @@ Check the chain before trusting it: start a backup on the Backups page ("Start b
 
 Needs the **Binary log** option at cluster creation (step 8) and the backup chain above. Order of operations, each as a button on the Backups page ([guide 5](guides/en/05-backup-restore.md)): backup now, later "Archive binary log now" (or the archive schedule in the backup policy), then "Point in time" in the restore wizard with the time in **UTC**. The archive run closes the open binary log file, so a time shortly before the run is covered. Compare the restored instance with what you wrote before the chosen time (E16).
 
-## Three-replica HA stack (static checks and in-process tests only)
+## Three-replica HA stack [ran on lab Swarms, E9 and E12]
 
-[`deploy/stack-ha.yaml`](../deploy/stack-ha.yaml) contains three services, one per Swarm manager node, with separate configs and local volumes, pinned hostnames, stop-first updates, host networking and the socket guard from [ADR 0014](decisions/0014-manager-container-docker-access.md). Lab E4 re-run B2 exercised three replicas as **plain processes**, including leader SIGKILLs ([results](../tests/p0/results/e4-rerun-B2.md)); this stack ran on a three-manager lab Swarm in E9 (2026-10-26: election, forwarding, peer mTLS, leader kill, node drain; [results](../tests/p0/results/e9-ha-proxy-writer.md)). Not covered there: rolling update, loss of two replicas, certificate renewal, the backend secret. The impostor test needed the peer bundle placed in each volume by hand (step 2) and a TLS front for the loopback API when proxies coordinate over HTTPS (E9 used socat on :8443). Use only an owned lab Swarm after the fake-only checks have passed. Each host must be a Swarm manager and must have the same numeric Docker socket group ID; otherwise set the task group correctly per host rather than weakening socket permissions.
+[`deploy/stack-ha.yaml`](../deploy/stack-ha.yaml) contains three services, one per Swarm manager node, with separate configs and local volumes, pinned hostnames, stop-first updates, host networking and the socket guard from [ADR 0014](decisions/0014-manager-container-docker-access.md). Lab E4 re-run B2 exercised three replicas as **plain processes**, including leader SIGKILLs ([results](../tests/p0/results/e4-rerun-B2.md)); this stack ran on three-manager lab Swarms in E9 (2026-10-26: election, forwarding, peer mTLS, leader kill, node drain; [results](../tests/p0/results/e9-ha-proxy-writer.md)) and E12 (2026-10-28/29: rolling image update, certificate renewal at start; [results](../tests/p0/results/e12-recovery-autofailover-rolling.md)), both driven by test scripts. Not covered: loss of two replicas, renewal of a running replica by the 12-hourly check, the backend secret. A TLS front for the loopback API is needed when proxies coordinate over HTTPS (E9 used socat on :8443). Each host must be a Swarm manager and must have the same numeric Docker socket group ID (`stat -c %g /var/run/docker.sock` on each); otherwise set the task group correctly per host rather than weakening socket permissions. The [independent walkthrough](INSTALL-WALKTHROUGH.md) lists what an operator following only this page ran into.
 
-1. Generate one config per replica with the same installation ID, RP ID, origin, peer list and backup recovery public key. For replica N: `manager init -rp-id <ui-host> -manager-addr <node-N-address> -installation <id> -node-id manager-N -peers manager-1=<addr1>:7445,manager-2=<addr2>:7445,manager-3=<addr3>:7445 -out manager-N.json`. The HA output sets `keyring: true`, peer mTLS, `apiForwardBind` on `<addrN>:7447`, each `peers[].apiAddress`, and certificate renewal. Ports 7445 and 7447 must be reachable among the three manager nodes; 7444 is the agent enrollment endpoint. The public API remains loopback on 8080 and needs a TLS proxy on each node or a load balancer. Requests sent to a follower are forwarded once over peer mTLS. On a leader change or an uncertain write outcome, the follower returns 503; the client must inspect operation state before retrying.
-2. Run `DBCM_PEER_CA_PASSPHRASE=... manager -issue-peer-certs <dir> -installation <id> -peer-ids manager-1,manager-2,manager-3`. Keep the original sealed CA and passphrase outside the cluster as recovery copies. On **each** node, initialize its local manager volume's `/var/lib/dbcm/peer/peer-bundle.pem` from `<dir>/manager-N/peer-bundle.pem`, owned by uid 65532 with mode 0600. The bundle contains that replica's leaf chain and private key. Never copy one replica's bundle to another node.
-3. Create external Swarm secrets for `<dir>/ca.pem`, `<dir>/ca.sealed` and a file containing the CA passphrase, and set `DBCM_PEER_CA_NAME`, `DBCM_PEER_CA_SEALED_NAME`, `DBCM_PEER_CA_PASSPHRASE_NAME`. The stack mounts them read-only at `/run/secrets/dbcm-peer-ca.pem`, `/run/secrets/dbcm-peer-ca-sealed`, `/run/secrets/dbcm-peer-ca-passphrase`. **This opts into online custody of the peer CA on every manager node:** compromise of one node and its mounted passphrase can issue peer identities. Restrict access to the three manager nodes, rotate the CA after compromise, and keep the external recovery copy separate. If this risk is unacceptable, omit `peerTLS.renew` and renew manually before expiry; the stack's default HA configuration expects the three secrets.
-4. Create three external configs from `manager-N.json`. With `manager init -backup`, also add the backend secret to the shared secret list in `stack-ha.yaml` (target `dbcm-backend.json`, uid/gid 65532, mode 0400) and its external declaration; the unmodified HA stack serves configurations without a backend. Set `DBCM_CONFIG_NAME_1..3`, three distinct `DBCM_MANAGER_NODE_1..3`, `DBCM_DOCKER_GID`, and `DBCM_IMAGE`; then deploy with `docker stack deploy -c deploy/stack-ha.yaml dbcm`. Check all three service task locations, then register the other replicas' data-key recipients with `manager -print-replica-key` and `PUT /api/v1/settings/replicas/{id}/data-key-recipient` as in the [operator runbook](guides/en/11-operator-runbook.md#5-replicas-key-ring-and-peer-certificates). Until registration, those replicas cannot lead.
+1. Generate one config per replica with the same installation ID, RP ID, origin, peer list and backup recovery public key. For replica N: `manager init -rp-id <ui-host> -manager-addr <node-N-address> -installation <id> -node-id manager-N -peers manager-1=<addr1>:7445,manager-2=<addr2>:7445,manager-3=<addr3>:7445 -out manager-N.json` (from the image: `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" db-cluster-manager:local init ... -out /out/manager-N.json`). With backups, give replica 1 `-backup -recovery-key-out recovery.key` and replicas 2 and 3 `-backup -recipient-key "$(jq -r .manager.settings.backup.recipientKey manager-1.json)"`, so all three share one recovery key. Every run prints the full instruction list; create the secrets and networks it names **once** (Swarm secrets are cluster-wide, a second `docker secret create` fails with "already exists"). The HA output sets `keyring: true`, peer mTLS, `apiForwardBind` on `<addrN>:7447`, each `peers[].apiAddress`, and certificate renewal. Ports 7445 and 7447 must be reachable among the three manager nodes; 7444 is the agent enrollment endpoint. The public API remains loopback on 8080 and needs a TLS proxy on each node or a load balancer. Requests sent to a follower are forwarded once over peer mTLS. On a leader change or an uncertain write outcome, the follower returns 503; the client must inspect operation state before retrying.
+2. Choose a CA passphrase of at least 12 characters and keep it in a file, then issue the certificates (from the image; this ran in the walkthrough):
+
+   ```sh
+   umask 077; head -c 24 /dev/urandom | base64 | tr -d '\n' > ca-pass
+   docker run --rm --user "$(id -u):$(id -g)" -e DBCM_PEER_CA_PASSPHRASE="$(cat ca-pass)" \
+     -v "$PWD:/out" db-cluster-manager:local -issue-peer-certs /out/peers -installation <id> -peer-ids manager-1,manager-2,manager-3
+   ```
+
+   This writes `peers/ca.pem`, `peers/ca.sealed` and one directory per replica. Keep `ca.sealed` and `ca-pass` outside the cluster as recovery copies. Before the first deploy, put each replica's bundle into the volume its service will use (stack name `dbcm`: volume `dbcm_manager-data-N` on the node of `DBCM_MANAGER_NODE_N`). The volume is a Docker named volume, not the host directory `/var/lib/dbcm`. Because a volume you pre-fill is no longer initialised from the image, also give its root to uid 65532 (E9 did exactly this). On node N, as root, with `manager-N/peer-bundle.pem` copied to that node:
+
+   ```sh
+   docker volume create dbcm_manager-data-N
+   mp=$(docker volume inspect dbcm_manager-data-N | jq -r '.[0].Mountpoint')
+   install -d -m 0700 "$mp/peer"
+   install -m 0600 peer-bundle.pem "$mp/peer/peer-bundle.pem"
+   chown -R 65532:65532 "$mp"
+   ```
+
+   The bundle contains that replica's leaf chain and private key. Never copy one replica's bundle to another node.
+3. Create external Swarm secrets from `peers/ca.pem`, `peers/ca.sealed` and `ca-pass` (for example `docker secret create dbcm-<id>-peer-ca peers/ca.pem`, `... dbcm-<id>-peer-ca-sealed peers/ca.sealed`, `... dbcm-<id>-peer-ca-pass ca-pass`) and set `DBCM_PEER_CA_NAME`, `DBCM_PEER_CA_SEALED_NAME`, `DBCM_PEER_CA_PASSPHRASE_NAME` to those names. The stack mounts them read-only at `/run/secrets/dbcm-peer-ca.pem`, `/run/secrets/dbcm-peer-ca-sealed`, `/run/secrets/dbcm-peer-ca-passphrase`. **This opts into online custody of the peer CA on every manager node:** compromise of one node and its mounted passphrase can issue peer identities. Restrict access to the three manager nodes, rotate the CA after compromise, and keep the external recovery copy separate. If this risk is unacceptable, omit `peerTLS.renew` and renew manually before expiry; the stack's default HA configuration expects the three secrets.
+4. Create three external configs from `manager-N.json` (`docker config create dbcm-manager-config-manager-N manager-N.json`). With `manager init -backup`, also add the backend secret to the shared secret list in `stack-ha.yaml` (target `dbcm-backend.json`, uid/gid 65532, mode 0400) and its external declaration; the unmodified HA stack serves configurations without a backend. Set `DBCM_CONFIG_NAME_1..3`, three distinct `DBCM_MANAGER_NODE_1..3` (the HOSTNAME column of `docker node ls`), `DBCM_DOCKER_GID`, and `DBCM_IMAGE`; then deploy with `docker stack deploy -c deploy/stack-ha.yaml dbcm`. Check that `docker stack ps dbcm` shows each `dbcm_manager-N` running on its own node, read the setup token from the leader's log (`docker service logs dbcm_manager-N 2>&1 | grep 'setup token'`) and create the administrator as in step 6 of the single-instance path.
+5. Register the other replicas' data-key recipients; until then those replicas cannot lead. On each node print the replica key with `docker exec <container of dbcm_manager-N> /usr/local/bin/manager -print-replica-key -config /etc/dbcm/manager.json`, compare the fingerprint out of band, and enter the public key (`dbcmpk1:...`) in the UI under **Settings > Manager replicas and keyring** (or `PUT /api/v1/settings/replicas/{id}/data-key-recipient`; see the [operator runbook](guides/en/11-operator-runbook.md#5-replicas-key-ring-and-peer-certificates)).
 
 The renewal loop checks on start and every 12 hours, renews within 30 days of expiry, writes a new bundle atomically and uses it on new metastore/API-forwarding handshakes without restart. A failed renewal is logged and retried on the next interval; if the CA or secret is unavailable past expiry, peer communication fails closed. A cert revoked for a removed replica remains denied. Expired serials with recorded `not_after` are compacted by the leader and redistributed; legacy entries without expiry remain until separately resolved. The default runtime still does not expose membership-changing endpoints. Do not turn a single-instance metastore volume into a three-member installation by editing its peer list.
 
 ## Binary install (without containers)
 
-Download the archive for your platform, verify, extract, run:
+No release archive has been published yet, so this section applies only after a first release (until then use `make build` from the repository). Without `-config` the binary starts in prototype mode: UI, health and version only, no state (see "What the manager does today"). Download the archive for your platform, verify, extract, run:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
@@ -138,7 +158,7 @@ tar -xzf db-cluster-manager_<version>_linux_amd64.tar.gz
 ./db-cluster-manager_<version>_linux_amd64/manager -listen 127.0.0.1:8080
 ```
 
-No service unit is provided yet.
+For managed mode add `-config manager.json` (a file from `manager init` whose paths, such as `dataDir` and the `/run/secrets/...` files, exist on this host). No service unit is provided yet.
 
 ## Offline installation
 
@@ -181,6 +201,7 @@ Objects the manager created stay in the Swarm: the agent service `dbcm-agent-<in
 - Go builds use `-trimpath`, CGO disabled, `-ldflags "-s -w -X ...Version -X ...Commit"`. Node dependencies come from `npm ci` and the lockfile.
 - Bit-for-bit reproducibility has not been verified.
 - The [release policy](RELEASING.md) documents version tags, artifacts and verification. The workflow is configured to publish per-binary CycloneDX JSON SBOMs, SHA-256 checksums, BuildKit image SBOM/provenance attestations and keyless cosign signatures for both GHCR image indexes. It has **not run**; no published artifact, signature or attestation is verified. Binary archives have no independent signed provenance attestation. Existing Actions are pinned to commit SHAs and the workflow uses no secret besides `GITHUB_TOKEN`.
+- Build and release Actions reuse the repository's existing commit-SHA pins (not refreshed or independently verified). The release image builds request BuildKit SBOM (`sbom: true`) and provenance (`mode=max`), then keyless cosign signing of the pushed index digest. Their presence and contents must be inspected after a real tag build. No vulnerability scan runs in the release workflow. Only the image publication job has `packages: write` and `id-token: write`; it uses `GITHUB_TOKEN` for GHCR on version-tag pushes after native CI passes.
 
 ## Native manager HTTPS (fakes only)
 
@@ -196,7 +217,17 @@ HTTP; native TLS requires configuring listener ports, external forwarding,
 trust roots and startup grace period. No real deployment of this new mode was
 performed.
 
-- Build and release Actions reuse the repository's existing commit-SHA pins (not refreshed or independently verified in this task). The release image builds request BuildKit SBOM (`sbom: true`) and provenance (`mode=max`), then keyless cosign signing of the pushed index digest. Their presence and contents must be inspected after a real tag build. No vulnerability scan runs in the release workflow. Only the image publication job has `packages: write` and `id-token: write`; it uses `GITHUB_TOKEN` for GHCR on version-tag pushes after native CI passes.
+What a stack change for an imported certificate involves (derived from the
+[walkthrough](INSTALL-WALKTHROUGH.md), where the binary served HTTPS with an
+imported certificate on loopback; **not run in a container**): mount the
+certificate and key as Swarm secrets (uid/gid 65532, mode 0400) and point
+`manager.tls.certFile`/`keyFile` at their `/run/secrets/...` paths; change the
+service `command` to the TLS listen address; and change the healthcheck to
+`-healthcheck -config /etc/dbcm/manager.json -listen <same address>`. The
+shipped healthcheck has no `-config`, speaks plain HTTP and reports
+`unhealthy: status 400` against a TLS listener, so Swarm would restart the
+task. For a private CA the healthcheck also needs the CA in the container's
+trust store (`SSL_CERT_FILE` pointing at a mounted file).
 
 ## Architecture validation and publication
 

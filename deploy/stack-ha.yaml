@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Three pinned manager services, one identity and local volume per Swarm
-# manager node. Static checks only: this layout has never run on Swarm.
+# manager node. Ran on three-manager lab Swarms (E9, E12; arm64, test
+# scripts) and in the INSTALL walkthrough; never on the user's Swarm.
 # ADR 0014: the local Docker socket is root-equivalent. Keep the exact
 # node pins, uid/socket group, read-only root and dropped capabilities.
 version: "3.9"

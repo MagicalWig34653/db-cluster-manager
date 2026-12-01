@@ -247,7 +247,7 @@ All names above are examples. The secret and network names must exist in the Swa
 
 ## Example: replica fragment with keyring and peer TLS
 
-For replica `manager-2` of three, after `manager -issue-peer-certs ./peers -installation inst-1 -peer-ids manager-1,manager-2,manager-3`, copy its `peer-bundle.pem` into the local data volume and mount the sealed CA and passphrase as separate online secrets. See the [HA installation](../../INSTALL.md#three-replica-ha-stack-static-checks-and-in-process-tests-only):
+For replica `manager-2` of three, after `manager -issue-peer-certs ./peers -installation inst-1 -peer-ids manager-1,manager-2,manager-3`, copy its `peer-bundle.pem` into the local data volume and mount the sealed CA and passphrase as separate online secrets. See the [HA installation](../../INSTALL.md#three-replica-ha-stack-ran-on-lab-swarms-e9-and-e12):
 
 ```json
 "manager": {
