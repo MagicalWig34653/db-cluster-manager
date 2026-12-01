@@ -201,7 +201,6 @@ func (s *Scheduler) runOne(ctx context.Context, j *jobState, now time.Time) {
 	defer cancel()
 	ch := make(chan runResult, 1)
 	go func() {
-		defer j.running.Store(false)
 		var r runResult
 		t0 := time.Now()
 		func() {
@@ -213,6 +212,10 @@ func (s *Scheduler) runOne(ctx context.Context, j *jobState, now time.Time) {
 			r.entries, r.err = j.Collector.Collect(cctx, now)
 		}()
 		r.took = time.Since(t0)
+		// Idle before the result is reported: RunDue returns once the result is
+		// consumed, and the next due run must not see this one as still running.
+		// An abandoned (timed out) run keeps the flag until the collector returns.
+		j.running.Store(false)
 		ch <- r
 	}()
 	var r runResult

@@ -522,3 +522,26 @@ func TestSamplesAreAcceptedByTheStore(t *testing.T) {
 		t.Fatalf("append %d/%d: %v", n, len(es), err)
 	}
 }
+
+// RunDue returns after the run is reported; the job must not still count as
+// running then, otherwise the next due run is skipped (seen as a flaky
+// "runs = 3" in CI).
+func TestSchedulerJobIsIdleWhenRunDueReturns(t *testing.T) {
+	clk := &clock{t: t0}
+	var runs atomic.Int32
+	job := Job{Interval: time.Second, Collector: fnCollector{"a", func(_ context.Context, now time.Time) ([]metrics.Entry, error) {
+		runs.Add(1)
+		return one(now), nil
+	}}}
+	s, err := NewScheduler(SchedulerConfig{Sink: &sink{}, Now: clk.Now, Jobs: []Job{job}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 3000; i++ {
+		clk.Add(time.Minute)
+		s.RunDue(context.Background())
+		if got := int(runs.Load()); got != i {
+			t.Fatalf("round %d: runs = %d, the previous run still counted as running", i, got)
+		}
+	}
+}
