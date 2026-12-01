@@ -30,6 +30,16 @@ const plans: Record<string, any> = {
 	'plan-mock-2': { id: 'plan-mock-2', hostId: 'mock-h1', packages: ['openssl', 'tzdata'], securityOnly: false, reboot: false, digest: 'a'.repeat(64), state: 'proposed', createdBy: 'admin', createdAt: ago(10) },
 	'plan-mock-1': { id: 'plan-mock-1', hostId: 'mock-h2', packages: ['curl'], digest: 'b'.repeat(64), state: 'succeeded', createdBy: 'admin', createdAt: ago(1500), finishedAt: ago(1490) }
 };
+const guard = (checks: [string, boolean, string?][], allowed: boolean) => ({
+	allowed, version: '27.0.1', restartNote: 'Restarting the Docker daemon stops every container on this host unless live-restore is on (live-restore: off).',
+	checks: checks.map(([name, ok, detail]) => ({ name, ok, ...(detail ? { detail } : {}) }))
+});
+plans['plan-mock-engine-1'] = { id: 'plan-mock-engine-1', hostId: 'mock-h1', packages: ['docker-ce', 'docker-ce-cli'], digest: 'e'.repeat(64), state: 'proposed', containerRuntime: true, createdBy: 'admin', createdAt: ago(5),
+	acknowledgeTasks: ['shop-db_n1.1', 'shop-db_n2.1'], engineVersionBefore: '27.0.1',
+	engineGuard: guard([['probe', true], ['docker-info', true, 'Swarm active, 3 nodes'], ['node-ready', true], ['tasks', false, '3 tasks would be interrupted: shop-db_n1.1, shop-db_n2.1, proxy.2'], ['manager-quorum', true, '3 of 3 managers reachable'], ['live-restore', false, 'live-restore is off']], false) };
+plans['plan-mock-engine-0'] = { id: 'plan-mock-engine-0', hostId: 'mock-h2', packages: ['docker-ce'], digest: 'f'.repeat(64), state: 'succeeded', containerRuntime: true, executedBy: 'native', createdBy: 'admin', createdAt: ago(4000), finishedAt: ago(3990),
+	engineVersionBefore: '27.0.1', engineVersionAfter: '27.3.1',
+	engineGuard: guard([['probe', true], ['docker-info', true], ['node-ready', true], ['tasks', true, 'no running tasks'], ['manager-quorum', true], ['live-restore', true]], true) };
 let planSeq = 3;
 
 let defaultPolicy: Record<string, unknown> = {};

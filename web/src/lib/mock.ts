@@ -87,8 +87,8 @@ const operations: Record<string, unknown>[] = [
 	{ id: 'mock-op-0', kind: 'mock-unknown-kind', state: 'unknown' }
 ];
 const hosts: Record<string, unknown>[] = [
-	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-1', hostname: 'mock-host-1', role: 'manager', engineVersion: '29.8.0', enrollment: 'enrolled', state: 'ready', availability: 'active', nanoCpus: 4e9, memoryBytes: 16 * GiB, agentIdentity: true, agentVersion: '0.0.0-mock', agents: [{ runtime: 'container', capabilities: ['docker-objects', 'galera-steps'], identity: true }, { runtime: 'native', capabilities: ['patch', 'restic'], identity: true }], agentSeenAt: ago(0) },
-	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-2', hostname: 'mock-host-2', role: 'worker', engineVersion: '29.8.0', enrollment: 'enrolled', state: 'ready', availability: 'active', nanoCpus: 4e9, memoryBytes: 8 * GiB, agentIdentity: true, agentVersion: '0.0.0-mock', agents: [{ runtime: 'container', capabilities: ['docker-objects', 'galera-steps'], identity: true }], agentSeenAt: ago(1), maintenance: { since: ago(5), by: 'mock-admin', reason: 'mock engine update', operations: [], ready: true } },
+	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-1', hostname: 'mock-host-1', role: 'manager', engineVersion: '29.8.0', enrollment: 'enrolled', state: 'ready', availability: 'active', nanoCpus: 4e9, memoryBytes: 16 * GiB, agentIdentity: true, agentVersion: '0.0.0-mock', agents: [{ runtime: 'container', capabilities: ['docker-objects', 'galera-steps'], identity: true, certificateExpiresAt: ago(-60 * 24 * 40) }, { runtime: 'native', capabilities: ['patch', 'restic'], identity: true, certificateExpiresAt: ago(-60 * 24 * 12) }], agentSeenAt: ago(0) },
+	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-2', hostname: 'mock-host-2', role: 'worker', engineVersion: '29.8.0', enrollment: 'enrolled', state: 'ready', availability: 'active', nanoCpus: 4e9, memoryBytes: 8 * GiB, agentIdentity: true, agentVersion: '0.0.0-mock', agents: [{ runtime: 'container', capabilities: ['docker-objects', 'galera-steps'], identity: true, certificateExpiresAt: ago(-60 * 24 * 40) }], agentSeenAt: ago(1), maintenance: { since: ago(5), by: 'mock-admin', reason: 'mock engine update', operations: [], ready: true } },
 	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-3', hostname: 'mock-host-3', enrollment: 'enrolled', state: 'down', availability: 'active', nanoCpus: 2e9, memoryBytes: 4 * GiB, agentIdentity: true, agentVersion: '0.0.0-mock', agentSeenAt: ago(45) },
 	{ swarm: 'mock-swarm-a', nodeId: 'mock-host-4', hostname: 'mock-host-4', enrollment: 'discovered', state: 'ready', availability: 'active' }
 ];
@@ -438,6 +438,8 @@ export const mockFetch: typeof fetch = async (input, init) => {
 	} catch {
 		// ignore
 	}
+	// Mutating calls are recorded for the browser E2E (e2e/): window.__mockCalls.
+	if (method !== 'GET') ((globalThis as any).__mockCalls ??= []).push({ method, path: url.pathname, body: parsed });
 	const platform = bootstrapMock(method, url.pathname, parsed) ?? provisionMock(method, url.pathname, parsed) ?? platformMock(method, url.pathname, url.searchParams, parsed) ?? composerMock(method, url.pathname, parsed) ?? vulnMock(method, url.pathname, parsed) ?? kubernetesMock(method, url.pathname, parsed) ?? modulesMock(method, url.pathname, parsed) ?? patchMock(method, url.pathname, parsed) ?? imageUpdateMock(method, url.pathname, parsed) ?? resticMock(method, url.pathname, parsed);
 	if (platform) return platform;
 	if (method === 'POST') {
@@ -456,6 +458,17 @@ export const mockFetch: typeof fetch = async (input, init) => {
 		if (or) {
 			const op = pendingOp('mock-full-outage-recovery', decodeURIComponent(or[1]), 'd', 6);
 			return json(202, { id: op.id, kind: op.kind, candidate: body.candidate, approval: op.approval, diagnosis: fixtures['/api/v1/clusters/mock-galera/outage-diagnosis'] });
+		}
+		const rt = path.match(/^\/api\/v1\/hosts\/([^/]+)\/agents\/(native|container)\/revoke$/);
+		if (rt) {
+			const h = hosts.find((h) => h.nodeId === decodeURIComponent(rt[1]));
+			const slots = (h?.agents ?? []) as { runtime: string; identity: boolean; certificateExpiresAt?: string }[];
+			const slot = slots.find((a) => a.runtime === rt[2]);
+			if (!h || !slot) return json(404, { error: 'not_found' });
+			slot.identity = false;
+			delete slot.certificateExpiresAt;
+			h.agentIdentity = slots.some((a) => a.identity);
+			return json(200, h);
 		}
 		let m = path.match(/^\/api\/v1\/hosts\/([^/]+)\/(enroll|revoke)$/);
 		if (m) {

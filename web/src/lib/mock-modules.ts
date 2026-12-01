@@ -7,7 +7,7 @@ const mod = (id: string, de: string, en: string, o: Partial<ModuleInfo> = {}): M
 });
 
 const list: ModuleInfo[] = [
-	mod('patch', 'OS-Patchverwaltung', 'OS patch management', { enabled: false }),
+	mod('patch', 'OS-Patchverwaltung', 'OS patch management'),
 	mod('host-backups', 'Host-Backups (restic)', 'Host backups (restic)'),
 	mod('backup-copies', 'Backup-Kopien', 'Backup copies'),
 	mod('image-build', 'Image-Build', 'Image build', { dependents: ['image-composer'] }),

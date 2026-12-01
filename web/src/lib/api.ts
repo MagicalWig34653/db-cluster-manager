@@ -1881,7 +1881,11 @@ export type PatchPlanState = 'proposed' | 'approved' | 'running' | 'succeeded' |
 export interface PatchPlan {
 	id: string; hostId: string; packages: string[]; securityOnly?: boolean; reboot?: boolean; digest: string; state: PatchPlanState;
 	createdBy?: string; createdAt?: string; approvedBy?: string; finishedAt?: string; error?: string; remaining?: string[]; containerRuntime?: boolean;
+	acknowledgeTasks?: string[]; engineGuard?: PatchEngineGuard; engineVersionBefore?: string; engineVersionAfter?: string; executedBy?: string;
 }
+export const patchEngineChecks = ['probe', 'docker-info', 'node-ready', 'tasks', 'manager-quorum', 'live-restore'] as const;
+/** Mirrors PatchEngineGuard: the preconditions of a Docker engine restart, evaluated by the manager. */
+export interface PatchEngineGuard { allowed: boolean; version?: string; restartNote: string; checks: { name: string; ok: boolean; detail?: string }[] }
 export const patchModes = ['report_only', 'approval_required'] as const;
 export const patchReboots = ['never', 'with_plan', 'auto_in_window'] as const;
 export const patchDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -1900,7 +1904,14 @@ export interface PatchProposeInput { packages?: string[]; securityOnly?: boolean
 const isPatchPlan = (v: unknown): v is PatchPlan => {
 	if (!isObj(v) || !isStr(v.id) || !isStr(v.hostId) || !isStr(v.digest) || !isStr(v.state)) return false;
 	v.packages ??= [];
-	return isStrs(v.packages);
+	if (v.engineGuard !== undefined) {
+		const g = v.engineGuard;
+		if (!isObj(g) || typeof g.allowed !== 'boolean' || !isStr(g.restartNote)) return false;
+		g.checks ??= [];
+		if (!Array.isArray(g.checks) || !g.checks.every((c) => isObj(c) && isStr(c.name) && typeof c.ok === 'boolean')) return false;
+	}
+	if (v.acknowledgeTasks === null) v.acknowledgeTasks = [];
+	return isStrs(v.packages) && (v.acknowledgeTasks === undefined || isStrs(v.acknowledgeTasks));
 };
 const isPatchPolicy = (v: unknown): v is PatchPolicy => {
 	if (!isObj(v)) return false;
@@ -1953,7 +1964,10 @@ export interface HostSource {
 	id: string; name: string; kind: 'managed-host' | 'external-host'; transport: 'agent' | 'ssh-plan'; hostId: string; paths: string[]; excludes?: string[];
 	backend: 'local' | 'sftp' | 's3' | 'rest-server'; repository: string; schedule?: string; checkSubset?: string; lastRunAt?: string; lastRunStatus?: string;
 	runtime?: 'native' | 'container'; runtimeNote?: string;
+	retention?: Record<string, unknown>; sshAddress?: string; sshUser?: string; passwordSecret?: string; credentialSecret?: string;
 }
+/** Update body: the stored fields plus write-only secrets; empty secrets keep the stored ones. */
+export interface HostSourceInput extends HostSource { password?: string }
 const isHostSource = (v: unknown): v is HostSource => {
 	if (!isObj(v) || !isStr(v.id) || !isStr(v.name) || !isStr(v.kind) || !isStr(v.transport) || !isStr(v.hostId) || !isStr(v.backend) || !isStr(v.repository)) return false;
 	v.paths ??= [];
@@ -2245,6 +2259,12 @@ export function createClient(fetchFn: FetchFn) {
 		rollbackImageUpdatePlan: (id: string) => call('POST', `/image-updates/plans/${encodeURIComponent(id)}/rollback`, isImageUpdatePlan, {}),
 		hostSources: () => call('GET', '/host-sources', listOf(isHostSource)),
 		/** Starts a backup with retention and subset check; 409 agent_runtime_unavailable when no agent of the host offers restic. */
+		/** Kind, host and id cannot change; secrets are write-only and an empty secret keeps the stored one. */
+		updateHostSource: (input: HostSourceInput) => call('PUT', `/host-sources/${encodeURIComponent(input.id)}`, isHostSource, input),
+		/** Plans a restore into a new path; the operation waits for its own approval (digest) before anything runs. */
+		planHostRestore: (id: string, snapshot: string, target: string) => call('POST', `/host-sources/${encodeURIComponent(id)}/restore`, isOperationRef, { snapshot, target }),
+		/** Revokes one agent certificate (the other runtime stays usable); the agent must enroll again. */
+		revokeAgentRuntime: (nodeId: string, runtime: AgentRuntime) => call('POST', `/hosts/${encodeURIComponent(nodeId)}/agents/${runtime}/revoke`, isHost, {}),
 		startHostBackup: (id: string) => call('POST', `/host-sources/${encodeURIComponent(id)}/backups`, isOperationRef, {}),
 		notificationSettings: () => call('GET', '/settings/notifications', isNotificationSettings),
 		saveNotificationSettings: (s: NotificationSettingsInput) =>

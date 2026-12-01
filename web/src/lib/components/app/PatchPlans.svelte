@@ -3,6 +3,7 @@
 	import { load } from '../../load.svelte';
 	import { locale, t } from '../../locale.svelte';
 	import { dateTime } from '../../format';
+	import EngineGuard from './EngineGuard.svelte';
 	import ApiGate from './ApiGate.svelte';
 	import Loading from './Loading.svelte';
 	import { Button } from '../ui/button/index.js';
@@ -14,6 +15,7 @@
 	let securityOnly = $state(true);
 	let reboot = $state(false);
 	let busy = $state('');
+	let guardOpen = $state(''); // plan id whose engine guard details are open
 	let error = $state<ApiError | undefined>();
 
 	const names = $derived(new Map(hosts.map((h) => [h.host.id, h.host.name])));
@@ -59,12 +61,16 @@
 							<div class="text-xs text-muted-foreground">{#if p.securityOnly}{t('patchSecurityOnly')} · {/if}{#if p.reboot}{t('patchWithReboot')} · {/if}{#if p.containerRuntime}{t('patchRuntimeClass')} · {/if}<span class="font-mono" title={p.digest}>{p.digest.slice(0, 12)}</span></div></Table.Cell>
 						<Table.Cell>{t(`patchPlan_${p.state}`)}{#if p.error}<div class="text-xs text-destructive">{p.error}</div>{/if}</Table.Cell>
 						<Table.Cell>{dateTime(p.createdAt, locale.value) ?? '—'}</Table.Cell>
-						<Table.Cell class="space-x-2 whitespace-nowrap">
+						<Table.Cell><div class="flex flex-wrap justify-end gap-2">
 							{#if p.state === 'proposed'}<Button size="sm" disabled={busy !== ''} onclick={() => act(p, 'approve')}>{t('patchApprove')}</Button>{/if}
 							{#if p.state === 'approved'}<Button size="sm" disabled={busy !== ''} onclick={() => act(p, 'apply')}>{t('patchApply')}</Button>{/if}
 							{#if p.state === 'proposed' || p.state === 'approved'}<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => act(p, 'decline')}>{t('patchDecline')}</Button>{/if}
-						</Table.Cell>
+							{#if p.containerRuntime}<Button size="sm" variant="ghost" aria-expanded={guardOpen === p.id} onclick={() => (guardOpen = guardOpen === p.id ? '' : p.id)}>{t('patchGuardDetails')}</Button>{/if}
+						</div></Table.Cell>
 					</Table.Row>
+					{#if p.containerRuntime && guardOpen === p.id}
+						<Table.Row><Table.Cell colspan={5}><EngineGuard plan={p} /></Table.Cell></Table.Row>
+					{/if}
 				{/each}
 			</Table.Body>
 		</Table.Root>

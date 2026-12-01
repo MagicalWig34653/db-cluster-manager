@@ -17,6 +17,7 @@
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
 	import ErrorNotice from '../../../lib/components/app/ErrorNotice.svelte';
 	import Loading from '../../../lib/components/app/Loading.svelte';
+	import HostRuntimes from '../../../lib/components/app/HostRuntimes.svelte';
 	import MaintenancePanel from '../../../lib/components/app/MaintenancePanel.svelte';
 
 	const hosts = load(api.hosts);
@@ -30,6 +31,7 @@
 
 	let maintHost = $state<string | undefined>(); // nodeId whose maintenance panel is open
 	let busy = $state<string | undefined>(); // nodeId of the running action
+	let runtimesHost = $state<string | undefined>(); // nodeId whose runtime panel is open
 	let revoking = $state<string | undefined>(); // nodeId awaiting confirmation
 	let error = $state<{ node: string; error: ApiError } | undefined>();
 	async function act(h: Host, action: 'enroll' | 'revoke') {
@@ -107,6 +109,7 @@
 								{#if canEnterMaintenance(h) || canLeaveMaintenance(h)}
 									<Button size="sm" variant="outline" aria-expanded={maintHost === h.nodeId} onclick={() => (maintHost = maintHost === h.nodeId ? undefined : h.nodeId)}>{t('mntAction')}</Button>
 								{/if}
+								<Button size="sm" variant="outline" aria-expanded={runtimesHost === h.nodeId} onclick={() => (runtimesHost = runtimesHost === h.nodeId ? undefined : h.nodeId)}>{t('hostsRuntimesAction')}</Button>
 								{#if canRevoke(h) && revoking !== h.nodeId}
 									<Button size="sm" variant="outline" disabled={busy !== undefined} onclick={() => (revoking = h.nodeId)}>{t('revokeAction')}</Button>
 								{/if}
@@ -129,6 +132,10 @@
 			</Table.Body>
 		</Table.Root>
 	</div>
+	{#if runtimesHost}
+		{@const rh = hosts.state.value.find((x) => x.nodeId === runtimesHost)}
+		{#if rh}<div class="mt-4">{#key rh.nodeId}<HostRuntimes host={rh} onchange={hosts.refresh} />{/key}</div>{/if}
+	{/if}
 	{#if maintHost}
 		{@const mh = hosts.state.value.find((x) => x.nodeId === maintHost)}
 		{#if mh}<div class="mt-4">{#key mh.nodeId + String(!!mh.maintenance)}<MaintenancePanel host={mh} onchange={hosts.refresh} />{/key}</div>{/if}
