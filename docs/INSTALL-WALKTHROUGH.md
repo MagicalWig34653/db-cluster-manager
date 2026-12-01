@@ -22,7 +22,7 @@ Goal: follow [INSTALL.md](INSTALL.md), including the native HTTPS section and th
 | Native HTTPS with an imported certificate: `manager -config m.json -listen 127.0.0.1:18443` with `manager.tls.certFile/keyFile` (self-signed, `localhost`) | `curl --cacert cert.pem https://localhost:18443/api/v1/health` = `{"status":"ok"}`; plain HTTP to the same port = 400; `SSL_CERT_FILE=cert.pem manager -healthcheck -config m.json -listen ...` = exit 0; `manager -healthcheck -listen ...` **without** `-config` = `unhealthy: status 400` |
 | ACME, S3 over HTTPS with `ca_pem`, Compose, binary archive, offline bundle with image | not run (no public DNS/CA, no MinIO, no release archive); text checked only |
 
-## Findings (15)
+## Findings (16)
 
 Severity: **high** = an operator following the page ends up with a broken installation; **medium** = the page leaves the operator without the needed command or contradicts itself; **low** = wording, structure, missing hint. "Fixed" means fixed in this change.
 
@@ -43,8 +43,9 @@ Severity: **high** = an operator following the page ends up with a broken instal
 | 13 | low | INSTALL backups step 2 | `ca_pem` must be the PEM as one JSON string; no way to produce it was given. | fixed (`jq -Rs . ca.pem`) |
 | 14 | low | INSTALL "Native manager HTTPS" | A bullet about release-workflow Action pins, SBOM and cosign sat inside the HTTPS section. | fixed (moved to "Image details") |
 | 15 | low | INSTALL intro | "The new three-service HA stack ... remain unverified" contradicted E9/E12. | fixed |
+| 16 | low | INSTALL intro | Claimed E16 was followed "by a reader who used only this page", while the E16 report says that reader knew the code and was not an independent novice. | fixed |
 
-Also noticed, not changed: the lab harness's `bin/lab apply` start timeout (10 min) was too short for a VM whose provisioning failed, and `bin/lab` does not check host free disk before creating sparse VM disks; a run with less free disk than the planned VM disks can corrupt the VMs mid-run as here. That belongs to the lab tool, not to INSTALL.
+Also noticed, not changed (lab tool, not INSTALL): `bin/lab apply` gave up after 10 minutes on m3, whose provisioning had failed, and no check of host free disk was found in `bin/lab`. The likely cause of the corrupted VMs is the nearly full host volume under the sparse VM disks; this was not proven.
 
 ## Not verified
 
