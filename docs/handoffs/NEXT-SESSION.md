@@ -4,7 +4,7 @@ title: Hand-off for the next session
 
 # Hand-off for the next session
 
-State of 2026-11-01. Read this first, then `docs/STATUS.md` (per-topic sections, newest first), `docs/WORKPLAN.md`, `docs/ENTSCHEIDUNGEN.md` and `docs/RELEASE-CANDIDATE.md`. Nothing is tagged or published; a tag (for example `v0.1.0-rc1`) and any publication need the owner's approval.
+State of 2026-12-03. Read this first, then `docs/STATUS.md` (per-topic sections, newest first), `docs/WORKPLAN.md`, `docs/ENTSCHEIDUNGEN.md` and `docs/RELEASE-CANDIDATE.md`. Nothing is tagged or published; a tag (for example `v0.1.0-rc1`) and any publication need the owner's approval.
 
 ## Where the project stands
 
@@ -23,12 +23,13 @@ Verified on real lab VMs (Lima, arm64, Docker 29.9.2, MariaDB 11.4.13), with the
 | Fresh-server bootstrap (Debian 12, AlmaLinux 9.8), image composer catalog and four builds, patch management with native agent, native restic, module registry | E17 |
 | Agent port 7443 blips (not reproduced) | E18 |
 | Restore of a backup copy (UI), archive schedule, PITR over several files, gap named in the proposal, bootstrap through API and UI wizard on a fresh Debian 12 | E19 |
+| Backup copy to a real OpenSSH SFTP target; bootstrap on Ubuntu 24.04, Rocky 9, Alpine 3.22 and Debian 13 (with dedicated key and root lockdown) | E20 |
 
 Image composer catalog: 2026.10.30-2, includes a Minecraft server (vanilla and Paper, EULA acceptance mandatory) and an optional Geyser/Floodgate crossplay add-on for Paper 26.3. Bedrock Dedicated Server is deliberately not included (see ADR 0026 addendum).
 
 ## Not verified (do not report these as working)
 
-- Copy to SFTP, restore of a copy into a **new cluster**, a gap by a missing manifest (E19 covered a deleted stream), bootstrap on Ubuntu, Rocky, Alpine, Debian 13, lockdown and container agent through the bootstrap (E19 ran Docker, user, Swarm join and the native agent only).
+- Restore of a copy into a **new cluster** on VMs (implemented through `POST /backup-copies/{id}/restore` with fakes only, 2026-12-03; no UI view), a gap by a missing manifest (E19 covered a deleted stream), the container agent and `join-manager` through the bootstrap, bootstrap on Ubuntu 22.04, AlmaLinux/Rocky 10, Alpine 3.19-3.21 and amd64. E20 (2026-12-03) ran the copy to a real OpenSSH SFTP server and the bootstrap on Ubuntu 24.04, Rocky 9, Alpine 3.22 and Debian 13 with lockdown.
 - Release workflow (`docs/RELEASING.md`) has never run. Container images were not built in the release-candidate cycle.
 - amd64 on real hosts (GitHub runners test amd64 in CI only), load tests, Kubernetes real runs.
 - Real Bedrock client against the crossplay image; Geyser `transport` setting is not managed by the recipe.
@@ -48,7 +49,7 @@ Image composer catalog: 2026.10.30-2, includes a Minecraft server (vanilla and P
 3. Decide the enrollment-token gap with the owner (confirmed on a real host in E19: native agent step fails before the Swarm join, and a joined node is refused; options in the E19 result).
 4. UI views behind the module switches: done in the mock (patch groups/policy, image updates, restic source edit/restore, engine-guard details, runtime panel); next is a run against the real manager (lab) and the remaining gaps in STATUS.
 5. Release dry run in a fork or with a throwaway tag only after owner approval; build and test the container images.
-6. Galera update/resize through the service API and the canary executor exist with fakes (2026-12-03, ADR 0032); run both on lab VMs. Then SBOM and rescan, real Kubernetes after the Swarm gates.
+6. Galera update/resize through the service API and the canary executor exist with fakes (2026-12-03, ADR 0032); run both on lab VMs, together with the restore of a copy into a new cluster (E19 layout plus an SFTP target, 2026-12-03 fakes only) and its UI view. Then SBOM and rescan, real Kubernetes after the Swarm gates.
 7. After all features exist (owner decision, 2026-11-03): redesign navigation and operation. "Cluster", "Swarm" and "Kubernetes" are separate top-level entries today although Swarm and Kubernetes are clusters too, which confuses. The owner wants the new structure designed by the model `gpt-6-astra`; visual style may follow the owner's project `/Users/linolaske/Documents/Code Projekte/PhpstormProjects/timetrack-pwa` (read only, never change it). Not started.
 
 ## Working rules that matter

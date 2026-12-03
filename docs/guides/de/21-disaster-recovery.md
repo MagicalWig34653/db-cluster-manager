@@ -6,7 +6,7 @@ title: Notfallwiederherstellung und Backup-Kopien
 
 [Handbuchübersicht](index.md) | Zurück: [Provisionierung](19-provisioning.md)
 
-Alles in diesem Handbuch ist nur mit Fakes geprüft [Fakes]: In-Memory-Speicher, ein `httptest`-S3-Server, ein SFTP-Server im Prozess und ein In-Memory-Raft-Replikat. Nichts lief auf einem echten Swarm, S3-Dienst oder SFTP-Server. Entwurf: [ADR 0021](../../decisions/0021-backup-targets-copies-and-metastore-backup.md).
+Alles in diesem Handbuch ist nur mit Fakes geprüft [Fakes]: In-Memory-Speicher, ein `httptest`-S3-Server, ein SFTP-Server im Prozess und ein In-Memory-Raft-Replikat. Laborlauf E14 ([Ergebnisse](../../../tests/p0/results/e14-backup-restore.md)) lief zusätzlich auf drei echten VMs mit MinIO über TLS (Kopie auf ein `local`-Ziel mit tiefer Digest-Prüfung, Wiederherstellungsvorschlag, geplante Wiederherstellungsprüfung, Aufbewahrung) [Lab-VMs]. Laborlauf E20 ([Ergebnisse](../../../tests/p0/results/e20-sftp-copy.md)) kopierte ein Backup auf einen echten OpenSSH-SFTP-Server, gesteuert über die Bibliothek vom Host aus [Lab-VMs]. Nicht auf echten Systemen gelaufen: Wiederherstellung einer Kopie in einen neuen Cluster, Metastore-Backup und -Import, eine SFTP-Kopie über den Manager, PITR. Entwurf: [ADR 0021](../../decisions/0021-backup-targets-copies-and-metastore-backup.md).
 
 ## Was Sie außerhalb des Managers aufbewahren müssen
 
@@ -92,6 +92,7 @@ Nicht abgedeckt: ein verlorener Wiederherstellungsschlüssel (dann sind weder Cl
 | Teil | Stufe |
 | --- | --- |
 | Signierte Dokumente, clientseitig verschlüsseltes Backend über lokale, S3- (`httptest`) und SFTP-Ziele (im Prozess), Tests auf Manipulation, Abschneiden und Vertauschen | [Fakes] |
+| Verschlüsselte Kopie auf einen echten OpenSSH-SFTP-Server: tiefe Prüfung, identisches Zurücklesen, idempotente zweite Kopie, Wiederherstellungsvorschlag, gekipptes Byte abgewiesen (Bibliothek vom Host aus, E20) | [Lab-VMs] |
 | Kopie zwischen Backends, Prüfung, Kopplung an die Aufbewahrung, Wiederherstellungsvorschlag mit Freigabe-Gate, API-, OpenAPI- und Berechtigungstests | [Fakes] |
 | Geplante Wiederherstellungsprüfung mit Fehlerbenachrichtigung | [Fakes] (Fake-Agents; keine echte Inspektionsinstanz) |
 | Metastore-Export/-Import, Offline-Befehl `metastore-import`, geplantes Metastore-Backup | [Fakes] (ein In-Memory-Raft-Replikat); die Anleitung lief nie auf einem echten Manager |

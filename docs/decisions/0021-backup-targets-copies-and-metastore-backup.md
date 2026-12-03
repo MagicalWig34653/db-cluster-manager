@@ -100,6 +100,49 @@ bytes were verified).
 Evidence: Go tests with fakes and in-memory backends only; no VM, no real
 second target.
 
+## Addendum 2026-12-03: restore of a copy into a new cluster
+
+Context: item 4 ended at the proposal; nothing executed it. `ClusterRestorePlan`
+(create plan with the restore job before the first node start) existed in
+`internal/dbbackup` but the manager never called it.
+
+Decision:
+
+1. `POST /backup-copies/{id}/restore` takes the proposal digest and a complete
+   `CreateClusterRequest`. The manager recomputes the proposal for the
+   request's Swarm and name and runs `RestoreProposal.Approve`: a digest that
+   does not match (other name, other Swarm, changed copy) is refused with 409.
+   The proposal approval is not the operation approval.
+2. Permissions: restore on the copy's source cluster (route) and create in the
+   target Swarm. The new cluster gets a new ID; name, network and secrets are
+   checked like a create (an existing name or another cluster's network is
+   refused).
+3. The target's Swarm secret from `settings.backup.targetSecrets` is required
+   (409 `settings_incomplete` otherwise, never the primary backend secret). The
+   start runs `VerifyTransfer` on the target; the restore job reads the copy
+   through that secret, and the operation's `backend` is the target name, so
+   the restore gate reads the job status from the copy's target (as in the
+   inspection addendum).
+4. The operation is `dbbackup/restore-cluster` with `requireApproval`: nothing
+   runs on a host until a person approves the digest of the full definition
+   (object, secrets, expected source and new cluster ID). After the approval
+   the restore job runs before the first node starts; then the normal create
+   steps follow and the service IDs are recorded as for a create.
+5. The source cluster and the primary backend are not touched. Nothing is
+   promoted or routed; the new cluster is a separate cluster.
+
+Alternatives: one approval for proposal and operation (rejected: the proposal
+digest covers the copy, not the hosts, secrets and steps that will run); start
+the nodes and restore into a running cluster (rejected: Galera would need an
+SST from a restored node, the plan restores before the first start instead);
+reuse the inspection path (rejected: it creates an expiring isolated instance,
+not a cluster).
+
+Evidence: `TestRestoreCopyIntoNewCluster` (manager, fake agents and Swarm,
+in-memory backends) and `TestRestoreCopyIntoNewClusterRoute` (API). No UI view,
+no VM run. The copy to an SFTP target ran against a real OpenSSH server in lab
+E20 (see STATUS).
+
 ## Consequences and limits
 
 - Evidence: fakes, `httptest` S3, an in-process SFTP server, in-memory Raft.
