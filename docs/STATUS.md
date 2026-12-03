@@ -4,6 +4,20 @@ Updated: 2026-12-03.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## Copy restore view: acceptance follow-up (2026-12-03, late evening; mock browser E2E only, no VM)
+
+Acceptance R1 of the view said "needs changes" (no blocker). Changed:
+
+- **Screenshots after settling.** The E2E takes a screenshot only when no finite CSS transition runs (`document.getAnimations()`), with `animations: 'disabled'` and, for full-page captures, from the top. Six earlier pictures had caught buttons half-way between enabled and disabled.
+- **Two digests, each named.** The proposal shows a hint that its digest binds only the start to the checked copy and target; the started view says the approval binds to the plan digest in the box, not the proposal digest. The mock's plan digest is a hex hash like the manager's instead of `ffff…`.
+- **Messages with a way out.** An existing name marks the name field (`aria-invalid`, focus, "choose another name"); 403 names both permissions (restore on the source cluster's backups, create in the target Swarm) and that only the Administrator preset has both; a missing target secret names the target in plain words and links to the configuration reference (the settings cannot be edited in the UI yet, so no settings link exists that would help).
+- **Entry.** The view is a button in the header of Backups (visible without scrolling, wraps under the title at 390 px; `PageHeader` title got a flex basis). The inspection wizard is now titled "Test restore (isolated instance)", its copy option "Copy on a second target (test only)", with a link to the new-cluster view.
+- **Operation card.** Plain kind label ("Restore of a copy into a new cluster" instead of `dbbackup/restore-cluster`), cluster and Swarm by name on this view, no "Pending" next to "Waiting for your approval", no current-step line while the approval gate waits. Placeholders read "e.g. …" so an empty required field does not look filled.
+
+Verified (executed): `web/e2e/copy-restore.spec.ts` extended first and seen red (12 of 25 failed; later the 390 px header overlap, 2 of 2), then green: 25 tests (eleven scenarios in light and dark, German at 390 px for every step in light and dark, keyboard-only run to the approval button). Full suite green: `make check`, `make test` (Go, 282 vitest), all 45 Playwright tests, `make build`. Screenshots inspected one by one.
+
+Not verified: still no run against a real manager or lab VMs (E21 prepared, not run; host disk). Keyboard use was checked with Playwright key presses only, not with a screen reader. ISO time in the German UI and the cut-off copy option at 390 px (acceptance nits B9, B10) are unchanged.
+
 ## Restore of a copy into a new cluster in the UI, gap by a missing archive manifest (2026-12-03, evening; mock browser E2E and fakes, no VM)
 
 New:
