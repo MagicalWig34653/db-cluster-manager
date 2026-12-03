@@ -44,7 +44,7 @@ type VMSpec struct {
 	Network string `json:",omitempty"`
 	// Template is the Lima template short name (one of Templates); empty
 	// means DefaultTemplate. Other distributions are used for the patch
-	// management lab (E10).
+	// management lab (E10) and the bootstrap labs (E17, E20).
 	Template string `json:",omitempty"`
 }
 
@@ -53,7 +53,9 @@ const DefaultTemplate = "docker"
 
 // Templates lists the accepted Lima template names (built-in templates only;
 // no URL or path is ever passed to limactl).
-var Templates = map[string]bool{"docker": true, "debian-12": true, "almalinux-9": true}
+var Templates = map[string]bool{"docker": true, "debian-12": true, "almalinux-9": true,
+	// The other systems of the bootstrap support matrix (lab E20).
+	"debian-13": true, "ubuntu-24.04": true, "rocky-9": true, "alpine-3.22": true}
 
 // UserV2Network is Lima's documented user-mode network with VM-to-VM
 // connectivity. Its daemon and state directory are shared Lima state, not

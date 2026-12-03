@@ -47,6 +47,7 @@ func main() {
 		dedOut   = flag.String("dedicated-key-out", "", "write the generated dedicated private key here (lockdown)")
 		probeCmd = flag.String("run", "", "instead of a bootstrap: run this command with -key as -user (verification after a lockdown)")
 		timeout  = flag.Duration("timeout", 25*time.Minute, "overall run timeout")
+		planOut  = flag.String("plan-out", "", "write the plan as JSON to this file")
 	)
 	flag.Parse()
 	if *port == 0 || (*keyFile == "" && *password == "") {
@@ -109,8 +110,10 @@ func main() {
 	for _, s := range plan.Steps {
 		fmt.Printf("STEP %s phase=%s runAs=%s mutating=%v gate=%q: %s\n", s.ID, s.Phase, s.RunAs, s.Mutating, s.Gate, s.Title)
 	}
-	if b, err := json.MarshalIndent(plan, "", " "); err == nil {
-		_ = os.WriteFile(fmt.Sprintf("/private/tmp/claude-501/-Users-linolaske-Documents-Code-Projekte-GoLand-db-cluster-manager/c49659e3-5bad-4186-be13-1a1ce87f8e33/scratchpad/plan-%s.json", *id), b, 0o600)
+	if *planOut != "" {
+		b, err := json.MarshalIndent(plan, "", " ")
+		must(err)
+		must(os.WriteFile(*planOut, b, 0o600))
 	}
 	if plan.Blocked {
 		fmt.Println("RESULT blocked")

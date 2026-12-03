@@ -160,6 +160,21 @@ func TestPlanTemplates(t *testing.T) {
 	if len(lines) != 4 || !strings.HasSuffix(lines[0], "--tty=false template:debian-12") || !strings.HasSuffix(lines[2], "--tty=false template:almalinux-9") {
 		t.Fatalf("unexpected commands:\n%s", out)
 	}
+	// The other bootstrap support-matrix systems (lab E20).
+	f = newFake()
+	code, out, errOut = runLab(t, f, "plan", "-manifest", manifestPath(t), "-vms", "4", "-cpus", "1", "-ram", "3", "-templates", "ubuntu-24.04,rocky-9,alpine-3.22,debian-13")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	lines = commandLines(out, "limactl create")
+	if len(lines) != 4 {
+		t.Fatalf("unexpected commands:\n%s", out)
+	}
+	for i, tpl := range []string{"ubuntu-24.04", "rocky-9", "alpine-3.22", "debian-13"} {
+		if !strings.HasSuffix(lines[i], "--tty=false template:"+tpl) {
+			t.Errorf("VM %d: %q, want template %s", i+1, lines[i], tpl)
+		}
+	}
 	for _, bad := range []string{"debian-12", "docker,evil", "docker,../x", "docker,https://x/y.yaml", "docker,", "template:docker,docker"} {
 		f := newFake()
 		code, _, _ := runLab(t, f, "plan", "-manifest", manifestPath(t), "-vms", "2", "-templates", bad)
