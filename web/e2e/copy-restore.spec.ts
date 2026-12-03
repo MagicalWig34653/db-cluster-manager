@@ -32,7 +32,11 @@ for (const theme of themes) {
 	test.describe(`restore a copy into a new cluster (${theme})`, () => {
 		test('proposal, new cluster, start: the operation waits for approval', async ({ page }) => {
 			await open(page, '/backups', theme);
-			await page.getByRole('link', { name: 'Restore a copy into a new cluster' }).click();
+			const entry = page.getByRole('link', { name: 'Restore a copy into a new cluster' });
+			await expect(page.getByText('Loading…')).toHaveCount(0);
+			await entry.scrollIntoViewIfNeeded();
+			await shot(page, 'copy-restore-entry', theme);
+			await entry.click();
 			await expect(page).toHaveURL(/\/backups\/copy-restore$/);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Restore a copy into a new cluster');
 			// Only succeeded copies are offered (mock-copy-2 failed).
@@ -128,6 +132,13 @@ for (const theme of themes) {
 			await expect(page.getByRole('link', { name: 'Go to Backups' })).toHaveAttribute('href', '/backups');
 			await expect(page.getByRole('button', { name: 'Check proposal' })).toHaveCount(0);
 			await shot(page, 'copy-restore-empty', theme);
+		});
+
+		test('when the copies cannot be loaded the view says so and offers a retry', async ({ page }) => {
+			await open(page, '/backups/copy-restore', theme, 'en', { 'GET /api/v1/backup-copies': { status: 500, body: { error: 'internal' } } });
+			await expect(page.getByRole('button', { name: 'Retry' }).first()).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Check proposal' })).toHaveCount(0);
+			await shot(page, 'copy-restore-load-error', theme);
 		});
 
 		test('without restore permission the proposal is refused', async ({ page }) => {
