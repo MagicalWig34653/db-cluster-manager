@@ -4,6 +4,22 @@ Updated: 2026-12-03.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## Copy restore view: acceptance R2 follow-up (2026-12-03, night; mock browser E2E only, no VM)
+
+Acceptance R2 said "needs changes" (no blocker). Changed:
+
+- **Topology choice visible.** The chosen Galera size is the filled primary button with a check mark; the other one is outlined without a mark (shared `TopologyPicker`, also used by "New cluster"). Before, the chosen `secondary` button was hard to tell apart and in dark mode the unchosen one looked stronger.
+- **Step 3 summarises everything.** "Review and start" now also lists root password secret, CPU limit and memory limit.
+- **One word for operations in German.** The navigation says „Vorgänge“; every German text now says „Vorgang/Vorgänge“ instead of „Operation(en)“ (38 strings), and links name the page as „Vorgänge“.
+- **Started view.** No operation ID in the status sentence; the approval box is titled "Approval" only, because the badge already says it waits.
+- **Copy choice.** The option shows cluster, target and a short local time (no ISO/UTC time, fits 390 px); the full backup ID is shown below the field. The proposal shows "copied by" in local time.
+- **Missing target secret.** Plain wording without the half-technical "(backup settings, target secrets)"; it says to start again here once the access is added.
+- **Pictures.** The E2E waits for every loading spinner to disappear before a screenshot (unless loading is the subject), moves the pointer away (no hover colour) and blurs the last filled field.
+
+Verified (executed): new E2E assertions seen red against 45ce39e (4 of 25 failed), then green (25). Full suite green: `make check`, `make test` (Go, 282 vitest), all 45 Playwright tests, `make build`.
+
+Not verified: still no run against a real manager or lab VMs (E21 prepared, not run; host disk), so the plan's step count and reason text on the approval card are only seen with mock data. The Backups table scrolls inside its own frame at 390 px (no page overflow); unchanged.
+
 ## Copy restore view: acceptance follow-up (2026-12-03, late evening; mock browser E2E only, no VM)
 
 Acceptance R1 of the view said "needs changes" (no blocker). Changed:
