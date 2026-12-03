@@ -98,12 +98,14 @@ export function planSteps(kind: string): MessageKey[] | undefined {
 	if (kind === 'cluster/delete') return ['planDelete1', 'planDelete2', 'planDelete3', 'planDelete4', 'planDelete5'];
 	if (kind === 'galera/full-outage-recovery')
 		return ['planOutage1', 'planOutage2', 'planOutage3', 'planOutage4', 'planOutage5', 'planOutage6', 'planOutage7'];
+	if (kind === 'dbbackup/restore-cluster') return ['copyRestorePlan2', 'copyRestorePlan3', 'copyRestorePlan4'];
 	if (kind.startsWith('inspection') || kind.startsWith('restore')) return ['planInspect1', 'planInspect2', 'planInspect3', 'planInspect4'];
 	return undefined;
 }
 
 /** What survives the operation; shown next to the destructive plan. */
 export function planKept(kind: string): MessageKey | undefined {
+	if (kind === 'dbbackup/restore-cluster') return 'copyRestoreKept';
 	return kind === 'cluster/delete' ? 'planDeleteKept' : undefined;
 }
 

@@ -10,6 +10,7 @@ import {
 	notifyFormOf,
 	parseRecipients,
 	phase,
+	planKept,
 	planSteps,
 	policyFormOf,
 	progressView,
@@ -62,6 +63,8 @@ describe('operation phase and progress', () => {
 	it('lists plan steps only for kinds whose steps the API documents', () => {
 		expect(planSteps('cluster/delete')?.length).toBe(5);
 		expect(planSteps('galera/full-outage-recovery')?.length).toBe(7);
+		expect(planSteps('dbbackup/restore-cluster')).toEqual(['copyRestorePlan2', 'copyRestorePlan3', 'copyRestorePlan4']);
+		expect(planKept('dbbackup/restore-cluster')).toBe('copyRestoreKept');
 		expect(planSteps('galera/replace')).toBeUndefined();
 	});
 });

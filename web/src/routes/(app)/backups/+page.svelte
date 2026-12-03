@@ -324,4 +324,12 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
+
+	<Card.Root>
+		<Card.Header>
+			<Card.Title><h2>{t('copyRestoreTitle')}</h2></Card.Title>
+			<Card.Description>{t('copyRestoreLinkHint')}</Card.Description>
+		</Card.Header>
+		<Card.Content><Button variant="outline" href="/backups/copy-restore">{t('copyRestoreLink')}</Button></Card.Content>
+	</Card.Root>
 </div>

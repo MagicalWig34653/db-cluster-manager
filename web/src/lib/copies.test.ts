@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createClient, isBackupCopy, type BackupCopy } from './api';
-import { copyChoices } from './copies';
+import { copyChoices, restorableCopies } from './copies';
 
 const copy = (over: Partial<BackupCopy> = {}): BackupCopy => ({
 	id: 'cp-1',
@@ -17,6 +17,16 @@ const copy = (over: Partial<BackupCopy> = {}): BackupCopy => ({
 });
 
 describe('copy choices', () => {
+	it('offers succeeded copies of every cluster for a restore into a new cluster, newest first', () => {
+		const list = [
+			copy({ id: 'old', finishedAt: '2026-10-21T01:05:00Z' }),
+			copy({ id: 'failed', status: 'failed' }),
+			copy({ id: 'other', cluster: 'c2', finishedAt: '2026-10-22T03:00:00Z' }),
+			copy({ id: 'new', finishedAt: '2026-10-23T01:05:00Z' })
+		];
+		expect(restorableCopies(list).map((c) => c.id)).toEqual(['new', 'other', 'old']);
+	});
+
 	it('offers only succeeded copies of the cluster, newest first', () => {
 		const list = [
 			copy({ id: 'old', finishedAt: '2026-10-21T01:05:00Z' }),

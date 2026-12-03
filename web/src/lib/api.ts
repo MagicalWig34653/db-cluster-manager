@@ -593,6 +593,32 @@ export interface BackupCopy {
 	finishedAt?: string;
 }
 
+/** Mirrors api.RestoreProposal: read-only, digest-bound proposal to restore a copy into a NEW cluster. */
+export interface CopyRestoreProposal {
+	copy: string;
+	backupId: string;
+	sourceCluster: string;
+	sourceSwarm?: string;
+	manifestSha256: string;
+	objectSha256: string;
+	copiedBy: string;
+	copiedAt: string;
+	targetSwarm: string;
+	targetCluster: string;
+	approvalRequired: boolean;
+	autoPromotion: boolean;
+	steps: string[];
+	digest: string;
+}
+
+/** Mirrors api.CopyRestoreStarted: the restore operation and the digest a person approves before anything runs. */
+export interface CopyRestoreStarted {
+	id: string;
+	kind: string;
+	cluster: string;
+	approval: OperationApproval;
+}
+
 /** Mirrors api.PITRCoverage: what the binary log archive of one backup covers. */
 export interface PitrCoverage {
 	segments: number;
@@ -815,6 +841,26 @@ export const isInspectionStarted = (v: unknown): v is InspectionStarted =>
 	isStr(v.inspectionAccount) &&
 	isStr(v.inspectionPassword) &&
 	(v.pointInTime === undefined || isDate(v.pointInTime));
+
+export const isCopyRestoreProposal = (v: unknown): v is CopyRestoreProposal =>
+	isObj(v) &&
+	isStr(v.copy) &&
+	isStr(v.backupId) &&
+	isStr(v.sourceCluster) &&
+	optStr(v.sourceSwarm) &&
+	isStr(v.manifestSha256) &&
+	isStr(v.objectSha256) &&
+	isStr(v.copiedBy) &&
+	isDate(v.copiedAt) &&
+	isStr(v.targetSwarm) &&
+	isStr(v.targetCluster) &&
+	isBool(v.approvalRequired) &&
+	isBool(v.autoPromotion) &&
+	strArray(v.steps) &&
+	isStr(v.digest);
+
+export const isCopyRestoreStarted = (v: unknown): v is CopyRestoreStarted =>
+	isObj(v) && isStr(v.id) && isStr(v.kind) && isStr(v.cluster) && isApproval(v.approval);
 
 export const isBackupCopy: Guard<BackupCopy> = (v): v is BackupCopy =>
 	isObj(v) &&
@@ -2104,6 +2150,12 @@ export function createClient(fetchFn: FetchFn) {
 		backups: () => items(call('GET', '/backups', listOf(isBackupSummary))),
 		backupCopies: () => items(call('GET', '/backup-copies', listOf(isBackupCopy))),
 		inspectRestore: (req: InspectionInput) => call('POST', '/restores/inspect', isInspectionStarted, req),
+		/** Read-only proposal to restore a verified copy into a new cluster; changes nothing. */
+		copyRestoreProposal: (copy: string, targetSwarm: string, targetCluster: string) =>
+			call('POST', `/backup-copies/${encodeURIComponent(copy)}/restore-proposal`, isCopyRestoreProposal, { targetSwarm, targetCluster }),
+		/** Starts the restore of a copy into a NEW cluster; the operation waits for the approval of its definition. */
+		restoreCopy: (copy: string, digest: string, cluster: CreateClusterRequest) =>
+			call('POST', `/backup-copies/${encodeURIComponent(copy)}/restore`, isCopyRestoreStarted, { digest, cluster }),
 		/** Read-only: can the cluster be restored to this UTC time (RFC 3339), and from which backup? */
 		pitrProposal: (cluster: string, at: string) =>
 			call('GET', `/clusters/${encodeURIComponent(cluster)}/pitr-proposal?at=${encodeURIComponent(at)}`, isPointInTimeProposal),

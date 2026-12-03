@@ -428,6 +428,45 @@ function platformMock(method: string, path: string, query: URLSearchParams, body
 	return undefined;
 }
 
+// Deterministic stand-in for a SHA-256 hex digest (mock only).
+function hex64(s: string): string {
+	let h = 2166136261;
+	let out = '';
+	for (let i = 0; i < 8; i++) {
+		for (const ch of `${s}#${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+		out += h.toString(16).padStart(8, '0');
+	}
+	return out;
+}
+
+// Restore of a copy into a NEW cluster: the read-only proposal, then the
+// restore that waits for the approval of its definition (ADR 0021 addendum).
+function copyRestoreMock(id: string, action: string, body: any): Response {
+	const copies = (fixtures['/api/v1/backup-copies'] as { items: Record<string, any>[] }).items;
+	const cp = copies.find((c) => c.id === id);
+	if (!cp) return json(404, { error: 'not_found' });
+	if (cp.status !== 'succeeded') return json(409, { error: 'conflict' });
+	const swarm = action === 'restore' ? body?.cluster?.swarm : body?.targetSwarm;
+	const name = action === 'restore' ? body?.cluster?.name : body?.targetCluster;
+	if (!swarm || !name) return json(400, { error: 'bad_request' });
+	if (clusters.some((c) => c.id === name || c.name === name)) return json(409, { error: 'cluster_exists' });
+	const digest = `sha256:${hex64(`${id}/${swarm}/${name}`)}`;
+	if (action === 'restore-proposal') {
+		return json(200, {
+			copy: id, backupId: cp.backup, sourceCluster: cp.cluster, sourceSwarm: cp.swarm,
+			manifestSha256: hex64(`${id}/manifest`), objectSha256: hex64(`${id}/object`), copiedBy: cp.by, copiedAt: cp.finishedAt,
+			targetSwarm: swarm, targetCluster: name, approvalRequired: true, autoPromotion: false,
+			steps: ['A person approves this proposal by its digest.'], digest
+		});
+	}
+	if (body?.digest !== digest) return json(409, { error: 'conflict' });
+	const op = pendingOp('dbbackup/restore-cluster', `mock-clu-${name}`, 'f', 7);
+	op.id = `mock-op-copy-restore-${operations.length}`;
+	op.swarm = swarm;
+	op.reason = 'mock: waiting for approval';
+	return json(202, { id: op.id, kind: op.kind, cluster: op.cluster, approval: op.approval });
+}
+
 export const mockFetch: typeof fetch = async (input, init) => {
 	const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href);
 	const method = (init?.method ?? 'GET').toUpperCase();
@@ -440,6 +479,9 @@ export const mockFetch: typeof fetch = async (input, init) => {
 	}
 	// Mutating calls are recorded for the browser E2E (e2e/): window.__mockCalls.
 	if (method !== 'GET') ((globalThis as any).__mockCalls ??= []).push({ method, path: url.pathname, body: parsed });
+	// Browser E2E can replace one answer: window.__mockOverrides["METHOD /path"] = { status, body }.
+	const override = (globalThis as any).__mockOverrides?.[`${method} ${url.pathname}`] as { status: number; body: unknown } | undefined;
+	if (override) return json(override.status, override.body);
 	const platform = bootstrapMock(method, url.pathname, parsed) ?? provisionMock(method, url.pathname, parsed) ?? platformMock(method, url.pathname, url.searchParams, parsed) ?? composerMock(method, url.pathname, parsed) ?? vulnMock(method, url.pathname, parsed) ?? kubernetesMock(method, url.pathname, parsed) ?? modulesMock(method, url.pathname, parsed) ?? patchMock(method, url.pathname, parsed) ?? imageUpdateMock(method, url.pathname, parsed) ?? resticMock(method, url.pathname, parsed);
 	if (platform) return platform;
 	if (method === 'POST') {
@@ -482,6 +524,8 @@ export const mockFetch: typeof fetch = async (input, init) => {
 		if (/^\/api\/v1\/swarms\/[^/]+\/agents\/deploy$/.test(path))
 			return json(200, { serviceId: 'mock-agent-service', created: true, labeled: ['mock-host-1', 'mock-host-2'], unlabeled: [], failed: ['mock-host-3'] });
 		if (/^\/api\/v1\/clusters\/[^/]+\/binlog-archives$/.test(path)) return json(202, { id: 'mock-op-binlog-archive', kind: 'mock-binlog-archive' });
+		const cr = path.match(/^\/api\/v1\/backup-copies\/([^/]+)\/(restore-proposal|restore)$/);
+		if (cr) return copyRestoreMock(decodeURIComponent(cr[1]), cr[2], body);
 		if (path === '/api/v1/restores/inspect') {
 			if (!body.host) return json(400, { error: 'bad_request' });
 			const id = `mock-op-restore-${operations.length}`;
