@@ -219,6 +219,97 @@ func TestArchiveJobRefusesAGap(t *testing.T) {
 	}
 }
 
+// A run that stored the stream of a file but not its manifest (interrupted
+// upload, or the manifest was deleted): the file is not part of the
+// coverage, a time in it is refused, and the next run archives the file
+// again under the same sequence, after which the chain is whole.
+func TestArchiveJobRewritesAFileWhoseManifestIsMissing(t *testing.T) {
+	r := newArchiveRig(t)
+	ctx := context.Background()
+	if err := RunJob(ctx, r.args, r.env); err != nil {
+		t.Fatal(err)
+	}
+	last := r.archives(t)[1]
+	if err := r.be.Delete(ctx, ManifestName(last.Object)); err != nil {
+		t.Fatal(err)
+	}
+	if rc, err := r.be.Get(ctx, last.Object); err != nil {
+		t.Fatalf("the stream must stay for this case: %v", err)
+	} else {
+		_ = rc.Close()
+	}
+	base := mustManifest(t, r)
+	got := r.archives(t)
+	if c, err := CoverageOf(base, got); err != nil || c.Segments != 1 || c.Gap != "" || !c.Until.Equal(t0.Add(5*time.Minute)) {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if _, err := ResolvePITR(base, got, t0.Add(10*time.Minute)); !errors.Is(err, ErrPITRNotCovered) || !strings.Contains(err.Error(), "archive ends at") {
+		t.Fatalf("a time in the file without manifest: %v", err)
+	}
+	if err := RunJob(ctx, r.args, r.env); err != nil {
+		t.Fatal(err)
+	}
+	got = r.archives(t)
+	if len(got) != 2 || got[1].Binlog.Sequence != 2 || got[1].Object != last.Object || got[1].Binlog.Start.File != "dbcm-bin.000003" {
+		t.Fatalf("%d archives: %+v", len(got), got)
+	}
+	if segs, err := ResolvePITR(base, got, t0.Add(10*time.Minute)); err != nil || len(segs) != 2 {
+		t.Fatalf("%d %v", len(segs), err)
+	}
+	rd, check, closeFn, err := openBinlog(ctx, r.be, got[1], r.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(rd)
+	_ = closeFn()
+	if err != nil || check() != nil || !bytes.Equal(data, r.data["dbcm-bin.000003"]) {
+		t.Fatalf("rewritten segment differs: %v", err)
+	}
+}
+
+// A missing manifest in the middle of the chain is a gap: the coverage stops
+// before it, a later time is refused with the sequence named, and the
+// archive job refuses to continue a broken chain.
+func TestMissingManifestInTheMiddleIsAGap(t *testing.T) {
+	r := newArchiveRig(t)
+	ctx := context.Background()
+	r.addFile(4, t0.Add(20*time.Minute), t0.Add(40*time.Minute))
+	r.setIndex(2, 5)
+	if err := RunJob(ctx, r.args, r.env); err != nil {
+		t.Fatal(err)
+	}
+	all := r.archives(t)
+	if len(all) != 3 {
+		t.Fatalf("%d archives", len(all))
+	}
+	if err := r.be.Delete(ctx, ManifestName(all[1].Object)); err != nil {
+		t.Fatal(err)
+	}
+	base := mustManifest(t, r)
+	got := r.archives(t)
+	c, err := CoverageOf(base, got)
+	if err != nil || c.Segments != 1 || c.Gap != "sequence 2 is missing after 1" || !c.Until.Equal(t0.Add(5*time.Minute)) {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if segs, err := ResolvePITR(base, got, t0); err != nil || len(segs) != 1 {
+		t.Fatalf("a time before the gap: %d %v", len(segs), err)
+	}
+	for _, at := range []time.Time{t0.Add(10 * time.Minute), t0.Add(30 * time.Minute)} {
+		if _, err := ResolvePITR(base, got, at); !errors.Is(err, ErrPITRNotCovered) || !strings.Contains(err.Error(), "sequence 2 is missing after 1") {
+			t.Fatalf("%v: %v", at, err)
+		}
+	}
+	// The node closed another file; the job must not append to a broken chain.
+	r.addFile(5, t0.Add(40*time.Minute), t0.Add(50*time.Minute))
+	r.setIndex(2, 6)
+	if err := RunJob(ctx, r.args, r.env); !errors.Is(err, ErrJob) || !strings.Contains(err.Error(), "take a new full backup") {
+		t.Fatalf("%v", err)
+	}
+	if n := len(r.archives(t)); n != 2 {
+		t.Fatalf("%d archives after the refused run", n)
+	}
+}
+
 func TestArchiveJobRefusesInconsistentInput(t *testing.T) {
 	ctx := context.Background()
 	t.Run("truncated file", func(t *testing.T) {
