@@ -114,13 +114,13 @@ async function waitOp(id, { until = ['succeeded', 'failed', 'aborted'], timeout 
 }
 
 // ------------------------------------------------------------ SQL in the VMs
-function nodeVm(n) {
-	const host = vm(M[0], `docker service ps --filter desired-state=running --format '{{.Node}}' dbcm-${CLUSTER}-n${n} | head -1`).trim();
+function nodeVm(n, cluster = CLUSTER) {
+	const host = vm(M[0], `docker service ps --filter desired-state=running --format '{{.Node}}' dbcm-${cluster}-n${n} | head -1`).trim();
 	return host.replace(/^lima-/, '');
 }
-function rsql(n, sql) {
-	const v = nodeVm(n);
-	return vm(v, `c=$(docker ps -q --no-trunc -f label=com.docker.swarm.service.name=dbcm-${CLUSTER}-n${n} -f status=running | head -1); test -n "$c" || exit 7; docker exec -i "$c" sh -c 'exec mariadb -S /dbcm/run/mysqld.sock -uroot -p"$(cat /run/secrets/dbcm-e4-root-pw)" -N -B'`, sql + '\n').trim();
+function rsql(n, sql, cluster = CLUSTER) {
+	const v = nodeVm(n, cluster);
+	return vm(v, `c=$(docker ps -q --no-trunc -f label=com.docker.swarm.service.name=dbcm-${cluster}-n${n} -f status=running | head -1); test -n "$c" || exit 7; docker exec -i "$c" sh -c 'exec mariadb -S /dbcm/run/mysqld.sock -uroot -p"$(cat /run/secrets/dbcm-e4-root-pw)" -N -B'`, sql + '\n').trim();
 }
 
 const cmds = {};
@@ -305,6 +305,69 @@ cmds.uirestore = async () => {
 	log('source state       :', st.srcCheck.replace(/\n/g, ' | '));
 	log('IDENTICAL:', got.trim() === st.srcCheck.trim());
 	log('wsrep_on:', await inspectSql(startedBody, 'SELECT @@wsrep_on'));
+	log('elapsed s', Math.round((Date.now() - t0) / 1000));
+	await close();
+};
+
+// E21 (prepared 2026-12-03, NOT executed yet): restore the copy into a NEW
+// cluster through the real UI view /backups/copy-restore (proposal digest,
+// new cluster, start, approval in the operation card), then compare the new
+// cluster's data with the source. Needs `copy` (and targetSecrets in the
+// manager config). The new cluster reuses the source's root password secret:
+// the restored data directory carries the source's accounts.
+const NEW_CLUSTER = 'e21db';
+cmds.newcluster = async () => {
+	await session();
+	vm(M[0], 'docker network inspect dbcm-e21-net >/dev/null 2>&1 || docker network create -d overlay --attachable dbcm-e21-net >/dev/null');
+	await page.goto('/backups');
+	await page.getByRole('link', { name: 'Restore a copy into a new cluster' }).click();
+	await page.waitForLoadState('networkidle');
+	await page.selectOption('#cr-copy', st.copy);
+	await page.selectOption('#cr-swarm', st.swarm);
+	await page.fill('#cr-name', NEW_CLUSTER);
+	const proposalResp = page.waitForResponse((r) => r.url().endsWith(`/backup-copies/${st.copy}/restore-proposal`));
+	await page.getByRole('button', { name: 'Check proposal' }).click();
+	const pr = await proposalResp;
+	log('UI POST restore-proposal ->', pr.status(), redact(await pr.json().catch(() => ({}))).slice(0, 400));
+	await page.getByRole('region', { name: 'Restore proposal' }).waitFor({ timeout: 120000 });
+	await shot('newcluster-proposal');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.fill('#cr-image', MARIADB);
+	await page.fill('#cr-network', 'dbcm-e21-net');
+	await page.fill('#cr-secret', 'dbcm-e4-root-pw');
+	await page.fill('#cr-cl', '1');
+	await page.fill('#cr-ml', '1');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByLabel(/I understand: a new, separate cluster/).check();
+	await shot('newcluster-review');
+	const startResp = page.waitForResponse((r) => r.url().endsWith(`/backup-copies/${st.copy}/restore`));
+	await page.getByRole('button', { name: 'Start restore' }).click();
+	const sr = await startResp;
+	const started = await sr.json().catch(() => ({}));
+	log('UI POST restore ->', sr.status(), redact(started));
+	if (!started.id) throw new Error('restore into a new cluster did not start; see shot');
+	st.newClusterOp = started.id; st.newCluster = started.cluster; save();
+	// Nothing may run before the approval: no service of the new cluster yet.
+	log('services of the new cluster before the approval:', vm(M[0], `docker service ls --format '{{.Name}}' | grep -c dbcm-${NEW_CLUSTER} || true`).trim());
+	const confirm = page.getByLabel(/I have reviewed this plan/);
+	await confirm.waitFor({ timeout: 60000 });
+	await confirm.check();
+	await shot('newcluster-approval');
+	const t0 = Date.now();
+	await page.getByRole('button', { name: /^Approve/ }).click();
+	log('approved in the UI');
+	const op = await waitOp(started.id, { timeout: 1500, label: 'restore into a new cluster' }).catch((e) => { log(String(e)); return null; });
+	await page.reload();
+	await shot('newcluster-done');
+	log('operation record:', redact({ state: op?.state, reason: op?.reason, backend: op?.backend, kind: op?.kind }));
+	const cl = (await api('GET', '/clusters')).body.items.find((c) => c.name === NEW_CLUSTER);
+	log('new cluster:', redact({ id: cl?.id, state: cl?.state, nodes: (cl?.nodes ?? []).length }));
+	const got = rsql(1, 'SET SESSION wsrep_sync_wait=15; ' + CHECK, NEW_CLUSTER).replace(/\t/g, ' ');
+	log('new cluster state:', got.replace(/\n/g, ' | '));
+	log('source state     :', st.srcCheck.replace(/\n/g, ' | '));
+	log('IDENTICAL:', got.trim() === st.srcCheck.trim());
+	log('wsrep_cluster_size of the new cluster:', rsql(1, "SELECT VARIABLE_VALUE FROM information_schema.global_status WHERE VARIABLE_NAME='wsrep_cluster_size'", NEW_CLUSTER));
+	log('source cluster still answers:', rsql(1, 'SELECT COUNT(*) FROM e19.orders').trim());
 	log('elapsed s', Math.round((Date.now() - t0) / 1000));
 	await close();
 };

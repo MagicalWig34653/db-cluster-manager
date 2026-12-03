@@ -139,8 +139,9 @@ reuse the inspection path (rejected: it creates an expiring isolated instance,
 not a cluster).
 
 Evidence: `TestRestoreCopyIntoNewCluster` (manager, fake agents and Swarm,
-in-memory backends) and `TestRestoreCopyIntoNewClusterRoute` (API). No UI view,
-no VM run. The copy to an SFTP target ran against a real OpenSSH server in lab
+in-memory backends) and `TestRestoreCopyIntoNewClusterRoute` (API). UI view
+`/backups/copy-restore` (2026-12-03): browser E2E `web/e2e/copy-restore.spec.ts`
+against the development mock server. No VM run. The copy to an SFTP target ran against a real OpenSSH server in lab
 E20 (see STATUS).
 
 ## Consequences and limits
