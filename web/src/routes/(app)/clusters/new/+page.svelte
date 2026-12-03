@@ -10,6 +10,7 @@
 	import { Button } from '../../../../lib/components/ui/button/index.js';
 	import { Input } from '../../../../lib/components/ui/input/index.js';
 	import { Label } from '../../../../lib/components/ui/label/index.js';
+	import TopologyPicker from '../../../../lib/components/app/TopologyPicker.svelte';
 	import PageHeader from '../../../../lib/components/app/PageHeader.svelte';
 	import ApiGate from '../../../../lib/components/app/ApiGate.svelte';
 	import ErrorNotice from '../../../../lib/components/app/ErrorNotice.svelte';
@@ -148,17 +149,7 @@
 					{/if}
 				</div>
 				{@render field('f-name', 'colName', 'name', 'clusterNameHint')}
-				<fieldset class="space-y-1.5">
-					<legend class="text-sm font-medium">{t('topology')}</legend>
-					<div class="flex gap-2" role="group">
-						{#each [3, 5] as n (n)}
-							<Button variant={form.size === n ? 'secondary' : 'outline'} size="sm" aria-pressed={form.size === n} onclick={() => (form.size = n as 3 | 5)}>
-								{t('nodeCount', { count: n })}
-							</Button>
-						{/each}
-					</div>
-					<p class="text-xs text-muted-foreground">{t('topologyHint')}</p>
-				</fieldset>
+				<TopologyPicker bind:size={form.size} hint="topologyHint" />
 				{@render field('f-image', 'image', 'image', undefined, 'mariadb:11')}
 				{@render field('f-network', 'network', 'network', 'networkHint')}
 				{@render field('f-secret', 'rootSecret', 'rootPasswordSecret', 'rootSecretHint')}

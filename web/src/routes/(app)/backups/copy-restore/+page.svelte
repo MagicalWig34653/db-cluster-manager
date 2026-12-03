@@ -2,7 +2,7 @@
 	import { api, asApiError, type ApiError, type CopyRestoreProposal, type CopyRestoreStarted } from '../../../../lib/api';
 	import { buildRequest, emptyForm, validate, type ClusterForm } from '../../../../lib/cluster';
 	import { restorableCopies } from '../../../../lib/copies';
-	import { formatUtc } from '../../../../lib/pitr';
+	import { dateTime } from '../../../../lib/format';
 	import { load } from '../../../../lib/load.svelte';
 	import { locale, t } from '../../../../lib/locale.svelte';
 	import { tick } from 'svelte';
@@ -13,6 +13,7 @@
 	import { Button } from '../../../../lib/components/ui/button/index.js';
 	import { Input } from '../../../../lib/components/ui/input/index.js';
 	import { Label } from '../../../../lib/components/ui/label/index.js';
+	import TopologyPicker from '../../../../lib/components/app/TopologyPicker.svelte';
 	import PageHeader from '../../../../lib/components/app/PageHeader.svelte';
 	import ApiGate from '../../../../lib/components/app/ApiGate.svelte';
 	import ErrorNotice from '../../../../lib/components/app/ErrorNotice.svelte';
@@ -33,6 +34,12 @@
 	const swarms = load(api.swarms);
 	const ops = load(api.operations);
 
+	const when = (iso: string) => dateTime(iso, locale.value) ?? iso;
+	// Short local time for the copy choice, so the option fits a phone-wide select.
+	const shortWhen = (iso: string | undefined) => {
+		const ms = iso ? Date.parse(iso) : NaN;
+		return Number.isNaN(ms) ? (iso ?? '') : new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(ms);
+	};
 	const choices = $derived(copies.state.status === 'ok' ? restorableCopies(copies.state.value) : []);
 	const clusterName = (id: string) => (clusters.state.status === 'ok' ? clusters.state.value.find((c) => c.id === id)?.name : undefined) ?? id;
 	const swarmName = (id: string) => (swarms.state.status === 'ok' ? swarms.state.value.find((s) => s.id === id)?.name : undefined) ?? id;
@@ -184,7 +191,7 @@
 {:else if started}
 	<Card.Root>
 		<Card.Content class="space-y-4">
-			<p role="status" class="text-sm font-medium">{t('copyRestoreStarted', { id: started.id })}</p>
+			<p role="status" class="text-sm font-medium">{t('copyRestoreStarted')}</p>
 			<p class="text-sm text-muted-foreground">{t('copyRestoreApproveHint')}</p>
 			{#if ops.state.status === 'error'}
 				<ApiGate error={ops.state.error} retry={ops.reload} />
@@ -214,9 +221,10 @@
 						<select id="cr-copy" class={selectClass} bind:value={copyId}>
 							<option value="">{t('choose')}</option>
 							{#each choices as c (c.id)}
-								<option value={c.id}>{t('copyRestoreCopyOption', { backup: c.backup, cluster: clusterName(c.cluster), target: c.target, when: formatUtc(c.finishedAt ?? c.startedAt) })}</option>
+								<option value={c.id}>{t('copyRestoreCopyOption', { cluster: clusterName(c.cluster), target: c.target, when: shortWhen(c.finishedAt ?? c.startedAt) })}</option>
 							{/each}
 						</select>
+						{#if copy}<p class="text-xs text-muted-foreground">{t('copyRestoreBackup')}: <code class="font-mono break-all">{copy.backup}</code></p>{/if}
 					</div>
 					<div class="space-y-1.5">
 						<Label for="cr-swarm">{t('copyRestoreTargetSwarm')}</Label>
@@ -261,7 +269,7 @@
 									<dt class="text-muted-foreground">{t('copyRestoreBackup')}</dt><dd class="font-mono text-xs break-all">{proposal.backupId}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreSource')}</dt><dd>{clusterName(proposal.sourceCluster)}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreCopyTarget')}</dt><dd>{copy?.target ?? '—'}</dd>
-									<dt class="text-muted-foreground">{t('copyRestoreCopiedBy')}</dt><dd>{proposal.copiedBy}, {formatUtc(proposal.copiedAt)}</dd>
+									<dt class="text-muted-foreground">{t('copyRestoreCopiedBy')}</dt><dd>{proposal.copiedBy}, {when(proposal.copiedAt)}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreNewCluster')}</dt><dd>{proposal.targetCluster} · {swarmName(proposal.targetSwarm)}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreObject')}</dt><dd class="font-mono text-xs break-all">{proposal.objectSha256}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreDigest')}</dt><dd class="font-mono text-xs break-all">{proposal.digest}</dd>
@@ -282,16 +290,7 @@
 				{:else if step === 1}
 					<p class="text-sm text-muted-foreground">{t('copyRestoreClusterHint')}</p>
 					<FormErrors errors={shown ? errors.filter((e) => clusterFields.includes(e.field)).map((e) => e.key) : []} />
-					<fieldset class="space-y-1.5">
-						<legend class="text-sm font-medium">{t('topology')}</legend>
-						<div class="flex gap-2" role="group">
-							{#each [3, 5] as n (n)}
-								<Button variant={form.size === n ? 'secondary' : 'outline'} size="sm" aria-pressed={form.size === n} onclick={() => (form.size = n as 3 | 5)}>
-									{t('nodeCount', { count: n })}
-								</Button>
-							{/each}
-						</div>
-					</fieldset>
+					<TopologyPicker bind:size={form.size} />
 					{@render field('cr-image', 'image', 'image', undefined, 'mariadb:11.4')}
 					{@render field('cr-network', 'network', 'network', 'networkHint')}
 					{@render field('cr-secret', 'rootSecret', 'rootPasswordSecret', 'rootSecretHint')}
@@ -307,7 +306,7 @@
 						<Button onclick={toReview}>{t('continue')}</Button>
 					</div>
 				{:else if proposal}
-					<section aria-label={t('stepReview')} class="space-y-3">
+					<section aria-label={t('copyRestoreStepReview')} class="space-y-3">
 						<h2 class="font-medium">{t('copyRestoreStepReview')}</h2>
 						<dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(9rem,auto)_1fr]">
 							<dt class="text-muted-foreground">{t('copyRestoreBackup')}</dt><dd class="font-mono text-xs break-all">{proposal.backupId}</dd>
@@ -317,6 +316,9 @@
 							<dt class="text-muted-foreground">{t('topology')}</dt><dd>{t('nodeCount', { count: form.size })}</dd>
 							<dt class="text-muted-foreground">{t('image')}</dt><dd class="font-mono text-xs break-all">{form.image}</dd>
 							<dt class="text-muted-foreground">{t('network')}</dt><dd class="font-mono text-xs break-all">{form.network}</dd>
+							<dt class="text-muted-foreground">{t('rootSecret')}</dt><dd class="font-mono text-xs break-all">{form.rootPasswordSecret}</dd>
+							<dt class="text-muted-foreground">{t('cpuLimit')}</dt><dd>{form.cpuLimit}</dd>
+							<dt class="text-muted-foreground">{t('memLimit')}</dt><dd>{form.memLimit}</dd>
 							<dt class="text-muted-foreground">{t('binlogOption')}</dt><dd>{form.binlog ? t('yes') : t('no')}</dd>
 						</dl>
 					</section>

@@ -116,7 +116,8 @@
 	{#if ph === 'paused'}<p class="text-xs text-muted-foreground">{t('pausedHint')}</p>{/if}
 	{#if approval.kind === 'required'}
 		<div class="space-y-2 rounded-md border p-3">
-			<p class="font-medium">{t('opApproval')}: {t('approvalWaiting')}</p>
+			<!-- The phase badge above already says it waits; the box only names what it is. -->
+			<p class="font-medium">{t('opApproval')}</p>
 			<p class="text-xs text-muted-foreground">{t('awaitingHint')}</p>
 			<div>
 				<h4 class="text-xs font-medium">{t('planTitle')}</h4>

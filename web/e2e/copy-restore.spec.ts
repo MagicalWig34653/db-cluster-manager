@@ -32,7 +32,15 @@ async function settle(page: Page) {
 		)
 		.toBe(0);
 }
-async function shot(page: Page, name: string, theme: string, fullPage = false) {
+/**
+ * Screenshot of a settled view. Unless the loading state itself is the subject
+ * (`loading: true`), it first waits until no loading spinner is left, so a
+ * picture never shows data that is still on its way; the pointer is moved off
+ * the content so no button is caught in its hover colour.
+ */
+async function shot(page: Page, name: string, theme: string, fullPage = false, loading = false) {
+	if (!loading) await expect(page.locator('[class*="animate-spin"]')).toHaveCount(0);
+	await page.mouse.move(0, 0);
 	await settle(page);
 	// A full-page capture of a scrolled page would cut the sticky header; start at the top.
 	if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
@@ -67,6 +75,8 @@ for (const theme of themes) {
 	test.describe(`restore a copy into a new cluster (${theme})`, () => {
 		test('proposal, new cluster, start: the operation waits for approval', async ({ page }) => {
 			await open(page, '/backups', theme);
+			// The entry picture shows the loaded page, not its loading state.
+			await expect(page.getByRole('table').first()).toBeVisible();
 			await expect(page.getByText('Loading…')).toHaveCount(0);
 			// The entry sits in the page header: visible without scrolling, and
 			// the inspection wizard further down is named as a test restore.
@@ -79,9 +89,13 @@ for (const theme of themes) {
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Restore a copy into a new cluster');
 			// Only succeeded copies are offered (mock-copy-2 failed).
 			await expect(page.getByLabel('Backup copy').locator('option')).toHaveCount(2);
+			// The option names cluster, target and a local time; the long backup ID
+			// is shown in full below the field once a copy is chosen.
+			await expect(page.getByLabel('Backup copy').locator('option').nth(1)).not.toHaveText(/\d{4}-\d{2}-\d{2}|UTC|mock-backup/);
 			await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
 
 			await pickCopyAndTarget(page, 'galera-restored');
+			await expect(page.getByText('Backup: mock-backup-1')).toBeVisible();
 			const proposal = page.getByRole('region', { name: 'Restore proposal' });
 			await expect(proposal).toContainText('mock-backup-1');
 			await expect(proposal).toContainText('Mock Galera');
@@ -96,6 +110,14 @@ for (const theme of themes) {
 
 			await page.getByRole('button', { name: 'Continue' }).click();
 			await expect(page.locator('li[aria-current="step"]')).toHaveText(/2\. New cluster/);
+			// The chosen size is the filled button with a check mark, the other one is plain.
+			const three = page.getByRole('button', { name: '3 nodes' });
+			const five = page.getByRole('button', { name: '5 nodes' });
+			await expect(three).toHaveAttribute('aria-pressed', 'true');
+			await expect(three).toHaveClass(/bg-primary/);
+			await expect(three.locator('svg')).toHaveCount(1);
+			await expect(five).not.toHaveClass(/bg-primary/);
+			await expect(five.locator('svg')).toHaveCount(0);
 			// Continue with empty fields names every missing field and focuses the first.
 			await page.getByRole('button', { name: 'Continue' }).click();
 			await expect(page.getByLabel('Image')).toHaveAttribute('aria-invalid', 'true');
@@ -103,6 +125,7 @@ for (const theme of themes) {
 			await shot(page, 'copy-restore-cluster-errors', theme, true);
 			await fillCluster(page);
 			await expect(page.getByLabel('Image')).not.toHaveAttribute('aria-invalid', 'true');
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			await shot(page, 'copy-restore-cluster', theme, true);
 			await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -110,6 +133,10 @@ for (const theme of themes) {
 			await expect(review).toContainText('galera-restored');
 			await expect(review).toContainText('Mock Swarm B');
 			await expect(review).toContainText('3 nodes');
+			// Everything entered in step 2 is summarised before the start.
+			for (const [label, value] of [['Root password secret', 'restored-root'], ['CPU limit (CPUs)', '1'], ['Memory limit (GiB)', '2'], ['Overlay network', 'restored-net'], ['Image', 'mariadb:11.4']]) {
+				await expect(review.locator('dt', { hasText: label }).locator('+ dd')).toHaveText(value);
+			}
 			const start = page.getByRole('button', { name: 'Start restore' });
 			await expect(start).toBeDisabled();
 			await page.getByLabel(/I understand: a new, separate cluster/).check();
@@ -119,6 +146,7 @@ for (const theme of themes) {
 
 			const started = page.getByRole('status').filter({ hasText: 'Restore requested' });
 			await expect(started).toContainText('waits for your approval');
+			await expect(started).not.toContainText('mock-op');
 			await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 			await expect(page.getByText('The API does not list the steps')).toHaveCount(0);
 			await expect(page.getByText(/restore job reads the copy/)).toBeVisible();
@@ -132,6 +160,8 @@ for (const theme of themes) {
 			await expect(card).toContainText('Mock Swarm B');
 			await expect(card).not.toContainText('Current step');
 			await expect(card.getByText('Pending', { exact: true })).toHaveCount(0);
+			// The badge says it waits; the approval box does not repeat it.
+			await expect(card).not.toContainText('Approval: Waiting for approval');
 			await expect(page.getByText(/approval binds to the plan digest .* not the proposal digest/)).toBeVisible();
 			await expect(card.getByText(/^Plan digest/)).not.toContainText('ffffffff');
 			await shot(page, 'copy-restore-started', theme, true);
@@ -213,14 +243,14 @@ for (const theme of themes) {
 			await open(page, '/backups/copy-restore', theme, 'en', { 'GET /api/v1/backup-copies': { hold: true } });
 			await expect(page.getByText('Loading…')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Check proposal' })).toHaveCount(0);
-			await shot(page, 'copy-restore-loading', theme);
+			await shot(page, 'copy-restore-loading', theme, false, true);
 		});
 
 		test('while the copy is checked the button says what happens', async ({ page }) => {
 			await open(page, '/backups/copy-restore', theme, 'en', { 'POST /api/v1/backup-copies/mock-copy-1/restore-proposal': { hold: true } });
 			await pickCopyAndTarget(page, 'galera-restored');
 			await expect(page.getByRole('button', { name: 'Checking the copy…' })).toBeDisabled();
-			await shot(page, 'copy-restore-checking', theme);
+			await shot(page, 'copy-restore-checking', theme, false, true);
 		});
 
 		test('when the copies cannot be loaded the view says so and offers a retry', async ({ page }) => {
@@ -277,6 +307,8 @@ for (const theme of themes) {
 			await page.getByLabel('Name des neuen Clusters').fill('galera-restored');
 			await page.getByRole('button', { name: 'Vorschlag prüfen' }).click();
 			await expect(page.getByRole('region', { name: 'Wiederherstellungsvorschlag' })).toContainText('mock-backup-1');
+			await expect(page.getByLabel('Backup-Kopie').locator('option').nth(1)).toHaveText(/^Mock Galera auf mock-dr, \d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}$/);
+			await expect(page.getByRole('region', { name: 'Wiederherstellungsvorschlag' })).not.toContainText(/UTC|\d{4}-\d{2}-\d{2}/);
 			await noOverflow(page);
 			await shot(page, 'copy-restore-de-390-proposal', theme, true);
 			await page.getByRole('button', { name: 'Weiter' }).click();
@@ -286,8 +318,13 @@ for (const theme of themes) {
 			await page.getByLabel('CPU-Limit (CPUs)').fill('1');
 			await page.getByLabel('Speicher-Limit (GiB)').fill('2');
 			await noOverflow(page);
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			await shot(page, 'copy-restore-de-390-cluster', theme, true);
 			await page.getByRole('button', { name: 'Weiter' }).click();
+			const reviewDe = page.getByRole('region', { name: 'Prüfen' });
+			await expect(reviewDe).toContainText('3 Knoten');
+			await expect(reviewDe.locator('dt', { hasText: 'Root-Passwort-Secret' }).locator('+ dd')).toHaveText('restored-root');
+			await expect(reviewDe.locator('dt', { hasText: 'Speicher-Limit (GiB)' }).locator('+ dd')).toHaveText('2');
 			await page.getByLabel(/Mir ist klar/).check();
 			await expect(page.getByRole('button', { name: 'Wiederherstellung starten' })).toBeEnabled();
 			await noOverflow(page);
@@ -296,6 +333,11 @@ for (const theme of themes) {
 			const card = page.getByTestId('copy-restore-operation');
 			await expect(card).toContainText('Wiederherstellung einer Kopie in einen neuen Cluster');
 			await expect(page.getByRole('button', { name: 'Freigeben' })).toBeVisible();
+			// One page, one name: the hint and the button both say „Vorgänge“.
+			await expect(page.getByText(/auf der Seite „Vorgänge“ frei/)).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Vorgänge', exact: true }).last()).toBeVisible();
+			await expect(page.locator('main')).not.toContainText(/Operation/);
+			await expect(page.locator('main')).not.toContainText(/UTC|\d{4}-\d{2}-\d{2}T/);
 			await noOverflow(page);
 			await shot(page, 'copy-restore-de-390-started', theme, true);
 		});
@@ -312,7 +354,7 @@ test('the whole restore can be done with the keyboard', async ({ page }) => {
 		throw new Error('element not reachable with Tab');
 	};
 	await tabTo(page.getByLabel('Backup copy'));
-	await page.keyboard.type('mock-backup-1');
+	await page.keyboard.type('Mock Galera');
 	await expect(page.getByLabel('Backup copy')).toHaveValue('mock-copy-1');
 	await page.keyboard.press('Tab');
 	await expect(page.getByLabel('Target Swarm')).toBeFocused();
