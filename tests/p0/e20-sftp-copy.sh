@@ -59,6 +59,7 @@ section "Copy test against OpenSSH"
 	go test ./internal/dbbackup/ -run TestCopyBackupToSFTPTarget -count=1 -v)
 RC=$?
 rec "target directory after the test (objects removed by the test)" vm_sh "$VM" 'sudo ls -la /home/dbcme20/copies'
-rec "sshd log of the lab user" vm_sh "$VM" 'sudo journalctl -u ssh --no-pager | grep -c "Accepted publickey for dbcme20" | sed "s/^/accepted logins: /"'
+# Debian 13 logs logins from the per-connection sshd-session, not the ssh unit.
+rec "sshd log of the lab user" vm_sh "$VM" 'sudo journalctl --no-pager | grep -c "Accepted publickey for dbcme20" | sed "s/^/accepted logins: /"; sudo journalctl --no-pager | grep -m1 "subsystem request for sftp by user dbcme20" || echo "no sftp subsystem line"'
 say "result: go test exit $RC"
 exit "$RC"

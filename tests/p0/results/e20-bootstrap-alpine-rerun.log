@@ -1,0 +1,188 @@
+
+## Host
+
+### host load
+
+```
+$ uptime
+19:05  up 29 days,  1:48, 9 users, load averages: 31.87 39.40 56.87
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 60Gi of 926Gi
+(exit 0)
+```
+
+### bin/lab status before
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## VMs
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 1 -cpus 1 -ram 3 -disk 15 -templates alpine-3.22 --apply
+pre-snapshot:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 3 GiB RAM, 15 GiB disk, template alpine-3.22)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=3 --disk=15 --tty=false template:alpine-3.22
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+post-snapshot diff:
+  added: lima:dbcm-lab-m1
+  removed: (none)
+(exit 0)
+```
+
+
+## Results per system
+
+### alpine-3.22
+
+```
+== dbcm-lab-m1 (alpine-3.22)
+PRETTY_NAME="Alpine Linux v3.22"
+aarch64
+1
+docker: absent
+ssh port 53929
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:7UYX0it2hCCAXrnRShq8jw1cnLSWh8BXlvonuBkoDYw
+PLAN status=planned blocked=false os=alpine 3.22.8 arch=arm64 privilege=root docker="none" digest=ded88d1fc716de9e96b7f0f8c8b40ed35a6b45d31e16e51dc155396395a0557a
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING info time-sync-added: The clock is not synchronized; a time synchronization step (chrony) is part of the plan.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP time-sync phase=baseline runAs=root mutating=true gate="": Enable time synchronization (chrony)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (Alpine community repository (apk, signed by the Alpine keys))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending time-sync=pending service-user=pending sshd-audit=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded time-sync=succeeded service-user=running sshd-audit=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded time-sync=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded time-sync=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded time-sync=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 28.3.3
+swarm=active control=true
+uid=1000(dbcm) gid=1000(dbcm) groups=1000(dbcm)
+base-packages.done
+cluster-swarm.done
+runtime-docker.done
+service-user.done
+time-sync.done
+-P INPUT ACCEPT
+ * status: started
+```
+
+18:07:18Z alpine-3.22: RESULT ok
+### lab status (unrelated entries)
+
+```
+$ lab_status_unrelated
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  colima:default
+  lima:dbcm-lab-m1
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (must survive):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1
+unrelated resources intact (3)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+NAME                         STATUS     SSH                VMTYPE    ARCH       CPUS    MEMORY    DISK     DIR
+thermoctl-e2e-basestation    Stopped    127.0.0.1:55325    vz        aarch64    2       3GiB      8GiB     ~/.lima/thermoctl-e2e-basestation
+thermoctl-test-vm            Stopped    127.0.0.1:50429    vz        aarch64    4       4GiB      20GiB    ~/.lima/thermoctl-test-vm
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 58Gi of 926Gi
+(exit 0)
+```
+

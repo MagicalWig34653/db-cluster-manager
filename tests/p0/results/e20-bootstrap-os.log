@@ -1,0 +1,360 @@
+
+## Host
+
+### host load
+
+```
+$ uptime
+18:45  up 29 days,  1:28, 9 users, load averages: 12.13 72.03 127.50
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 71Gi of 926Gi
+(exit 0)
+```
+
+### bin/lab status before
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## VMs
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 4 -cpus 1 -ram 3 -disk 15 -templates ubuntu-24.04,rocky-9,alpine-3.22,debian-13 --apply
+pre-snapshot:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 3 GiB RAM, 15 GiB disk, template ubuntu-24.04)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=3 --disk=15 --tty=false template:ubuntu-24.04
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+  # create Lima VM dbcm-lab-m2 (1 CPUs, 3 GiB RAM, 15 GiB disk, template rocky-9)
+  limactl create --name=dbcm-lab-m2 --cpus=1 --memory=3 --disk=15 --tty=false template:rocky-9
+  # start Lima VM dbcm-lab-m2
+  limactl start --tty=false dbcm-lab-m2
+  # create Lima VM dbcm-lab-m3 (1 CPUs, 3 GiB RAM, 15 GiB disk, template alpine-3.22)
+  limactl create --name=dbcm-lab-m3 --cpus=1 --memory=3 --disk=15 --tty=false template:alpine-3.22
+  # start Lima VM dbcm-lab-m3
+  limactl start --tty=false dbcm-lab-m3
+  # create Lima VM dbcm-lab-m4 (1 CPUs, 3 GiB RAM, 15 GiB disk, template debian-13)
+  limactl create --name=dbcm-lab-m4 --cpus=1 --memory=3 --disk=15 --tty=false template:debian-13
+  # start Lima VM dbcm-lab-m4
+  limactl start --tty=false dbcm-lab-m4
+post-snapshot diff:
+  added: lima:dbcm-lab-m1, lima:dbcm-lab-m2, lima:dbcm-lab-m3, lima:dbcm-lab-m4
+  removed: (none)
+(exit 0)
+```
+
+
+## Results per system
+
+### ubuntu-24.04
+
+```
+== dbcm-lab-m1 (ubuntu-24.04)
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+aarch64
+1
+docker: absent
+ssh port 63564
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:/+RIV/RSbnbm4rg7kKjd/bbaJwpnpEO3FUWRIOwTW4I
+PLAN status=planned blocked=false os=ubuntu 24.04 arch=arm64 privilege=root docker="none" digest=1fc7b9f762fb5412df4dec903393d6b884abf3f95fa23d6d7cb7dac6c333063a
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the ufw firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable unattended-upgrades (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/ubuntu (apt))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=running runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+cluster-swarm.done
+firewall.done
+runtime-docker.done
+service-user.done
+unattended-upgrades.done
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere                  
+2377/tcp                   ALLOW       Anywhere                  
+7946/tcp                   ALLOW       Anywhere                  
+7946/udp                   ALLOW       Anywhere                  
+4789/udp                   ALLOW       Anywhere                  
+22/tcp (v6)                ALLOW       Anywhere (v6)             
+2377/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/udp (v6)              ALLOW       Anywhere (v6)             
+4789/udp (v6)              ALLOW       Anywhere (v6)             
+
+active
+```
+
+18:01:40Z ubuntu-24.04: RESULT ok
+### rocky-9
+
+```
+== dbcm-lab-m2 (rocky-9)
+PRETTY_NAME="Rocky Linux 9.9 (Blue Onyx)"
+aarch64
+1
+docker: absent
+ssh port 49342
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:NmlyXJrlhhR9ednofa+LkrwAndnYgRP1Cu48DLTOiVs
+PLAN status=planned blocked=false os=rocky 9.9 arch=arm64 privilege=root docker="none" digest=22c48c95dcb3e4434ee6b199b0e28e6cd28c1399d62c4f430fe2d4043887efe9
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=running runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+cluster-swarm.done
+firewall.done
+runtime-docker.done
+service-user.done
+unattended-upgrades.done
+22/tcp 2377/tcp 7946/tcp 4789/udp 7946/udp
+active
+```
+
+18:01:40Z rocky-9: RESULT ok
+### alpine-3.22
+
+```
+== dbcm-lab-m3 (alpine-3.22)
+PRETTY_NAME="Alpine Linux v3.22"
+aarch64
+1
+docker: absent
+ssh port 50355
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:5UR3cCEjPN4h6xwW+Pm4e8JKTWG3xfxm1eE3gNlJDWA
+RESULT error: provision: host preflight failed
+bootlab exit 1
+sh: docker: not found
+sh: docker: not found
+id: unknown user dbcm
+```
+
+18:01:40Z alpine-3.22: RESULT error: provision: host preflight failed
+### debian-13
+
+```
+== dbcm-lab-m4 (debian-13)
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+aarch64
+1
+docker: absent
+ssh port 51454
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:9YCcPFOQwEEzloW38NDxwTJf0dAYfglK7prtXED+1xY
+PLAN status=planned blocked=false os=debian 13 arch=arm64 privilege=root docker="none" digest=b90769625c321076dd9448d689739d56a58df36d922903ad1f96f0dfb9c379cd
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the ufw firewall (SSH is allowed first)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/debian (apt))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+STEP lockdown-install-key phase=lockdown runAs=root mutating=true gate="lockdown": Install the dedicated public key for dbcm
+STEP lockdown-verify-key phase=lockdown runAs=dedicated mutating=false gate="lockdown": Verify a login with the dedicated key and sudo (new connection)
+STEP lockdown-store-key phase=lockdown runAs=manager mutating=true gate="lockdown": Seal the dedicated private key in the manager (before anything is locked)
+STEP lockdown-disable-root phase=lockdown runAs=root mutating=true gate="lockdown": Disable SSH root login (with an automatic revert if confirmation fails)
+STEP lockdown-confirm phase=lockdown runAs=dedicated mutating=true gate="lockdown": Confirm over a new dedicated-key connection and cancel the automatic revert
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending runtime-docker=pending cluster-swarm=pending lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=running base-packages=running service-user=pending sshd-audit=pending firewall=pending runtime-docker=pending cluster-swarm=pending lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running runtime-docker=pending cluster-swarm=pending lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded runtime-docker=running cluster-swarm=pending lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=main-complete base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded runtime-docker=succeeded cluster-swarm=succeeded lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded runtime-docker=succeeded cluster-swarm=succeeded lockdown-install-key=pending lockdown-verify-key=pending lockdown-store-key=pending lockdown-disable-root=pending lockdown-confirm=pending 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded runtime-docker=succeeded cluster-swarm=succeeded lockdown-install-key=succeeded lockdown-verify-key=succeeded lockdown-store-key=succeeded lockdown-disable-root=succeeded lockdown-confirm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+base-packages.done
+cluster-swarm.done
+firewall.done
+lockdown-confirm.done
+lockdown-disable-root.done
+lockdown-install-key.done
+runtime-docker.done
+service-user.done
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere                  
+2377/tcp                   ALLOW       Anywhere                  
+7946/tcp                   ALLOW       Anywhere                  
+7946/udp                   ALLOW       Anywhere                  
+4789/udp                   ALLOW       Anywhere                  
+22/tcp (v6)                ALLOW       Anywhere (v6)             
+2377/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/udp (v6)              ALLOW       Anywhere (v6)             
+4789/udp (v6)              ALLOW       Anywhere (v6)             
+
+active
+-- after lockdown: root key must be refused, dedicated key as dbcm must work
+RESULT error: provision: SSH host-key or authentication failed
+root login refused (expected)
+dbcm
+sudo -n ok
+permitrootlogin no
+passwordauthentication no
+```
+
+18:01:40Z debian-13: RESULT ok
+### lab status (unrelated entries)
+
+```
+$ lab_status_unrelated
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  colima:default
+  lima:dbcm-lab-m1
+  lima:dbcm-lab-m2
+  lima:dbcm-lab-m3
+  lima:dbcm-lab-m4
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (must survive):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+  # stop Lima VM dbcm-lab-m2
+  limactl stop --force dbcm-lab-m2
+  # delete Lima VM dbcm-lab-m2
+  limactl delete --force dbcm-lab-m2
+  # stop Lima VM dbcm-lab-m3
+  limactl stop --force dbcm-lab-m3
+  # delete Lima VM dbcm-lab-m3
+  limactl delete --force dbcm-lab-m3
+  # stop Lima VM dbcm-lab-m4
+  limactl stop --force dbcm-lab-m4
+  # delete Lima VM dbcm-lab-m4
+  limactl delete --force dbcm-lab-m4
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1, lima:dbcm-lab-m2, lima:dbcm-lab-m3, lima:dbcm-lab-m4
+unrelated resources intact (3)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+NAME                         STATUS     SSH                VMTYPE    ARCH       CPUS    MEMORY    DISK     DIR
+thermoctl-e2e-basestation    Stopped    127.0.0.1:55325    vz        aarch64    2       3GiB      8GiB     ~/.lima/thermoctl-e2e-basestation
+thermoctl-test-vm            Stopped    127.0.0.1:50429    vz        aarch64    4       4GiB      20GiB    ~/.lima/thermoctl-test-vm
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 60Gi of 926Gi
+(exit 0)
+```
+

@@ -1,0 +1,173 @@
+
+## Host
+
+### host load
+
+```
+$ uptime
+19:10  up 29 days,  1:53, 9 users, load averages: 18.75 26.13 45.70
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 57Gi of 926Gi
+(exit 0)
+```
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 1 -cpus 1 -ram 2 -disk 10 -templates debian-13 --apply
+pre-snapshot:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 2 GiB RAM, 10 GiB disk, template debian-13)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=2 --disk=10 --tty=false template:debian-13
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+post-snapshot diff:
+  added: lima:dbcm-lab-m1
+  removed: (none)
+(exit 0)
+```
+
+
+## SFTP target
+
+### OpenSSH version
+
+```
+$ vm_sh dbcm-lab-m1 ssh -V 2>&1; grep PRETTY_NAME /etc/os-release
+OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.7 9 Jun 2026
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+(exit 0)
+```
+
+### lab SFTP user (key only, own directory)
+
+```
+$ sh -c limactl shell --workdir / dbcm-lab-m1 -- sudo sh -c '
+	set -e
+	id dbcme20 >/dev/null 2>&1 || useradd -m -s /bin/sh dbcme20
+	install -d -o dbcme20 -g dbcme20 -m 0700 /home/dbcme20/.ssh /home/dbcme20/copies
+	cat >/home/dbcme20/.ssh/authorized_keys
+	chown dbcme20:dbcme20 /home/dbcme20/.ssh/authorized_keys; chmod 600 /home/dbcme20/.ssh/authorized_keys
+	echo user ready' <'<repo>/.lab/e20-sftp/sftp_key.pub'
+user ready
+(exit 0)
+```
+
+18:12:08Z pinned host key fingerprint (ecdsa) SHA256:3I7NTjLK3nmUGuHloZ+FaWhN1aNT18zIksPDxcS1TD8, forwarded port 55641
+
+## Copy test against OpenSSH
+
+### go test TestCopyBackupToSFTPTarget (in-process and OpenSSH)
+
+```
+$ env DBCM_LAB_SFTP_ADDR=127.0.0.1:55641 DBCM_LAB_SFTP_USER=dbcme20 DBCM_LAB_SFTP_KEY=<repo>/.lab/e20-sftp/sftp_key DBCM_LAB_SFTP_FP=SHA256:3I7NTjLK3nmUGuHloZ+FaWhN1aNT18zIksPDxcS1TD8 DBCM_LAB_SFTP_DIR=/home/dbcme20/copies go test ./internal/dbbackup/ -run TestCopyBackupToSFTPTarget -count=1 -v
+=== RUN   TestCopyBackupToSFTPTarget
+=== RUN   TestCopyBackupToSFTPTarget/in-process
+=== RUN   TestCopyBackupToSFTPTarget/openssh
+--- PASS: TestCopyBackupToSFTPTarget (1.56s)
+    --- PASS: TestCopyBackupToSFTPTarget/in-process (0.83s)
+    --- PASS: TestCopyBackupToSFTPTarget/openssh (0.68s)
+PASS
+ok  	github.com/MagicalWig34653/db-cluster-manager/internal/dbbackup	1.863s
+(exit 0)
+```
+
+### target directory after the test (objects removed by the test)
+
+```
+$ vm_sh dbcm-lab-m1 sudo ls -la /home/dbcme20/copies
+total 8
+drwx------ 2 dbcme20 dbcme20 4096 Dec  3 19:12 .
+drwx------ 4 dbcme20 dbcme20 4096 Dec  3 19:12 ..
+(exit 0)
+```
+
+### sshd log of the lab user
+
+```
+$ vm_sh dbcm-lab-m1 sudo journalctl --no-pager | grep -c "Accepted publickey for dbcme20" | sed "s/^/accepted logins: /"; sudo journalctl --no-pager | grep -m1 "subsystem request for sftp by user dbcme20" || echo "no sftp subsystem line"
+accepted logins: 1
+no sftp subsystem line
+(exit 0)
+```
+
+18:12:16Z result: go test exit 0
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  colima:default
+  lima:dbcm-lab-m1
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (must survive):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1
+unrelated resources intact (3)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+NAME                         STATUS     SSH                VMTYPE    ARCH       CPUS    MEMORY    DISK     DIR
+thermoctl-e2e-basestation    Stopped    127.0.0.1:55325    vz        aarch64    2       3GiB      8GiB     ~/.lima/thermoctl-e2e-basestation
+thermoctl-test-vm            Stopped    127.0.0.1:50429    vz        aarch64    4       4GiB      20GiB    ~/.lima/thermoctl-test-vm
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 56Gi of 926Gi
+(exit 0)
+```
+
