@@ -340,7 +340,7 @@
 					{/if}
 					<div class="flex flex-wrap gap-2">
 						<Button variant="outline" onclick={() => (step = 1)}>{t('back')}</Button>
-						<Button disabled={!confirmed || starting} onclick={start}>{starting ? t('copyRestoreStarting') : t('copyRestoreStart')}</Button>
+						<Button disabled={!confirmed || starting || (startError !== undefined && startMessage(startError) === 'copyRestoreStaleStart')} onclick={start}>{starting ? t('copyRestoreStarting') : t('copyRestoreStart')}</Button>
 					</div>
 				{/if}
 			</Card.Content>

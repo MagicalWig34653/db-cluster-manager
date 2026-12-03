@@ -175,6 +175,8 @@ for (const theme of themes) {
 			await page.getByRole('button', { name: 'Start restore' }).click();
 			await expect(page.getByText('The proposal no longer matches the copy or the target.')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();
+			// Starting again would fail the same way: the only way on is the new check.
+			await expect(page.getByRole('button', { name: 'Start restore' })).toBeDisabled();
 			await shot(page, 'copy-restore-stale-start', theme, true);
 			await page.getByRole('button', { name: 'Check again' }).click();
 			await expect(page.getByRole('button', { name: 'Check proposal' })).toBeVisible();
