@@ -241,6 +241,9 @@ for (const theme of themes) {
 
 		test('while the copies load the view says so', async ({ page }) => {
 			await open(page, '/backups/copy-restore', theme, 'en', { 'GET /api/v1/backup-copies': { hold: true } });
+			// The view itself is up (title, signed-in user); only the copies are still loading.
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Restore a copy into a new cluster');
+			await expect(page.getByText(/Signed in as/)).toBeVisible();
 			await expect(page.getByText('Loading…')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Check proposal' })).toHaveCount(0);
 			await shot(page, 'copy-restore-loading', theme, false, true);
