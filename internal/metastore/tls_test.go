@@ -51,8 +51,9 @@ func startTLSNodes(t *testing.T, roots *x509.CertPool, specs []tlsNodeSpec, revo
 	t.Helper()
 	addrs := map[string]string{}
 	var peers []Peer
-	for _, s := range specs {
-		addrs[s.id] = freeLoopbackAddr(t)
+	free := freeLoopbackAddrs(t, len(specs))
+	for i, s := range specs {
+		addrs[s.id] = free[i]
 		peers = append(peers, Peer{ID: s.id, Address: addrs[s.id]})
 	}
 	var nodes []*Node

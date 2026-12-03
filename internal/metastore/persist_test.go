@@ -33,6 +33,29 @@ func freeLoopbackAddr(t *testing.T) string {
 	return addr
 }
 
+// freeLoopbackAddrs returns n distinct loopback TCP addresses. All listeners
+// stay open until every port is taken, so the kernel cannot return the same
+// port twice; separate freeLoopbackAddr calls can.
+func freeLoopbackAddrs(t *testing.T, n int) []string {
+	t.Helper()
+	var listeners []net.Listener
+	defer func() {
+		for _, l := range listeners {
+			_ = l.Close()
+		}
+	}()
+	addrs := make([]string, 0, n)
+	for range n {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		listeners = append(listeners, l)
+		addrs = append(addrs, l.Addr().String())
+	}
+	return addrs
+}
+
 // tcpCluster runs Nodes with the real TCP transport on loopback and disk
 // storage in per-node temporary directories.
 type tcpCluster struct {
@@ -47,10 +70,11 @@ type tcpCluster struct {
 func newTCPCluster(t *testing.T, size int) *tcpCluster {
 	t.Helper()
 	c := &tcpCluster{t: t, addrs: map[string]string{}, dirs: map[string]string{}, nodes: map[string]*Node{}}
+	addrs := freeLoopbackAddrs(t, size)
 	for i := 1; i <= size; i++ {
 		id := fmt.Sprintf("node%d", i)
 		c.ids = append(c.ids, id)
-		c.addrs[id] = freeLoopbackAddr(t)
+		c.addrs[id] = addrs[i-1]
 		c.dirs[id] = t.TempDir()
 		c.peers = append(c.peers, Peer{ID: id, Address: c.addrs[id]})
 	}
@@ -273,6 +297,20 @@ func waitForJournal(t *testing.T, nodes []*Node, want []byte) {
 	t.Helper()
 	for _, n := range nodes {
 		waitFor(t, waitTimeout, "journal on "+n.id, func() bool { return bytes.Equal(journalBytes(t, n), want) })
+	}
+}
+
+// A cluster needs one distinct address per node. Taking ports one at a time
+// and closing each listener let the kernel hand out the same port twice
+// (CI 12e1d7a: "bootstrap peers repeat ID node3 or address 127.0.0.1:39407").
+func TestFreeLoopbackAddrsAreDistinct(t *testing.T) {
+	addrs := freeLoopbackAddrs(t, 64)
+	seen := map[string]bool{}
+	for _, a := range addrs {
+		if seen[a] {
+			t.Fatalf("address %s returned twice in %v", a, addrs)
+		}
+		seen[a] = true
 	}
 }
 
