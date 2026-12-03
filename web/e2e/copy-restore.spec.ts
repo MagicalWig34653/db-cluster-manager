@@ -347,8 +347,10 @@ for (const theme of themes) {
 	});
 }
 
-test('the whole restore can be done with the keyboard', async ({ page }) => {
-	await open(page, '/backups/copy-restore', 'light');
+// Pictures: focus on "Start restore" (step 3) and focus on "Approve" (after
+// the start), each in both themes, so the caption can name what is focused.
+for (const theme of themes) test(`the whole restore can be done with the keyboard (${theme})`, async ({ page }) => {
+	await open(page, '/backups/copy-restore', theme);
 	const tabTo = async (locator: ReturnType<Page['getByLabel']>) => {
 		for (let i = 0; i < 40; i++) {
 			if (await locator.evaluate((el) => el === document.activeElement)) return;
@@ -385,11 +387,14 @@ test('the whole restore can be done with the keyboard', async ({ page }) => {
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('button', { name: 'Start restore' })).toBeFocused();
 	await expect(page.locator(':focus-visible')).toHaveCount(1);
-	await shot(page, 'copy-restore-keyboard-focus', 'light', true);
+	await shot(page, 'copy-restore-keyboard-start', theme, true);
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('status').filter({ hasText: 'Restore requested' })).toBeVisible();
 	await tabTo(page.getByLabel(/I have reviewed this plan/));
 	await page.keyboard.press('Space');
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('button', { name: 'Approve' })).toBeFocused();
+	await expect(page.locator(':focus-visible')).toHaveCount(1);
+	await expect(page.locator(':focus-visible')).toHaveText('Approve');
+	await shot(page, 'copy-restore-keyboard-approve', theme, true);
 });

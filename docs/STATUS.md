@@ -15,6 +15,7 @@ Acceptance R2 said "needs changes" (no blocker). Changed:
 - **Copy choice.** The option shows cluster, target and a short local time (no ISO/UTC time, fits 390 px); the full backup ID is shown below the field. The proposal shows "copied by" in local time.
 - **Missing target secret.** Plain wording without the half-technical "(backup settings, target secrets)"; it says to start again here once the access is added.
 - **Pictures.** The E2E waits for every loading spinner to disappear before a screenshot (unless loading is the subject), moves the pointer away (no hover colour) and blurs the last filled field.
+- **Keyboard pictures (acceptance R3).** The keyboard-only run now runs in light and dark and takes two pictures: focus on "Start restore" in step 3 and focus on "Approve" after the start (`copy-restore-keyboard-start-*`, `copy-restore-keyboard-approve-*`). Before, one light picture showed "Start restore" while its caption named "Approve".
 
 Verified (executed): new E2E assertions seen red against 45ce39e (4 of 25 failed), then green (25). Full suite green: `make check`, `make test` (Go, 282 vitest), all 45 Playwright tests, `make build`.
 
