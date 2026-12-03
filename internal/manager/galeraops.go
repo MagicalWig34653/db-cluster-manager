@@ -15,56 +15,61 @@ import (
 	"github.com/MagicalWig34653/db-cluster-manager/internal/runner"
 )
 
-// PlanClusterOperation persists a reviewable plan; all agent commands wait
-// for a digest-bound approval. The definition and resulting state survive HA.
-func (o *Operations) PlanClusterOperation(actor authz.Subject, id string, req galera.OperationRequest) (api.ClusterOperationPlan, error) {
-	l, err := o.leadership()
-	if err != nil {
-		return api.ClusterOperationPlan{}, err
-	}
+// preparedClusterOperation is a planned cluster operation before it is
+// persisted.
+type preparedClusterOperation struct {
+	cur    Versioned[ClusterRecord]
+	plan   galera.Plan
+	op     runner.Operation
+	digest string
+}
+
+// prepareClusterOperation authorizes and plans a cluster operation from the
+// current state and builds its approval-bound definition; nothing is stored.
+func (o *Operations) prepareClusterOperation(actor authz.Subject, id string, req galera.OperationRequest, opID, approvalID string) (preparedClusterOperation, error) {
+	var pc preparedClusterOperation
 	cur, ok, err := Get[ClusterRecord](o.Svc.store, CollClusters, id, Consistent())
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	if !ok {
-		return api.ClusterOperationPlan{}, api.ErrNotFound
+		return pc, api.ErrNotFound
 	}
 	c := cur.Value
 	if err = o.authorize(actor, authz.ActionOperate, clusterRes(c.Swarm, id)); err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	if busy, err := o.unfinishedFor(id); err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	} else if busy != "" {
-		return api.ClusterOperationPlan{}, runner.ErrBusy
+		return pc, runner.ErrBusy
 	}
 	st, err := o.settings()
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	state, err := o.clusterState(c)
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	paused, err := o.pausedHosts(c.Swarm)
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	plan, err := galera.PlanOperation(state, req, galera.ReplacementPolicy{Now: o.Svc.cfg.Now(), Placement: c.Placement, PausedHosts: paused})
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	svcHost, err := o.serviceHostFor(c.Swarm)
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
-	opID, approvalID := newID("op"), newID("apr")
 	op, err := runner.FromGaleraPlan(plan, runner.GaleraBindings{OpID: opID, InstallationID: st.InstallationID, VolumeBase: st.VolumeBase, TokenIDs: tokens(plan.Nodes), ServiceIDs: c.ServiceID, ServiceHost: svcHost, ApprovalID: approvalID, StepTimeout: o.StepTimeout, MaxRetries: o.MaxRetries})
 	if err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	if err = o.allowReferenced(&op, c.Swarm, st.InstallationID, append(nodeHosts(plan.Nodes), svcHost), clusterRefs(plan.Cluster)); err != nil {
-		return api.ClusterOperationPlan{}, err
+		return pc, err
 	}
 	// Referenced-resource permission steps can precede the Galera gate. Bind
 	// every command too, so even those steps cannot execute before approval.
@@ -75,8 +80,24 @@ func (o *Operations) PlanClusterOperation(actor authz.Subject, id string, req ga
 	}
 	digest, err := DefinitionDigest(op)
 	if err != nil {
+		return pc, err
+	}
+	return preparedClusterOperation{cur: cur, plan: plan, op: op, digest: digest}, nil
+}
+
+// PlanClusterOperation persists a reviewable plan; all agent commands wait
+// for a digest-bound approval. The definition and resulting state survive HA.
+func (o *Operations) PlanClusterOperation(actor authz.Subject, id string, req galera.OperationRequest) (api.ClusterOperationPlan, error) {
+	l, err := o.leadership()
+	if err != nil {
 		return api.ClusterOperationPlan{}, err
 	}
+	opID, approvalID := newID("op"), newID("apr")
+	pc, err := o.prepareClusterOperation(actor, id, req, opID, approvalID)
+	if err != nil {
+		return api.ClusterOperationPlan{}, err
+	}
+	cur, c, plan, op, digest := pc.cur, pc.cur.Value, pc.plan, pc.op, pc.digest
 	rec := OperationRecord{ID: opID, Kind: op.Kind, Swarm: c.Swarm, Cluster: id, RequestedBy: actor.ID, RequestedAt: o.Svc.cfg.Now(), Definition: op, Nodes: operationProbeNodes(c.Nodes, plan.Nodes), GaleraPlan: &plan, ApprovalID: approvalID, ApprovalDigest: digest}
 	// Serialize concurrent plan requests through the cluster document CAS.
 	od, err := PutOp(CollOperations, opID, rec, IfVersion(0))
@@ -160,13 +181,19 @@ func (s *Service) saveGaleraSuccess(v runner.View) (bool, error) {
 
 func (c *Control) PlanClusterOperation(_ context.Context, actor authz.Subject, id string, req galera.OperationRequest) (api.ClusterOperationPlan, error) {
 	p, err := c.Ops.PlanClusterOperation(actor, id, req)
+	return p, mapClusterOperationError(err)
+}
+
+// mapClusterOperationError maps the planning refusals of a cluster
+// operation, then the common command errors.
+func mapClusterOperationError(err error) error {
 	switch {
 	case errors.Is(err, galera.ErrMajorUpgrade):
-		return p, api.ErrMajorUpgradeApproval
+		return api.ErrMajorUpgradeApproval
 	case errors.Is(err, galera.ErrUnsafeOperation):
-		return p, api.ErrRequiresGuidedRecovery
+		return api.ErrRequiresGuidedRecovery
 	}
-	return p, MapCommandError(err)
+	return MapCommandError(err)
 }
 
 // Keep the removed slot resolvable until its initial stop has completed.

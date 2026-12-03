@@ -1620,8 +1620,18 @@ paths:
         await-service, and the service-healthy gate, plus the prepared
         rollback plan and the expert view. What the agent's update-service
         cannot change (replicas, placement, volumes) is a blocker. format=yaml
-        exports as YAML. Needs service update permission. galera answers 409
-        conflict: its nodes are updated through the cluster flows.
+        exports as YAML. Needs service update permission. With a canary the
+        plan first starts "<name>-canary" (canary.replicas tasks of the new
+        spec, no published ports), holds it with the service-healthy-for gate
+        for canary.holdSeconds (a task that stops fails the operation) and
+        removes it before the update. For galera, a size change by one node
+        or a same-series image change is the cluster's scale-out, scale-in
+        or minor-upgrade operation (same plan, gates and approval as POST
+        /clusters/{id}/operations, cluster operate permission); a strategy is
+        400, a rollback, other changed fields or a size change by more than
+        one node 409, a major upgrade 409
+        major_upgrade_requires_product_approval, missing Synced evidence 409
+        requires_guided_recovery.
       operationId: previewServiceUpdate
       parameters:
         - { $ref: "#/components/parameters/Id" }
@@ -4473,8 +4483,10 @@ components:
         UpdateConfig. Defaults: stop-first, parallelism 1, monitor 30 s,
         onFailure rollback (Swarm restores the previous spec when a new task
         fails within the monitor period). start-first is refused for services
-        with local volumes. canary is accepted but not executable yet (the
-        plan gets a blocker).
+        with local volumes. canary starts the new spec as a separate canary
+        service first and holds it healthy before the update (refused for
+        services with local volumes and for more canary than service
+        replicas). Not accepted for galera.
       properties:
         order: { type: string, enum: [stop-first, start-first] }
         parallelism: { type: integer, minimum: 1, maximum: 50 }

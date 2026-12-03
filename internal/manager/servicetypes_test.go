@@ -96,9 +96,13 @@ func TestGaleraServiceCreatesTheSameOperationAsCreateCluster(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Type != service.TypeGalera || list[0].ID != started.Service || list[0].Health == nil {
 		t.Fatalf("%+v %v", list, err)
 	}
-	// Updates and generic galera paths are refused.
-	if _, err := svcs.PreviewServiceUpdate(ctx, adminSubject, started.Service, api.ServiceUpdateInput{Spec: galeraInput(t).Spec}); !errors.Is(err, api.ErrConflict) {
-		t.Fatalf("galera update: %v", err)
+	// An unchanged spec and a rollback are refused; size and image updates
+	// are the cluster operations (canary_galera_update_test.go).
+	if _, err := svcs.PreviewServiceUpdate(ctx, adminSubject, started.Service, api.ServiceUpdateInput{Spec: galeraInput(t).Spec}); !errors.Is(err, api.ErrInvalidInput) {
+		t.Fatalf("unchanged galera update: %v", err)
+	}
+	if _, err := svcs.PreviewServiceUpdate(ctx, adminSubject, started.Service, api.ServiceUpdateInput{Rollback: true}); !errors.Is(err, api.ErrConflict) {
+		t.Fatalf("galera rollback: %v", err)
 	}
 }
 

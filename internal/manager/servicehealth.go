@@ -11,6 +11,7 @@ import (
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agent"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/runner"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/service"
 )
 
@@ -150,6 +151,45 @@ func (c *RoutingChecker) serviceHealthy(ctx context.Context, serviceID string) (
 	if obs.State != service.HealthHealthy {
 		return false, fmt.Sprintf("service is %s (%d of %d tasks run) %v", obs.State, obs.Running, obs.Desired, obs.Reasons), nil
 	}
+	return true, "", nil
+}
+
+// serviceHealthyFor evaluates runner.CondServiceHealthyFor (the canary
+// hold) for the gate key: healthy without interruption for cond.Seconds,
+// measured from the first healthy observation of this gate. A service that
+// stops being healthy after that fails the gate. A new leader starts the
+// hold again, which only makes it longer.
+func (c *RoutingChecker) serviceHealthyFor(ctx context.Context, key string, cond runner.Condition) (bool, string, error) {
+	ok, why, err := c.serviceHealthy(ctx, cond.Target)
+	if err != nil {
+		return false, "", err
+	}
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	c.holds.mu.Lock()
+	defer c.holds.mu.Unlock()
+	since, started := c.holds.idle[key]
+	if !ok {
+		if started {
+			delete(c.holds.idle, key)
+			return false, fmt.Sprintf("the service stopped being healthy during the hold after %s: %s", now().Sub(since).Truncate(time.Second), why), runner.ErrConditionFatal
+		}
+		return false, why, nil
+	}
+	if !started {
+		if c.holds.idle == nil {
+			c.holds.idle = map[string]time.Time{}
+		}
+		since = now()
+		c.holds.idle[key] = since
+	}
+	held, want := now().Sub(since), time.Duration(cond.Seconds)*time.Second
+	if held < want {
+		return false, fmt.Sprintf("healthy for %ds of %ds", int(held.Seconds()), cond.Seconds), nil
+	}
+	delete(c.holds.idle, key)
 	return true, "", nil
 }
 

@@ -122,12 +122,16 @@ func TestUpdatePlanRefusals(t *testing.T) {
 		t.Fatalf("blocked update converted: %v", err)
 	}
 
-	// The canary field is accepted but never executed.
-	p, err = service.UpdatePlan(service.Container{}, service.UpdateInput{Context: webCtx,
-		Current: containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.1"}), Spec: containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.2"}),
-		Strategy: service.UpdateStrategy{Canary: &service.Canary{Replicas: 1, HoldSeconds: 60}}})
-	if err != nil || p.Executable() || !strings.Contains(strings.Join(p.Blockers, "\n"), "canary") {
-		t.Fatalf("canary: %v %v", err, p.Blockers)
+	// A canary would share the local volume with the running task, and a
+	// canary larger than the service is no canary.
+	in.Strategy = service.UpdateStrategy{Canary: &service.Canary{Replicas: 1, HoldSeconds: 60}}
+	if _, err := service.UpdatePlan(service.Container{}, in); !errors.Is(err, service.ErrInvalidSpec) {
+		t.Fatalf("canary with a local volume: %v", err)
+	}
+	if _, err := service.UpdatePlan(service.Container{}, service.UpdateInput{Context: webCtx,
+		Current: containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.1", Replicas: 2}), Spec: containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.2", Replicas: 2}),
+		Strategy: service.UpdateStrategy{Canary: &service.Canary{Replicas: 3}}}); !errors.Is(err, service.ErrInvalidSpec) {
+		t.Fatalf("canary larger than the service: %v", err)
 	}
 
 	for _, s := range []service.UpdateStrategy{
@@ -152,5 +156,79 @@ func TestTraefikUpdateKeepsCreateBlockers(t *testing.T) {
 	}
 	if p.Type != service.TypeTraefik || !strings.Contains(strings.Join(p.Warnings, "\n"), "equals the running one") {
 		t.Fatalf("plan %+v", p)
+	}
+}
+
+func TestContainerUpdatePlanCanary(t *testing.T) {
+	cur := containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.1", Replicas: 3,
+		Ports: []service.Port{{Target: 80, Published: 8080}}})
+	next := containerJSON(t, service.ContainerSpec{Image: "nginx:1.27.2", Replicas: 3,
+		Ports: []service.Port{{Target: 80, Published: 8080}}})
+	p, err := service.UpdatePlan(service.Container{}, service.UpdateInput{Context: webCtx, Current: cur, Spec: next,
+		Strategy: service.UpdateStrategy{Canary: &service.Canary{Replicas: 1, HoldSeconds: 120}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Executable() {
+		t.Fatalf("canary plan blocked: %v", p.Blockers)
+	}
+	want := []service.StepKind{service.StepCreateService, service.StepHoldHealthy, service.StepRemoveService,
+		service.StepUpdateService, service.StepAwaitUpdate, service.StepCheckHealth}
+	if len(p.Steps) != len(want) {
+		t.Fatalf("steps %+v", p.Steps)
+	}
+	for i, k := range want {
+		if p.Steps[i].Kind != k {
+			t.Fatalf("step %d is %s, want %s", i, p.Steps[i].Kind, k)
+		}
+		if i > 0 && (len(p.Steps[i].After) != 1 || p.Steps[i].After[0] != p.Steps[i-1].ID) {
+			t.Fatalf("step %s does not follow %s: %v", p.Steps[i].ID, p.Steps[i-1].ID, p.Steps[i].After)
+		}
+	}
+	canary := p.Steps[0].Spec
+	if canary.Name != "dbcm-svc-web-canary" || canary.Image != "nginx:1.27.2" || canary.Replicas != 1 ||
+		len(canary.PublishedPorts()) != 0 || canary.Labels[service.LabelCluster] != "svc-1" {
+		t.Fatalf("canary spec %+v", canary)
+	}
+	if hold := p.Steps[1]; hold.HoldSeconds != 120 || hold.ServiceID != "svc-1" {
+		t.Fatalf("hold step %+v", hold)
+	}
+	if rm := p.Steps[2]; rm.ServiceName != "dbcm-svc-web-canary" || rm.ServiceID != "svc-1" {
+		t.Fatalf("remove step %+v", rm)
+	}
+	if upd := p.Steps[3].Spec; upd.Name != "dbcm-svc-web" || upd.Replicas != 3 || upd.Image != "nginx:1.27.2" {
+		t.Fatalf("update spec %+v", upd)
+	}
+	// The rollback first removes a canary that a failed hold left behind.
+	if p.Rollback == nil || p.Rollback.Steps[0].Kind != service.StepRemoveService || p.Rollback.Steps[0].ServiceName != "dbcm-svc-web-canary" ||
+		p.Rollback.Steps[1].Kind != service.StepUpdateService || p.Rollback.Steps[1].Spec.Image != "nginx:1.27.1" {
+		t.Fatalf("rollback %+v", p.Rollback)
+	}
+
+	op, err := runner.FromServicePlan(p, runner.ServiceBindings{OpID: "op1", InstallationID: "inst-1", VolumeBase: "/srv/dbcm",
+		StepTimeout: time.Second, MaxRetries: 5, ServiceHost: "mgr1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmds := []agent.Kind{agent.KindCreateService, "", agent.KindRemoveClusterService, agent.KindUpdateService, agent.KindAwaitService, ""}
+	for i, k := range cmds {
+		if op.Steps[i].Command != k {
+			t.Fatalf("agent step %d is %q, want %q", i, op.Steps[i].Command, k)
+		}
+		if k != "" {
+			if err := strictArgs(k, op.Steps[i].Args); err != nil {
+				t.Errorf("step %s: %v", op.Steps[i].ID, err)
+			}
+		}
+	}
+	hold := op.Steps[1]
+	last := hold.Preconditions[len(hold.Preconditions)-1]
+	if last.Kind != runner.CondServiceHealthyFor || last.Target != "svc-1" || last.Seconds != 120 || hold.MaxRetries < 5+120 {
+		t.Fatalf("hold gate %+v", hold)
+	}
+	var rm agent.RemoveClusterServiceArgs
+	_ = json.Unmarshal(op.Steps[2].Args, &rm)
+	if rm.ServiceName != "dbcm-svc-web-canary" || rm.ClusterID != "svc-1" {
+		t.Fatalf("remove args %+v", rm)
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/galera"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/metastore"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/runner"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/service"
@@ -25,9 +26,12 @@ import (
 // /clusters, the same authorization on the cluster resource, no added or
 // removed step), deletion is Operations.DeleteCluster with its approval.
 // Replacement, recovery, maintenance and backups stay on the cluster
-// routes; updates and size changes are refused (service.ErrUpdateUnsupported,
-// service.ErrGaleraScale), because the generic update strategy would not
-// keep the node-by-node wait-synced gates.
+// routes. An update (image) or resize (size) through the service API is the
+// cluster's own operation (service.Galera.Operation, then
+// Operations.PlanClusterOperation: same authorization on the cluster
+// resource, same plan and approval as POST /clusters/{id}/operations); the
+// generic update strategy and the rollback are refused, because they would
+// not keep the node-by-node wait-synced gates.
 
 // ErrNoPreviousSpec: a rollback was requested but no earlier spec is kept.
 var ErrNoPreviousSpec = errors.New("manager: the service has no previous spec to roll back to")
@@ -159,10 +163,6 @@ func toUpdateStrategy(in api.ServiceUpdateStrategy) service.UpdateStrategy {
 // planUpdate plans an update (or the rollback) of a stored service.
 func (s *Services) planUpdate(actor authz.Subject, id string, in api.ServiceUpdateInput) (service.Plan, Versioned[ServiceRecord], json.RawMessage, Settings, error) {
 	o := s.Ops
-	if s.isCluster(id) {
-		return service.Plan{}, Versioned[ServiceRecord]{}, nil, Settings{}, fmt.Errorf("%w: %q; galera nodes are updated node by node through the cluster flows",
-			service.ErrUpdateUnsupported, service.TypeGalera)
-	}
 	cur, ok, err := Get[ServiceRecord](o.Svc.store, CollServices, id, Consistent())
 	if err != nil {
 		return service.Plan{}, cur, nil, Settings{}, err
@@ -200,8 +200,62 @@ func (s *Services) planUpdate(actor authz.Subject, id string, in api.ServiceUpda
 	return plan, cur, slices.Clone(target), st, err
 }
 
+// galeraOperation maps a galera service update to its cluster operation.
+func (s *Services) galeraOperation(actor authz.Subject, id string, in api.ServiceUpdateInput) (galera.OperationRequest, error) {
+	cur, ok, err := Get[ClusterRecord](s.Ops.Svc.store, CollClusters, id, Consistent())
+	if err != nil {
+		return galera.OperationRequest{}, err
+	}
+	if !ok {
+		return galera.OperationRequest{}, fmt.Errorf("%w: service %q", api.ErrNotFound, id)
+	}
+	c := cur.Value
+	if err := s.Ops.authorize(actor, authz.ActionOperate, clusterRes(c.Swarm, id)); err != nil {
+		return galera.OperationRequest{}, err
+	}
+	if in.Rollback {
+		return galera.OperationRequest{}, fmt.Errorf("%w: a Galera cluster has no rollback plan; request the reverse change (a minor upgrade is not downgraded)",
+			service.ErrUpdateUnsupported)
+	}
+	if in.Strategy != (api.ServiceUpdateStrategy{}) {
+		return galera.OperationRequest{}, fmt.Errorf("%w: Galera nodes are updated one at a time behind wait-synced gates; the update strategy does not apply",
+			service.ErrInvalidSpec)
+	}
+	return service.Galera{}.Operation(galeraServiceInfo(c).Spec, in.Spec, c.Spec.Members)
+}
+
+func (s *Services) previewGaleraUpdate(actor authz.Subject, id string, in api.ServiceUpdateInput) (api.ServicePlan, error) {
+	req, err := s.galeraOperation(actor, id, in)
+	if err != nil {
+		return api.ServicePlan{}, err
+	}
+	pc, err := s.Ops.prepareClusterOperation(actor, id, req, previewID("op"), previewID("apr"))
+	if err != nil {
+		return api.ServicePlan{}, err
+	}
+	return withAgentSteps(toAPIPlan(service.DescribeGaleraPlan(service.Context{Name: pc.cur.Value.Name}, pc.plan)), pc.op, true), nil
+}
+
+func (s *Services) updateGalera(actor authz.Subject, id string, in api.ServiceUpdateInput) (api.ServiceStarted, error) {
+	req, err := s.galeraOperation(actor, id, in)
+	if err != nil {
+		return api.ServiceStarted{}, err
+	}
+	p, err := s.Ops.PlanClusterOperation(actor, id, req)
+	if err != nil {
+		return api.ServiceStarted{}, err
+	}
+	plan := toAPIPlan(service.DescribeGaleraPlan(service.Context{Name: p.Plan.Cluster.Name}, p.Plan))
+	return api.ServiceStarted{Service: id, Operation: api.OperationRef{ID: p.ID, Kind: p.Kind}, Approval: p.Approval,
+		Plan: withAgentSteps(plan, runner.Operation{ID: p.ID, Kind: p.Kind, Steps: p.AgentSteps}, false)}, nil
+}
+
 // PreviewServiceUpdate implements api.Services.
 func (s *Services) PreviewServiceUpdate(_ context.Context, actor authz.Subject, id string, in api.ServiceUpdateInput) (api.ServicePlan, error) {
+	if s.isCluster(id) {
+		p, err := s.previewGaleraUpdate(actor, id, in)
+		return p, mapClusterOperationError(err)
+	}
 	plan, cur, _, st, err := s.planUpdate(actor, id, in)
 	if err != nil {
 		return api.ServicePlan{}, MapCommandError(err)
@@ -220,6 +274,10 @@ func (s *Services) PreviewServiceUpdate(_ context.Context, actor authz.Subject, 
 // UpdateService implements api.Services: the update waits for an approval
 // bound to its digest like create and delete.
 func (s *Services) UpdateService(_ context.Context, actor authz.Subject, id string, in api.ServiceUpdateInput) (api.ServiceStarted, error) {
+	if s.isCluster(id) {
+		started, err := s.updateGalera(actor, id, in)
+		return started, mapClusterOperationError(err)
+	}
 	started, err := s.update(actor, id, in)
 	return started, MapCommandError(err)
 }

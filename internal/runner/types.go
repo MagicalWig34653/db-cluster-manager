@@ -81,6 +81,8 @@ type Condition struct {
 	StepID      string `json:"step_id,omitempty"`
 	Target      string `json:"target,omitempty"` // for example a node slot
 	ClusterSize int    `json:"cluster_size,omitempty"`
+	// Seconds is the hold duration of CondServiceHealthyFor.
+	Seconds int `json:"seconds,omitempty"`
 }
 
 // CondStepSucceeded is evaluated by the runner from the journal: the step

@@ -50,7 +50,8 @@ type RoutingChecker struct {
 	JobIdleGrace time.Duration
 	Now          func() time.Time
 
-	jobs jobWatch
+	jobs  jobWatch
+	holds jobWatch // since when a hold gate's service is healthy
 }
 
 var _ runner.Checker = (*RoutingChecker)(nil)
@@ -68,6 +69,8 @@ func (c *RoutingChecker) Check(ctx context.Context, opID string, step runner.Ste
 		return c.restoreVerified(ctx, cond.Target)
 	case runner.CondServiceHealthy:
 		return c.serviceHealthy(ctx, cond.Target)
+	case runner.CondServiceHealthyFor:
+		return c.serviceHealthyFor(ctx, opID+"/"+step.ID, cond)
 	case dbbackup.CondSourceEligible, dbbackup.CondBackupComplete, dbbackup.CondRestoreComplete:
 		if c.Backup == nil {
 			return false, "no backup backend configured", nil

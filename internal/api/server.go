@@ -737,6 +737,8 @@ func (s *server) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 		writeError(w, http.StatusForbidden, errForbidden)
 	case errors.Is(err, ErrRequiresGuidedRecovery):
 		writeError(w, http.StatusConflict, errRequiresGuidedRecovery)
+	case errors.Is(err, ErrMajorUpgradeApproval):
+		writeError(w, http.StatusConflict, "major_upgrade_requires_product_approval")
 	case errors.Is(err, ErrNoCapacity):
 		writeError(w, http.StatusConflict, errNoCapacity)
 	case errors.Is(err, ErrPolicyConflict):

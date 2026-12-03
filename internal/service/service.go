@@ -74,6 +74,9 @@ type Step struct {
 	Config string `json:"config,omitempty"`
 	// Artifact names the non-secret artifact a create-config step places.
 	Artifact string `json:"artifact,omitempty"`
+	// HoldSeconds is how long a hold-healthy gate needs the service healthy
+	// without interruption.
+	HoldSeconds int `json:"holdSeconds,omitempty"`
 	// Destructive steps remove or overwrite state.
 	Destructive bool `json:"destructive,omitempty"`
 	// Conditions are further preconditions in words (delegated Galera

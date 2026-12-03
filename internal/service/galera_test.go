@@ -269,9 +269,6 @@ func TestGaleraRecoveryKeepsApproval(t *testing.T) {
 
 func TestGaleraUnsupportedRequests(t *testing.T) {
 	g := service.Galera{}
-	if _, err := g.PlanScale(5); !errors.Is(err, service.ErrGaleraScale) {
-		t.Errorf("scale: %v", err)
-	}
 	if _, err := g.DeletePlan(service.PlanInput{}); !errors.Is(err, service.ErrDelegated) {
 		t.Errorf("delete: %v", err)
 	}
@@ -293,5 +290,67 @@ func TestGaleraUnsupportedRequests(t *testing.T) {
 	viaType, errT := g.PlanMaintenance(created.Cluster, created.Nodes, created.Nodes[0].HostID, false)
 	if (errD == nil) != (errT == nil) || !reflect.DeepEqual(direct, viaType) {
 		t.Errorf("maintenance differs: %v / %v", errD, errT)
+	}
+}
+
+func TestGaleraUpdateAndResizeOperations(t *testing.T) {
+	g := service.Galera{}
+	cur := galeraSpec(t)
+	members := []string{"n1", "n2", "n3"}
+	change := func(f func(*service.GaleraSpec)) json.RawMessage {
+		t.Helper()
+		s, err := service.DecodeGaleraSpec(cur)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f(&s)
+		raw, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	upgraded := "mariadb:11.4.14@sha256:" + strings.Repeat("b", 64)
+	for _, tc := range []struct {
+		name    string
+		desired json.RawMessage
+		members []string
+		want    galera.OperationRequest
+	}{
+		{"scale out", change(func(s *service.GaleraSpec) { s.Size = 4 }), members, galera.OperationRequest{Kind: galera.PlanScaleOut, Slot: "n4"}},
+		{"scale out fills a gap", change(func(s *service.GaleraSpec) { s.Size = 4 }), []string{"n1", "n3", "n4"}, galera.OperationRequest{Kind: galera.PlanScaleOut, Slot: "n2"}},
+		{"scale in", change(func(s *service.GaleraSpec) { s.Size = 4 }), []string{"n1", "n2", "n3", "n5"}, galera.OperationRequest{}},
+		{"minor upgrade", change(func(s *service.GaleraSpec) { s.Image = upgraded }), members, galera.OperationRequest{Kind: galera.PlanMinorUpgrade, Image: upgraded}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			current, desired := cur, tc.desired
+			if tc.name == "scale in" {
+				// From four nodes to three: the newest slot leaves.
+				current, desired = tc.desired, cur
+				tc.want = galera.OperationRequest{Kind: galera.PlanScaleIn, Slot: "n5"}
+			}
+			got, err := g.Operation(current, desired, tc.members)
+			if err != nil || got != tc.want {
+				t.Fatalf("got %+v %v, want %+v", got, err, tc.want)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		desired json.RawMessage
+		want    error
+	}{
+		{"no change", cur, service.ErrInvalidSpec},
+		{"two nodes at once", change(func(s *service.GaleraSpec) { s.Size = 5 }), service.ErrGaleraScale},
+		{"size and image together", change(func(s *service.GaleraSpec) { s.Size, s.Image = 4, upgraded }), service.ErrUpdateUnsupported},
+		{"other fields", change(func(s *service.GaleraSpec) { s.GcacheSize = "2G" }), service.ErrUpdateUnsupported},
+		{"invalid desired spec", change(func(s *service.GaleraSpec) { s.Size = 2 }), service.ErrInvalidSpec},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := g.Operation(cur, tc.desired, members); !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+		})
 	}
 }

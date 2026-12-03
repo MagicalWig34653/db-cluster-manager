@@ -84,12 +84,16 @@ describe('health and update availability', () => {
 });
 
 describe('mock plans and export', () => {
- it('shows warnings and blocks NFS, required digests and canaries', () => {
+ it('shows warnings, blocks NFS and required digests and plans canaries', () => {
   const nfs = mockServicePlan('create', buildServiceInput(storage('nfs')));
   expect(nfs.warnings.length).toBeGreaterThan(0); expect(planView(nfs).canStart).toBe(false); expect(nfs.agentSteps).toEqual([]);
   const f = storage('s3'); f.details.requireDigest = true;
   expect(planView(mockServicePlan('create', buildServiceInput(f))).canStart).toBe(false);
-  expect(planView(mockUpdatePlan(input, { spec: input.spec, strategy: { ...defaultStrategy(), canary: { replicas: 1, holdSeconds: 30 } } })).canStart).toBe(false);
+  const canary = mockUpdatePlan(input, { spec: input.spec, strategy: { ...defaultStrategy(), canary: { replicas: 1, holdSeconds: 30 } } });
+  expect(planView(canary).canStart).toBe(true);
+  expect(canary.steps.map(s => s.kind)).toEqual(['create-service', 'hold-healthy', 'remove-cluster-service', 'update-service', 'await-service', 'check-health']);
+  expect(canary.agentSteps?.[1].command).toBeUndefined();
+  expect(canary.rollback?.steps[0].kind).toBe('remove-cluster-service');
  });
  it('keeps the prepared rollback and expert fields intact in JSON and YAML 1.2 exports', () => {
   const plan = mockUpdatePlan(input, { spec: { ...input.spec, image: 'nginx:1.28' }, strategy: defaultStrategy() });

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/galera"
@@ -27,12 +28,15 @@ const TypeGalera = "galera"
 // Operations.CreateCluster, ReplaceNode, RecoverOutage, DeleteCluster and
 // runner.FromGaleraPlan); runner.FromServicePlan refuses delegated plans.
 //
-// Things the type deliberately does not do: change the cluster size (no
-// planner exists; ErrGaleraScale), update the image through the generic
-// update strategy (Galera updates go node by node behind wait-synced
-// gates; the type is not an Updater), or delete from the spec alone (the
-// deletion needs the inventoried service IDs and inspection sessions, so
-// the cluster deletion plans it; ErrDelegated).
+// Size and image changes (update and resize through the service API) map
+// to exactly one cluster operation of galera.PlanOperation (Operation):
+// scale-out or scale-in by one node, or a same-series minor upgrade; the
+// node-by-node wait-synced gates and the approval stay those of the
+// cluster operation. The type is deliberately not an Updater: the generic
+// update strategy (Swarm rolling update, canary) would bypass those gates.
+// It does not delete from the spec alone either (the deletion needs the
+// inventoried service IDs and inspection sessions, so the cluster deletion
+// plans it; ErrDelegated).
 type Galera struct {
 	// NewUUID is passed to the galera planner; nil uses random UUIDs.
 	NewUUID func() (string, error)
@@ -45,8 +49,9 @@ var (
 	// ErrDelegated: the request is planned by a cluster flow, not by the
 	// service type.
 	ErrDelegated = errors.New("service: planned by the Galera cluster flow")
-	// ErrGaleraScale: there is no planner for changing a cluster's size.
-	ErrGaleraScale = errors.New("service: changing the size of a Galera cluster is not supported")
+	// ErrGaleraScale: the size changes by more than one node; every
+	// operation adds or removes exactly one node.
+	ErrGaleraScale = errors.New("service: a Galera cluster changes its size by one node per operation")
 )
 
 // GaleraSpec is the desired state of a Galera cluster. It has the fields of
@@ -150,10 +155,46 @@ func (Galera) PlanMaintenance(c galera.Cluster, nodes []galera.Node, hostID stri
 	return galera.MaintenancePlan(c, nodes, hostID)
 }
 
-// PlanScale refuses: no planner changes a cluster's size. Replacement
-// keeps the size.
-func (Galera) PlanScale(int) (galera.Plan, error) {
-	return galera.Plan{}, fmt.Errorf("%w: replace failed nodes instead, or create a new cluster", ErrGaleraScale)
+// Operation returns the cluster operation that turns the running spec into
+// the desired one; members are the cluster's current node slots. Only the
+// size (by one node) or the image (galera.PlanOperation refuses a major or
+// series upgrade) may change, never both and nothing else: every other
+// field is part of the node services and the volumes and has no
+// node-by-node plan. A scale-out takes the lowest free slot "n<k>", a
+// scale-in removes the last member.
+func (Galera) Operation(current, desired json.RawMessage, members []string) (galera.OperationRequest, error) {
+	cur, err := DecodeGaleraSpec(current)
+	if err != nil {
+		return galera.OperationRequest{}, fmt.Errorf("current spec: %w", err)
+	}
+	next, err := DecodeGaleraSpec(desired)
+	if err != nil {
+		return galera.OperationRequest{}, err
+	}
+	resized, upgraded := next.Size != cur.Size, next.Image != cur.Image
+	same := next
+	same.Size, same.Image = cur.Size, cur.Image
+	a, _ := json.Marshal(cur)
+	b, _ := json.Marshal(same)
+	switch {
+	case string(a) != string(b):
+		return galera.OperationRequest{}, fmt.Errorf("%w: only the size or the image of a Galera cluster can change through an update", ErrUpdateUnsupported)
+	case resized && upgraded:
+		return galera.OperationRequest{}, fmt.Errorf("%w: change the size and the image in separate updates", ErrUpdateUnsupported)
+	case !resized && !upgraded:
+		return galera.OperationRequest{}, fmt.Errorf("%w: the desired spec equals the running one", ErrInvalidSpec)
+	case upgraded:
+		return galera.OperationRequest{Kind: galera.PlanMinorUpgrade, Image: next.Image}, nil
+	case next.Size == cur.Size+1:
+		for k := 1; ; k++ {
+			if slot := fmt.Sprintf("n%d", k); !slices.Contains(members, slot) {
+				return galera.OperationRequest{Kind: galera.PlanScaleOut, Slot: slot}, nil
+			}
+		}
+	case next.Size == cur.Size-1 && len(members) > 0:
+		return galera.OperationRequest{Kind: galera.PlanScaleIn, Slot: members[len(members)-1]}, nil
+	}
+	return galera.OperationRequest{}, fmt.Errorf("%w: change the size from %d to %d or %d and repeat", ErrGaleraScale, cur.Size, cur.Size+1, cur.Size-1)
 }
 
 // GaleraHosts converts the framework's host view into the galera planner's.

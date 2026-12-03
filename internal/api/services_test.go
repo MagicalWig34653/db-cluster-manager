@@ -277,3 +277,18 @@ func TestServiceApprovalPermission(t *testing.T) {
 		t.Errorf("cluster delete: %s on %+v", act, res)
 	}
 }
+
+// A galera update is the cluster's operation: its refusals keep the codes
+// of POST /clusters/{id}/operations.
+func TestGaleraServiceUpdateRefusalCodes(t *testing.T) {
+	cf := newControlFixture(t)
+	fs := &fakeServices{items: []ServiceInfo{{ID: "clu-1", Swarm: "s1", Name: "shop", Type: ServiceTypeGalera, Spec: json.RawMessage(`{"size":3}`)}}}
+	cf.srv.cfg.Services = fs
+	sadm := cf.loggedIn("sadm", authz.RoleAdministrator, authz.SwarmScope("s1"))
+	upd := map[string]any{"spec": map[string]any{"size": 3, "image": "mariadb:12.0.1"}, "strategy": map[string]any{}}
+	fs.err = ErrMajorUpgradeApproval
+	wantError(t, sadm.do("POST", "/api/v1/services/clu-1/update-plan", upd), http.StatusConflict, "major_upgrade_requires_product_approval")
+	wantError(t, sadm.do("POST", "/api/v1/services/clu-1/update", upd), http.StatusConflict, "major_upgrade_requires_product_approval")
+	fs.err = ErrRequiresGuidedRecovery
+	wantError(t, sadm.do("POST", "/api/v1/services/clu-1/update", upd), http.StatusConflict, errRequiresGuidedRecovery)
+}

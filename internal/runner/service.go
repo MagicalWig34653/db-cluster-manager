@@ -26,6 +26,12 @@ const (
 // task state (manager RoutingChecker; fails closed without a Swarm view).
 const CondServiceHealthy = "service-healthy"
 
+// CondServiceHealthyFor holds once CondServiceHealthy has held without
+// interruption for Seconds (the canary hold). A service that stops being
+// healthy during the hold makes the checker fail the gate
+// (ErrConditionFatal) instead of waiting.
+const CondServiceHealthyFor = "service-healthy-for"
+
 // ServiceBindings supply the facts a service plan does not contain.
 type ServiceBindings struct {
 	OpID           string
@@ -148,6 +154,13 @@ func convertServiceStep(p service.Plan, ps service.Step, b ServiceBindings) (Ste
 		// A gate: no command; the checker judges the observed tasks.
 		s.Target = ""
 		s.Preconditions = append(s.Preconditions, Condition{Kind: CondServiceHealthy, Target: p.ServiceID})
+		return s, nil
+	case service.StepHoldHealthy:
+		// A gate like check-health; one poll waits at least the runner's
+		// base backoff (1s by default), so the extra polls cover the hold.
+		s.Target = ""
+		s.MaxRetries += ps.HoldSeconds
+		s.Preconditions = append(s.Preconditions, Condition{Kind: CondServiceHealthyFor, Target: p.ServiceID, Seconds: ps.HoldSeconds})
 		return s, nil
 	case service.StepRemoveService:
 		s.Command, args = agent.KindRemoveClusterService, agent.RemoveClusterServiceArgs{ServiceName: ps.ServiceName, ClusterID: ps.ServiceID}

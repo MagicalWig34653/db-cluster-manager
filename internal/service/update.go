@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,19 @@ import (
 // state). A failed gate stops the operation; the plan's Rollback is the
 // prepared update back to the previous spec.
 //
+// A canary strategy runs before that: the new version starts as a separate
+// Swarm service "<name>-canary" with Canary.Replicas tasks beside the
+// running one (same labels, networks, secrets and configs, no published
+// ports, so it cannot collide with the routing mesh), the hold-healthy gate
+// needs every task of the service and its canary running without
+// interruption for HoldSeconds (a canary task that stops during the hold
+// fails the operation), the canary is removed and only then the running
+// service is updated. The canary gets no traffic through published ports
+// or the service's own VIP; it proves that the new version starts, passes
+// its health check and keeps running next to the old one. A failed hold
+// leaves the running service untouched; the rollback plan removes the
+// canary first.
+//
 // Status: implemented and tested with fakes only.
 
 // PlanUpdate is the kind of an update or rollback plan.
@@ -36,6 +50,9 @@ const (
 	// StepCheckHealth is a gate: the service must be healthy (every desired
 	// task running) before the plan succeeds.
 	StepCheckHealth StepKind = "check-health"
+	// StepHoldHealthy is a gate: the service (with its canary) must stay
+	// healthy for Step.HoldSeconds without interruption.
+	StepHoldHealthy StepKind = "hold-healthy"
 )
 
 // Update orders and failure actions.
@@ -67,13 +84,14 @@ type UpdateStrategy struct {
 	MaxFailureRatio float64 `json:"maxFailureRatio,omitempty"`
 	// OnFailure is "rollback" (default) or "pause".
 	OnFailure string `json:"onFailure,omitempty"`
-	// Canary is accepted so that a strategy can carry it, but no canary
-	// executor exists yet: a plan with a canary has a blocker.
+	// Canary, if set, starts the new version as a separate canary service
+	// and holds it healthy before the running service is updated.
 	Canary *Canary `json:"canary,omitempty"`
 }
 
-// Canary is a staged rollout: first Replicas tasks of the new version, held
-// for HoldSeconds and judged healthy, then the rest. Not executable yet.
+// Canary is a staged rollout: first Replicas tasks of the new version as a
+// canary service, held healthy for HoldSeconds, then the update of the
+// running service.
 type Canary struct {
 	Replicas    int `json:"replicas"`
 	HoldSeconds int `json:"holdSeconds,omitempty"`
@@ -218,6 +236,14 @@ func planUpdate(t Type, in UpdateInput) (Plan, error) {
 	if strat.Order == OrderStartFirst && len(to.Mounts) > 0 {
 		return Plan{}, fmt.Errorf("%w: start-first would run two tasks on the same local volume; use stop-first", ErrInvalidSpec)
 	}
+	if c := strat.Canary; c != nil {
+		if len(to.Mounts) > 0 {
+			return Plan{}, fmt.Errorf("%w: a canary would run a second task on the same local volume", ErrInvalidSpec)
+		}
+		if uint64(c.Replicas) > to.Replicas {
+			return Plan{}, fmt.Errorf("%w: the canary has %d replicas, the service %d", ErrInvalidSpec, c.Replicas, to.Replicas)
+		}
+	}
 	p := updateSteps(in.Context, t.Name(), from, to, strat)
 	p.Blockers = append(p.Blockers, next.Blockers...)
 	dynamic := func(p Plan) string {
@@ -235,16 +261,19 @@ func planUpdate(t Type, in UpdateInput) (Plan, error) {
 	p.Warnings = append(p.Warnings, next.Warnings...)
 	p.Artifacts = next.Artifacts
 	p.Blockers = append(p.Blockers, immutableChanges(from, to)...)
-	if strat.Canary != nil {
-		p.Blockers = append(p.Blockers, "a canary rollout cannot be executed yet: the strategy field is accepted, but no canary executor exists")
-	}
 	if equalSpecs(from, to) {
 		p.Warnings = append(p.Warnings, "the desired spec equals the running one; the update only applies the update strategy")
 	}
 	if to.Replicas == 1 && strat.Order == OrderStopFirst {
 		p.Warnings = append(p.Warnings, "one replica with stop-first: the service is unavailable while its task is replaced")
 	}
-	rb := updateSteps(in.Context, t.Name(), to, from, strat)
+	rbStrat := strat
+	rbStrat.Canary = nil
+	rb := updateSteps(in.Context, t.Name(), to, from, rbStrat)
+	if strat.Canary != nil {
+		rb.Steps = renumber(append([]Step{removeCanary(in.Context, to)}, rb.Steps...))
+		rb.Warnings = append(rb.Warnings, "rollback plan: removes a canary left behind by a failed hold first")
+	}
 	rb.Warnings = append(rb.Warnings, "rollback plan: restores the previous spec with the same strategy; it is started separately and needs its own approval")
 	p.Rollback = &rb
 	return p, nil
@@ -272,7 +301,57 @@ func updateSteps(ctx Context, typ string, from, to ServiceSpec, strat UpdateStra
 			After: []string{"02-await-service-" + ctx.Name},
 			Note:  "wait until every desired task of the service runs (observed Swarm task state); otherwise the operation fails and the rollback plan is offered"},
 	}
+	if c := strat.Canary; c != nil {
+		canary := canarySpec(to, c.Replicas)
+		p.Steps = renumber(append([]Step{
+			{ID: "create-canary-" + ctx.Name, Kind: StepCreateService, Spec: &canary, ServiceName: canary.Name, ServiceID: ctx.ServiceID,
+				Note: fmt.Sprintf("start the canary service %s with %d task(s) of image %s beside the running service (no published ports)", canary.Name, c.Replicas, to.Image)},
+			{ID: "hold-canary-" + ctx.Name, Kind: StepHoldHealthy, ServiceName: canary.Name, ServiceID: ctx.ServiceID, HoldSeconds: c.HoldSeconds,
+				Note: fmt.Sprintf("hold: every task of the service and its canary must run without interruption for %ds; a canary task that stops fails the operation before the running service is touched", c.HoldSeconds)},
+			removeCanary(ctx, to),
+		}, p.Steps...))
+	}
 	return p
+}
+
+// canarySpec is the canary service of an update to spec "to".
+func canarySpec(to ServiceSpec, replicas int) ServiceSpec {
+	c := to
+	c.Name, c.Replicas = canaryName(to), uint64(replicas)
+	c.Ports = nil
+	for _, pt := range to.Ports {
+		if pt.Published == 0 {
+			c.Ports = append(c.Ports, pt)
+		}
+	}
+	c.UpdateConfig, c.RollbackConfig = nil, nil
+	return c
+}
+
+func canaryName(to ServiceSpec) string { return to.Name + "-canary" }
+
+// removeCanary removes the canary service; a missing one counts as removed.
+func removeCanary(ctx Context, to ServiceSpec) Step {
+	return Step{ID: "remove-canary-" + ctx.Name, Kind: StepRemoveService, ServiceName: canaryName(to), ServiceID: ctx.ServiceID,
+		Note: fmt.Sprintf("remove the canary service %s (a missing one counts as removed)", canaryName(to))}
+}
+
+// renumber prefixes the step IDs with their position and chains each step
+// after the previous one.
+func renumber(steps []Step) []Step {
+	out := make([]Step, len(steps))
+	for i, s := range steps {
+		if _, rest, ok := strings.Cut(s.ID, "-"); ok && len(s.ID) > 2 && s.ID[2] == '-' {
+			s.ID = rest
+		}
+		s.ID = fmt.Sprintf("%02d-%s", i+1, s.ID)
+		s.After = nil
+		if i > 0 {
+			s.After = []string{out[i-1].ID}
+		}
+		out[i] = s
+	}
+	return out
 }
 
 // immutableChanges lists what the agent's update-service refuses to change.

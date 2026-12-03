@@ -44,13 +44,17 @@ export function mockUpdatePlan(input: ServiceInput, body: ServiceUpdateInput, pr
  plan.kind = 'update'; plan.requiresApproval = true;
  if (!['container', 'traefik'].includes(input.type)) plan.blockers.push('Mock: this type has no generic update executor.');
  if (body.rollback && !previous) plan.blockers.push('Mock: no previous spec is available.');
- if (body.strategy.canary) plan.blockers.push('Mock: no canary executor exists.');
  if (body.strategy.order === 'start-first' && Array.isArray(input.spec.volumes) && input.spec.volumes.length) plan.blockers.push('Mock: start-first cannot share a local volume.');
  for (const key of ['replicas', 'placement', 'volumes']) if (target && JSON.stringify(target[key]) !== JSON.stringify(input.spec[key])) plan.blockers.push('Mock: immutable field ' + key);
- plan.steps = ['update-service', 'await-service', 'check-health'].map(kind => ({ id: kind, kind, conditions: kind === 'check-health' ? ['all desired tasks running'] : [] }));
+ const gates: Record<string, string> = { 'check-health': 'all desired tasks running', 'hold-healthy': `service and canary running for ${body.strategy.canary?.holdSeconds ?? 0}s` };
+ const canary = body.strategy.canary ? ['create-service', 'hold-healthy', 'remove-cluster-service'] : [];
+ const toSteps = (kinds: string[]) => kinds.map((kind, i) => ({ id: `${String(i + 1).padStart(2, '0')}-${kind}`, kind, conditions: gates[kind] ? [gates[kind]] : [] }));
+ plan.steps = toSteps([...canary, 'update-service', 'await-service', 'check-health']);
  plan.executable = plan.blockers.length === 0;
- plan.agentSteps = plan.executable ? plan.steps.map(s => ({ id: s.id, command: s.kind === 'check-health' ? undefined : s.kind, target: 'mock-host-1', args: { mock: true, spec: target, strategy: body.strategy }, preconditions: s.conditions ?? [] })) : [];
- plan.text = 'Mock rolling update; review the prepared rollback plan and approve separately.';
- plan.rollback = { ...plan, rollback: undefined, text: 'Mock prepared rollback: separate request and approval required.', artifacts: [], agentSteps: plan.agentSteps?.map(s => ({ ...s, args: { mock: true, spec: input.spec, strategy: body.strategy } })) };
+ const agent = (steps: ServicePlan['steps'], spec: unknown) => steps.map(s => ({ id: s.id, command: gates[s.kind] ? undefined : s.kind, target: 'mock-host-1', args: { mock: true, spec, strategy: body.strategy }, preconditions: s.conditions ?? [] }));
+ plan.agentSteps = plan.executable ? agent(plan.steps, target) : [];
+ plan.text = body.strategy.canary ? 'Mock canary update: the canary runs and is held healthy before the rolling update; review the prepared rollback plan and approve separately.' : 'Mock rolling update; review the prepared rollback plan and approve separately.';
+ const rbSteps = toSteps([...(body.strategy.canary ? ['remove-cluster-service'] : []), 'update-service', 'await-service', 'check-health']);
+ plan.rollback = { ...plan, rollback: undefined, steps: rbSteps, text: 'Mock prepared rollback: separate request and approval required.', artifacts: [], agentSteps: plan.executable ? agent(rbSteps, input.spec) : [] };
  return plan;
 }
