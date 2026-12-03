@@ -48,7 +48,7 @@ Image composer catalog: 2026.10.30-2, includes a Minecraft server (vanilla and P
 3. Decide the enrollment-token gap with the owner (confirmed on a real host in E19: native agent step fails before the Swarm join, and a joined node is refused; options in the E19 result).
 4. UI views behind the module switches: done in the mock (patch groups/policy, image updates, restic source edit/restore, engine-guard details, runtime panel); next is a run against the real manager (lab) and the remaining gaps in STATUS.
 5. Release dry run in a fork or with a throwaway tag only after owner approval; build and test the container images.
-6. Galera update/resize service type, canary executor, SBOM and rescan, real Kubernetes after the Swarm gates.
+6. Galera update/resize through the service API and the canary executor exist with fakes (2026-12-03, ADR 0032); run both on lab VMs. Then SBOM and rescan, real Kubernetes after the Swarm gates.
 7. After all features exist (owner decision, 2026-11-03): redesign navigation and operation. "Cluster", "Swarm" and "Kubernetes" are separate top-level entries today although Swarm and Kubernetes are clusters too, which confuses. The owner wants the new structure designed by the model `gpt-6-astra`; visual style may follow the owner's project `/Users/linolaske/Documents/Code Projekte/PhpstormProjects/timetrack-pwa` (read only, never change it). Not started.
 
 ## Working rules that matter

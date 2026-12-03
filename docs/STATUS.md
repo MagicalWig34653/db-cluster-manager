@@ -1,8 +1,23 @@
 # Current status
 
-Updated: 2026-12-02.
+Updated: 2026-12-03.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
+
+## Canary executor and Galera update/resize through the service API (2026-12-03; fakes only, [ADR 0032](decisions/0032-canary-executor-and-galera-service-updates.md))
+
+Already on main before this step (not rebuilt): the `galera` service type delegating create/replace/recovery/maintenance (W07), the cluster operation planner for scale-out/scale-in/rolling restart/minor upgrade with API and UI (`0214166`, `7e8bb8e`), and the update strategy with a `canary` field that only blocked.
+
+New:
+
+- **Canary executor.** A canary strategy plans `create-service` of `<name>-canary` (new spec, `canary.replicas` tasks, no published ports), the `hold-healthy` gate (`service-healthy-for`: service and canary healthy without interruption for `holdSeconds`; a task that stops during the hold fails the operation before the running service is touched), removal of the canary, then the unchanged rolling update. The rollback plan removes a left-over canary first. Refused for local volumes and for more canary than service replicas. UI label "Canary rollout" / "Canary-Rollout"; mock plans show the canary steps.
+- **Galera update/resize through `POST /services/{id}/update(-plan)`.** A size change by one node becomes the cluster's scale-out (lowest free slot) or scale-in (last member), a same-series image change the minor upgrade; the plan, gates, approval and authorization (`operate` on the cluster) are those of `POST /clusters/{id}/operations`. The preview stores nothing. Refused: generic strategy (400), rollback, other changed fields, size and image together, more than one node (409), major upgrade (409 `major_upgrade_requires_product_approval`, now also on the service routes), missing Synced evidence for the new size (409 `requires_guided_recovery`).
+
+Verified (executed): new tests were written first and seen red (build failures on the missing API, then `no checker for service-healthy-for`, the galera update refused with 409, the API answering 503 instead of 409, the vitest mock still blocking canaries); then `go test` of `internal/service`, `internal/runner` (including a canary update against the real agent executor with in-memory Docker), `internal/manager` (canary update with fake agents and fake Swarm, hold gate clock, galera resize and minor upgrade through the service API with approval) and `internal/api`; vitest 280 passed; Playwright `e2e/service-canary.spec.ts` 3 passed, light and dark screenshots inspected. Full `go test -count=1 -p 2 ./...` at host load 220-390: every package passed except `internal/manager`, whose one real failure (the old "galera update refused" expectation in `TestGaleraServiceCreatesTheSameOperationAsCreateCluster`) was updated; reruns of `internal/manager` then failed only on load timeouts of unrelated tests (`TestRecoverOutageWaitsForApprovalThenRunsTheGuidedPlan` passed isolated; `TestScheduledVerificationOverdueIsAbortedAndNotified` also fails intermittently on unchanged origin/main, 1 of 2 runs). `svelte-check` 0 errors, `check_docs.py` 0 errors, Playwright full suite 20 passed.
+
+Not verified: any run on a real Swarm or lab VMs; canary traffic behaviour (the canary gets no published ports and no service VIP traffic by design).
+
+Next: run a canary update and a galera resize through the service API on lab VMs with a real manager.
 
 ## UI views: restic source edit/restore, engine-guard details, agent runtimes (2026-12-02; browser E2E against the mock backend)
 
