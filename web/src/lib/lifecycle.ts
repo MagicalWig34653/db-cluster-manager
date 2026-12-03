@@ -94,6 +94,11 @@ export function progressView(p: OperationProgress | undefined): ProgressView | u
  * The API exposes no per-step plan, so only kinds whose steps are documented
  * get a list; everything else shows the digest only.
  */
+/** Plain-language name of an operation kind; unknown kinds are shown as reported. */
+export function kindLabel(kind: string): MessageKey | undefined {
+	return kind === 'dbbackup/restore-cluster' ? 'opKindCopyRestore' : undefined;
+}
+
 export function planSteps(kind: string): MessageKey[] | undefined {
 	if (kind === 'cluster/delete') return ['planDelete1', 'planDelete2', 'planDelete3', 'planDelete4', 'planDelete5'];
 	if (kind === 'galera/full-outage-recovery')

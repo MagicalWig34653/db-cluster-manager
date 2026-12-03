@@ -4,7 +4,8 @@
 	import { restorableCopies } from '../../../../lib/copies';
 	import { formatUtc } from '../../../../lib/pitr';
 	import { load } from '../../../../lib/load.svelte';
-	import { t } from '../../../../lib/locale.svelte';
+	import { locale, t } from '../../../../lib/locale.svelte';
+	import { tick } from 'svelte';
 	import type { MessageKey } from '../../../../lib/i18n';
 	import { checkClass, selectClass } from '../../../../lib/components/app/fieldClass';
 	import * as Card from '../../../../lib/components/ui/card/index.js';
@@ -43,6 +44,10 @@
 	let name = $state('');
 	let nameTouched = $state(false);
 	const nameOk = $derived(/^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$/.test(name));
+	// A name the manager refused as existing stays marked until it is changed.
+	let takenName = $state<string | undefined>();
+	const nameTaken = $derived(takenName !== undefined && takenName === name);
+	const nameInvalid = $derived((nameTouched && !nameOk) || nameTaken);
 	const copy = $derived(choices.find((c) => c.id === copyId));
 
 	let proposal = $state<CopyRestoreProposal | undefined>();
@@ -60,11 +65,21 @@
 		try {
 			proposal = await api.copyRestoreProposal(copyId, targetSwarm, name);
 		} catch (e) {
-			proposalError = asApiError(e);
+			const err = asApiError(e);
+			if (err.code === 'cluster_exists') {
+				takenName = name;
+				checking = false;
+				await tick();
+				document.getElementById('cr-name')?.focus();
+			} else proposalError = err;
 		} finally {
 			checking = false;
 		}
 	}
+	// What a refused request needs, in words: the two permissions and where the
+	// target's access is configured (the settings cannot be edited in the UI yet).
+	const forbiddenParams = () => ({ cluster: copy ? clusterName(copy.cluster) : '—', swarm: swarmName(proposal?.targetSwarm ?? targetSwarm) });
+	const guideUrl = $derived(`https://magicalwig34653.github.io/db-cluster-manager/guides/${locale.value === 'de' ? 'de' : 'en'}/12-configuration-reference.html#managersettings`);
 
 	let form = $state<ClusterForm>(emptyForm());
 	let shown = $state(false);
@@ -95,7 +110,15 @@
 	let started = $state<CopyRestoreStarted | undefined>();
 	const op = $derived(started && ops.state.status === 'ok' ? ops.state.value.find((o) => o.id === started!.id) : undefined);
 	const startMessage = (e: ApiError): MessageKey | undefined =>
-		e.code === 'settings_incomplete' ? 'copyRestoreNoSecret' : e.kind === 'conflict' && !e.code ? 'copyRestoreStaleStart' : undefined;
+		e.code === 'settings_incomplete'
+			? 'copyRestoreNoSecret'
+			: e.kind === 'forbidden'
+				? 'copyRestoreForbidden'
+				: e.kind === 'conflict' && !e.code
+					? 'copyRestoreStaleStart'
+					: undefined;
+	const startParams = (key: MessageKey | undefined) =>
+		key === 'copyRestoreNoSecret' ? { target: copy?.target ?? '—' } : key === 'copyRestoreForbidden' ? forbiddenParams() : undefined;
 
 	async function start() {
 		if (!proposal || !confirmed || errors.length > 0) return;
@@ -123,6 +146,7 @@
 		copyId = '';
 		name = '';
 		nameTouched = false;
+		takenName = undefined;
 		form = emptyForm();
 		step = 0;
 	}
@@ -134,7 +158,7 @@
 		<Label for={id}>{t(label)}</Label>
 		<Input
 			{id}
-			{placeholder}
+			placeholder={placeholder ? t('examplePlaceholder', { value: placeholder }) : undefined}
 			value={form[key] as string}
 			oninput={(e) => ((form[key] as string) = e.currentTarget.value)}
 			aria-invalid={err ? true : undefined}
@@ -165,7 +189,7 @@
 			{#if ops.state.status === 'error'}
 				<ApiGate error={ops.state.error} retry={ops.reload} />
 			{:else if op}
-				<div class="rounded-md border p-3"><OperationCard {op} onchange={ops.refresh} /></div>
+				<div class="rounded-md border p-3" data-testid="copy-restore-operation"><OperationCard {op} onchange={ops.refresh} clusterLabel={form.name || undefined} swarmLabel={form.swarm ? swarmName(form.swarm) : undefined} /></div>
 			{:else}
 				<Loading />
 			{/if}
@@ -213,12 +237,12 @@
 							id="cr-name"
 							bind:value={name}
 							autocomplete="off"
-							aria-invalid={nameTouched && !nameOk ? true : undefined}
+							aria-invalid={nameInvalid ? true : undefined}
 							aria-describedby="cr-name-hint"
 							onblur={() => (nameTouched = name !== '')}
 						/>
-						<p id="cr-name-hint" class="text-xs {nameTouched && !nameOk ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}">
-							{nameTouched && !nameOk ? t('valClusterName') : t('copyRestoreNameHint')}
+						<p id="cr-name-hint" class="text-xs {nameInvalid ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}">
+							{nameTaken ? t('copyRestoreNameTaken', { name }) : nameTouched && !nameOk ? t('valClusterName') : t('copyRestoreNameHint')}
 						</p>
 					</div>
 					<div class="space-y-2">
@@ -228,7 +252,7 @@
 						<p class="text-xs text-muted-foreground">{t('copyRestoreCheckHint')}</p>
 					</div>
 					<div aria-live="polite" class="space-y-3">
-						{#if proposalError}<ErrorNotice error={proposalError} />{/if}
+						{#if proposalError?.kind === 'forbidden'}<StateView kind="error" message="copyRestoreForbidden" params={forbiddenParams()} />{:else if proposalError}<ErrorNotice error={proposalError} />{/if}
 						{#if stale}<p class="text-sm text-amber-800 dark:text-amber-300">{t('copyRestoreStale')}</p>{/if}
 						{#if proposal && !stale}
 							<section aria-label={t('copyRestoreProposal')} class="space-y-3 rounded-md border p-4">
@@ -242,6 +266,7 @@
 									<dt class="text-muted-foreground">{t('copyRestoreObject')}</dt><dd class="font-mono text-xs break-all">{proposal.objectSha256}</dd>
 									<dt class="text-muted-foreground">{t('copyRestoreDigest')}</dt><dd class="font-mono text-xs break-all">{proposal.digest}</dd>
 								</dl>
+								<p class="text-xs text-muted-foreground">{t('copyRestoreDigestHint')}</p>
 								<h3 class="text-sm font-medium">{t('copyRestoreStepsTitle')}</h3>
 								<ol class="list-decimal space-y-1 pl-5 text-sm">
 									<li>{t('copyRestorePlan1')}</li>
@@ -303,9 +328,12 @@
 					{#if startError}
 						<div aria-live="polite" class="space-y-2">
 							{#if startMessage(startError)}
-								<StateView kind="error" message={startMessage(startError)} />
+								<StateView kind="error" message={startMessage(startError)} params={startParams(startMessage(startError))} />
 							{:else}
 								<ErrorNotice error={startError} />
+							{/if}
+							{#if startMessage(startError) === 'copyRestoreNoSecret'}
+								<p class="text-sm"><a class="underline underline-offset-4" href={guideUrl} target="_blank" rel="noopener noreferrer">{t('copyRestoreNoSecretHow')}</a></p>
 							{/if}
 							{#if startMessage(startError) === 'copyRestoreStaleStart'}<Button size="sm" variant="outline" onclick={recheck}>{t('copyRestoreRecheck')}</Button>{/if}
 						</div>

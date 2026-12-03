@@ -464,6 +464,8 @@ function copyRestoreMock(id: string, action: string, body: any): Response {
 	op.id = `mock-op-copy-restore-${operations.length}`;
 	op.swarm = swarm;
 	op.reason = 'mock: waiting for approval';
+	// The operation's own definition digest: a hex SHA-256 like the manager's, unlike the proposal digest.
+	op.approval = { digest: hex64(`${op.id}/definition`) };
 	return json(202, { id: op.id, kind: op.kind, cluster: op.cluster, approval: op.approval });
 }
 
@@ -480,7 +482,9 @@ export const mockFetch: typeof fetch = async (input, init) => {
 	// Mutating calls are recorded for the browser E2E (e2e/): window.__mockCalls.
 	if (method !== 'GET') ((globalThis as any).__mockCalls ??= []).push({ method, path: url.pathname, body: parsed });
 	// Browser E2E can replace one answer: window.__mockOverrides["METHOD /path"] = { status, body }.
-	const override = (globalThis as any).__mockOverrides?.[`${method} ${url.pathname}`] as { status: number; body: unknown } | undefined;
+	// { hold: true } never answers, to show a loading state.
+	const override = (globalThis as any).__mockOverrides?.[`${method} ${url.pathname}`] as { status: number; body: unknown; hold?: boolean } | undefined;
+	if (override?.hold) return new Promise<Response>(() => {});
 	if (override) return json(override.status, override.body);
 	const platform = bootstrapMock(method, url.pathname, parsed) ?? provisionMock(method, url.pathname, parsed) ?? platformMock(method, url.pathname, url.searchParams, parsed) ?? composerMock(method, url.pathname, parsed) ?? vulnMock(method, url.pathname, parsed) ?? kubernetesMock(method, url.pathname, parsed) ?? modulesMock(method, url.pathname, parsed) ?? patchMock(method, url.pathname, parsed) ?? imageUpdateMock(method, url.pathname, parsed) ?? resticMock(method, url.pathname, parsed);
 	if (platform) return platform;

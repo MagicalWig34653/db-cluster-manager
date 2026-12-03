@@ -94,7 +94,7 @@
 		<Label for={id}>{t(label)}</Label>
 		<Input
 			{id}
-			{placeholder}
+			placeholder={placeholder ? t('examplePlaceholder', { value: placeholder }) : undefined}
 			value={form[key] as string}
 			oninput={(e) => ((form[key] as string) = e.currentTarget.value)}
 			aria-invalid={err ? true : undefined}

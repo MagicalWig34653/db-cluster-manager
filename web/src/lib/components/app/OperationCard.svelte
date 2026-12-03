@@ -2,7 +2,7 @@
 	import { api, asApiError, type ApiError, type Operation } from '../../api';
 	import { dateTime, relativeAge } from '../../format';
 	import { approvalView, canAbort, canApprove, canResume } from '../../operations';
-	import { phase, phaseLabel, planKept, planSteps, progressView } from '../../lifecycle';
+	import { kindLabel, phase, phaseLabel, planKept, planSteps, progressView } from '../../lifecycle';
 	import { locale, t } from '../../locale.svelte';
 	import * as Alert from '../ui/alert/index.js';
 	import { Button } from '../ui/button/index.js';
@@ -14,7 +14,9 @@
 	// One operation with its reason, approval and controls. Every control is
 	// enabled from what the operation view reports; the manager enforces the
 	// rules again. `onchange` asks the parent to reload the operation list.
-	let { op, onchange }: { op: Operation; onchange: () => void } = $props();
+	// `clusterLabel` and `swarmLabel` replace the IDs in the text (the link keeps
+	// the ID) when the caller knows the names, e.g. a cluster being created.
+	let { op, onchange, clusterLabel, swarmLabel }: { op: Operation; onchange: () => void; clusterLabel?: string; swarmLabel?: string } = $props();
 
 	let busy = $state(false);
 	let error = $state<ApiError | undefined>();
@@ -38,6 +40,7 @@
 	const prog = $derived(progressView(op.progress));
 	const steps = $derived(planSteps(op.kind));
 	const kept = $derived(planKept(op.kind));
+	const kindKey = $derived(kindLabel(op.kind));
 
 	async function run(fn: () => Promise<unknown>, done: 'requested' | 'approved') {
 		busy = true;
@@ -66,13 +69,14 @@
 </script>
 
 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-	<span class="font-medium">{op.kind}</span>
-	<Status kind="operation" value={op.state} />
+	<span class="font-medium">{kindKey ? t(kindKey) : op.kind}</span>
+	<!-- While an approval is due the phase badge says it; "Pending" would repeat it. -->
+	{#if ph !== 'awaitingApproval'}<Status kind="operation" value={op.state} />{/if}
 	{#if ph === 'awaitingApproval' || ph === 'paused'}<span class="rounded border px-1.5 text-xs">{t(phaseLabel[ph])}</span>{/if}
 </div>
 <p class="mt-0.5 text-sm text-muted-foreground">
-	{#if op.cluster}<a class="underline-offset-4 hover:underline" href="/clusters/{encodeURIComponent(op.cluster)}">{op.cluster}</a>{/if}
-	{#if op.swarm}<span class="font-mono text-xs">{op.swarm}</span>{/if}
+	{#if op.cluster}<a class="underline-offset-4 hover:underline" href="/clusters/{encodeURIComponent(op.cluster)}">{clusterLabel ?? op.cluster}</a>{/if}
+	{#if op.swarm}{#if swarmLabel}<span>· {swarmLabel}</span>{:else}<span class="font-mono text-xs">{op.swarm}</span>{/if}{/if}
 	{#if !op.cluster && !op.swarm}{t('managerLevel')}{/if}
 </p>
 <p class="mt-0.5 text-xs text-muted-foreground">
@@ -95,7 +99,8 @@
 			<progress class="h-2 w-40 accent-primary" max={prog.total || 1} value={prog.done} aria-label={t('progressLabel')}></progress>
 			<span>{t('progressSteps', { done: prog.done, total: prog.total })}</span>
 		</div>
-		{#if prog.step && op.state !== 'succeeded'}
+		<!-- While the approval is due the current step is the approval gate itself; the approval box says that in words. -->
+		{#if prog.step && op.state !== 'succeeded' && ph !== 'awaitingApproval'}
 			<p class="mt-1 text-xs text-muted-foreground">
 				{t('progressCurrent')}: <span class="font-mono">{prog.step}</span>{#if prog.target} · {t('progressTarget')}: <span class="font-mono">{prog.target}</span>{/if}
 				{#if prog.attempts > 0 || prog.polls > 0} · {t('progressAttempts', { attempts: prog.attempts, polls: prog.polls })}{/if}

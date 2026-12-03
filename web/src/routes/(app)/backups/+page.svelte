@@ -129,7 +129,12 @@
 	const steps = ['restoreSelect', 'restoreInspect', 'restoreApprove'] as const;
 </script>
 
-<PageHeader title={t('navBackups')} intro={t('backupsIntro')} />
+<PageHeader title={t('navBackups')} intro={t('backupsIntro')}>
+	{#snippet actions()}
+		<!-- Disaster recovery entry: visible without scrolling and apart from the test restore below. -->
+		<Button variant="outline" href="/backups/copy-restore" title={t('copyRestoreLinkHint')}>{t('copyRestoreLink')}</Button>
+	{/snippet}
+</PageHeader>
 
 <div class="space-y-6">
 	{#if clusters.state.status === 'loading'}
@@ -223,6 +228,7 @@
 								{#each clusterCopies as c (c.id)}<option value={c.id}>{t('copyOption', { backup: c.backup, target: c.target, when: formatUtc(c.finishedAt ?? c.startedAt) })}</option>{/each}
 							</select>
 							<p id="rs-copy-hint" class="text-xs text-muted-foreground">{clusterCopies.length === 0 ? t('copyNone') : t('copyHint')}</p>
+							<p class="text-xs">{t('copyRestoreFromTest')} <a class="underline underline-offset-4" href="/backups/copy-restore">{t('copyRestoreLink')}</a>.</p>
 						</div>
 					{/if}
 					{#if mode === 'time'}
@@ -325,11 +331,4 @@
 		</Card.Content>
 	</Card.Root>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{t('copyRestoreTitle')}</h2></Card.Title>
-			<Card.Description>{t('copyRestoreLinkHint')}</Card.Description>
-		</Card.Header>
-		<Card.Content><Button variant="outline" href="/backups/copy-restore">{t('copyRestoreLink')}</Button></Card.Content>
-	</Card.Root>
 </div>

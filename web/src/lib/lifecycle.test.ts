@@ -7,6 +7,7 @@ import {
 	deleteConfirmed,
 	eventsForCluster,
 	highestSeqno,
+	kindLabel,
 	notifyFormOf,
 	parseRecipients,
 	phase,
@@ -66,6 +67,10 @@ describe('operation phase and progress', () => {
 		expect(planSteps('dbbackup/restore-cluster')).toEqual(['copyRestorePlan2', 'copyRestorePlan3', 'copyRestorePlan4']);
 		expect(planKept('dbbackup/restore-cluster')).toBe('copyRestoreKept');
 		expect(planSteps('galera/replace')).toBeUndefined();
+	});
+	it('names the copy restore in plain language and keeps unknown kinds as reported', () => {
+		expect(kindLabel('dbbackup/restore-cluster')).toBe('opKindCopyRestore');
+		expect(kindLabel('galera/replace')).toBeUndefined();
 	});
 });
 
