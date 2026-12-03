@@ -425,6 +425,10 @@ func (s *server) coreEndpoints() []endpoint {
 			action: authz.ActionRestore, resolve: s.resolveBackupCopy, hideUnreadable: true, handle: s.handleRestoreProposal,
 		},
 		{
+			method: "POST", path: "/backup-copies/{id}/restore", access: accessPermission,
+			action: authz.ActionRestore, resolve: s.resolveBackupCopy, hideUnreadable: true, handle: s.handleCopyRestore,
+		},
+		{
 			method: "GET", path: "/settings/metastore-backups", access: accessPermission,
 			action: authz.ActionRead, resolve: s.resolveSettings, handle: s.handleMetastoreBackups,
 		},

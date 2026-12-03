@@ -17,6 +17,7 @@ type fakeTransfers struct {
 	copies   []BackupCopy
 	started  BackupCopyInput
 	proposed RestoreProposalInput
+	restored CopyRestoreInput
 	metaMade int
 }
 
@@ -47,6 +48,14 @@ func (f *fakeTransfers) ProposeCopyRestore(_ context.Context, a authz.Subject, i
 		return RestoreProposal{}, err
 	}
 	return RestoreProposal{Copy: id, ApprovalRequired: true, TargetSwarm: in.TargetSwarm, TargetCluster: in.TargetCluster, Digest: "sha256:" + strings.Repeat("b", 64)}, nil
+}
+
+func (f *fakeTransfers) RestoreCopyIntoNewCluster(_ context.Context, a authz.Subject, id string, in CopyRestoreInput) (CopyRestoreStarted, error) {
+	f.restored = in
+	if err := f.record(a, "restore copy %s", id); err != nil {
+		return CopyRestoreStarted{}, err
+	}
+	return CopyRestoreStarted{ID: "op-r", Kind: "dbbackup/restore-cluster", Cluster: "clu-new", Approval: OperationApproval{Digest: strings.Repeat("c", 64)}}, nil
 }
 
 func (f *fakeTransfers) MetastoreBackups(context.Context) ([]MetastoreBackup, error) {
@@ -154,5 +163,39 @@ func TestBackupPolicyVerifyBounds(t *testing.T) {
 	wantStatus(t, admin.do("PUT", "/api/v1/clusters/c1/backup-policy", ok), http.StatusOK)
 	if cf.bak.lastPol.Verify == nil || cf.bak.lastPol.Verify.MaxMinutes != 90 {
 		t.Fatalf("policy %+v", cf.bak.lastPol)
+	}
+}
+
+// TestRestoreCopyIntoNewClusterRoute: the restore of a copy into a new
+// cluster needs the restore permission on the copy's backups, a proposal
+// digest and a valid target name; it answers 202 with the operation, the
+// new cluster and the definition digest to approve.
+func TestRestoreCopyIntoNewClusterRoute(t *testing.T) {
+	cf := newControlFixture(t)
+	ft := &fakeTransfers{fakeBackups: cf.bak, copies: []BackupCopy{
+		{ID: "cp-1", Cluster: "c1", Swarm: "s1", Backup: "b1", Target: "dr", Status: "succeeded"}}}
+	cf.srv.cfg.Backups = ft
+	admin, _, _ := cf.setupAdmin("admin")
+	op := cf.loggedIn("op", authz.RoleOperator, authz.SwarmScope("s1"))
+	digest := "sha256:" + strings.Repeat("b", 64)
+	body := func(d, name string) map[string]any {
+		return map[string]any{"digest": d, "cluster": map[string]any{"swarm": "s1", "name": name, "size": 3, "image": "mariadb:11.4",
+			"network": "dbcm-restored", "rootPasswordSecret": "dbcm-restored-root"}}
+	}
+	path := "/api/v1/backup-copies/cp-1/restore"
+	wantError(t, op.do("POST", path, body(digest, "restored")), http.StatusForbidden, errForbidden)
+	wantError(t, admin.do("POST", "/api/v1/backup-copies/nope/restore", body(digest, "restored")), http.StatusNotFound, errNotFound)
+	for _, bad := range []map[string]any{body("", "restored"), body("abc", "restored"), body(digest, ""), body(digest, "Bad Name")} {
+		wantError(t, admin.do("POST", path, bad), http.StatusBadRequest, errBadRequest)
+	}
+	var out CopyRestoreStarted
+	r := admin.do("POST", path, body(digest, "restored"))
+	wantStatus(t, r, http.StatusAccepted)
+	r.decode(t, &out)
+	if out.ID != "op-r" || out.Cluster != "clu-new" || out.Approval.Digest == "" {
+		t.Fatalf("started %+v", out)
+	}
+	if ft.restored.Digest != digest || ft.restored.Cluster.Name != "restored" || ft.restored.Cluster.Size != 3 {
+		t.Fatalf("request %+v", ft.restored)
 	}
 }

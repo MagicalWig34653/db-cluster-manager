@@ -40,8 +40,9 @@ A copy changes nothing: no cluster, no route, no proxy.
 ## Restore from a copy: explicit approval, never automatic
 
 1. `POST /api/v1/backup-copies/{id}/restore-proposal` with `{"targetSwarm": "...", "targetCluster": "new-name"}` (permission: restore, audited). The manager verifies signature, manifest and stream digest and returns a **proposal** with a digest. `approvalRequired` is always `true`, `autoPromotion` always `false`. The name must not belong to an existing cluster.
-2. A person reviews it. Approval binds to the exact digest; the restore plan always creates a **new** cluster with a new identity, refuses the source cluster's identity, names, networks and volumes, and every destructive step waits for the approval ([Backups and restore](05-backup-restore.md)).
-3. Switching clients to the restored cluster is a separate, manual decision. The restored cluster starts a new Galera history.
+2. A person reviews it and requests the restore: `POST /api/v1/backup-copies/{id}/restore` with `{"digest": "<proposal digest>", "cluster": {...}}`. `cluster` has the fields of a cluster creation (`swarm`, `name`, `size` 3 or 5, `image`, `network`, `rootPasswordSecret`, `resources`, `placement`, ...); `swarm` and `name` must be the proposal's target. Permissions: restore on the source cluster's backups and create in the target Swarm (both audited). The manager verifies the copy again and computes the proposal again; a different digest (the copy, its record or the target changed) answers `409`. The target needs its Swarm secret in `settings.backup.targetSecrets` (see below), otherwise `settings_incomplete`.
+3. The answer (`202`) names the operation (`dbbackup/restore-cluster`), the ID of the new cluster and the definition digest. The plan always creates a **new** cluster with a new identity, refuses the source cluster's identity, names, networks and volumes, and every destructive step waits for the approval of that digest (`POST /api/v1/operations/{id}/approve`, as for every restore; [Backups and restore](05-backup-restore.md)). The restore job reads the copy through the target's secret into the first node, which bootstraps a new Galera history; the other nodes join by SST.
+4. Switching clients to the restored cluster is a separate, manual decision. The restored cluster starts a new Galera history.
 
 ### Test a copy in an isolated instance
 
@@ -51,7 +52,7 @@ To prove that a copy can be read, restore it into an isolated inspection instanc
 2. `POST /api/v1/restores/inspect` with `{"cluster": "...", "host": "...", "copy": "<copy id>"}` (permission: restore on the source cluster, audited). In the UI choose "Copy on a second target" in the restore wizard. `backup` and `pointInTime` must stay empty: the binary log archive is not copied, so a point in time is refused for copies.
 3. Before planning, the manager verifies the copy completely (signed record, manifest, digest of the stored object); a copy that does not verify answers `409`. The approval digest covers the secret and the object. The restore job reads the copy through the target secret, and the operation reads its result from that target.
 
-[Fakes]: the proposal, approval and plan exist in code and tests; the HTTP endpoint returns the proposal only. Executing the restore of a copy into a **new cluster** through the API is not wired yet. The inspection restore of a copy is tested with fakes and in-memory backends only (no VM, no real second target). The copy routes (`/backup-copies`, `/clusters/{id}/backup-copies`, `/backup-copies/{id}/restore-proposal`) and the metastore backup routes are mounted in the managed runtime whenever `manager.backup` is configured (a test starts the real runtime with a `targets` entry and reaches them; creating a metastore backup still answers 409 `settings_incomplete` until `settings.backup.recipientKey` is set).
+[Fakes]: the proposal, the restore into a new cluster (manager, API, approval, run to the end with fake agents) and its plan exist in code and tests; it has not run on VMs, and the UI has no view for it yet (API only). The inspection restore of a copy is tested with fakes and in-memory backends only (no VM, no real second target). The copy routes (`/backup-copies`, `/clusters/{id}/backup-copies`, `/backup-copies/{id}/restore-proposal`) and the metastore backup routes are mounted in the managed runtime whenever `manager.backup` is configured (a test starts the real runtime with a `targets` entry and reaches them; creating a metastore backup still answers 409 `settings_incomplete` until `settings.backup.recipientKey` is set).
 
 ## Scheduled restore verification
 
@@ -95,4 +96,5 @@ Not covered: a lost recovery key (then neither cluster backups nor metastore bac
 | Scheduled restore verification with failure notification | [Fakes]; a scheduled verification passed on real VMs, and a wrong host produced the failure event [Lab VMs] (E14) |
 | Metastore export/import, offline `metastore-import`, scheduled metastore backup | [Fakes] (one in-memory Raft replica); the runbook has never been run on a real manager |
 | Inspection restore of a copy (`copy`, `targetSecrets`, deep verification, backend routing of the gates, PITR refused, UI choice) | [Fakes] only; no VM run |
-| Restore from a copy into a new cluster executed through the API; cross-installation verification | [Untested] |
+| Restore from a copy into a new cluster through the API | [Fakes] |
+| Restore from a copy into a new cluster on VMs or through the UI; cross-installation verification | [Untested] |

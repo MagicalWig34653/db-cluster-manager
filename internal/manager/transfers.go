@@ -285,42 +285,55 @@ func (b *Backups) ProposeCopyRestore(ctx context.Context, actor authz.Subject, c
 	return p, MapCommandError(err)
 }
 
-func (b *Backups) proposeCopyRestore(ctx context.Context, actor authz.Subject, copyID string, in api.RestoreProposalInput) (api.RestoreProposal, error) {
+// copyProposal checks a restore of a copy into a new cluster (restore
+// permission on the source cluster's backups, a succeeded copy whose target
+// is configured, a known target Swarm, an unused cluster name) and returns
+// the freshly verified, digest-bound proposal and the target backend.
+func (b *Backups) copyProposal(ctx context.Context, actor authz.Subject, copyID string, in api.RestoreProposalInput) (BackupCopyRecord, dbbackup.RestoreProposal, backup.Backend, error) {
+	var none dbbackup.RestoreProposal
 	cr, ok, err := Get[BackupCopyRecord](b.store(), CollBackupCopies, copyID, Consistent())
 	if err != nil {
-		return api.RestoreProposal{}, err
+		return BackupCopyRecord{}, none, nil, err
 	}
 	if !ok || !cr.Value.DeletedAt.IsZero() {
-		return api.RestoreProposal{}, fmt.Errorf("%w: backup copy %q", api.ErrNotFound, copyID)
+		return BackupCopyRecord{}, none, nil, fmt.Errorf("%w: backup copy %q", api.ErrNotFound, copyID)
 	}
 	cp := cr.Value
 	if err := b.Ops.authorize(actor, authz.ActionRestore, backupRes(cp.Swarm, cp.Cluster)); err != nil {
-		return api.RestoreProposal{}, err
+		return cp, none, nil, err
 	}
 	dst, ok := b.Targets[cp.Target]
 	if !ok || b.Keys == nil {
-		return api.RestoreProposal{}, fmt.Errorf("%w: backup target %q or the data keyring is not configured", ErrSettingsIncomplete, cp.Target)
+		return cp, none, nil, fmt.Errorf("%w: backup target %q or the data keyring is not configured", ErrSettingsIncomplete, cp.Target)
 	}
 	if cp.Status != CopySucceeded || len(cp.Objects) == 0 {
-		return api.RestoreProposal{}, fmt.Errorf("%w: copy %s is %s", ErrConflict, cp.ID, cp.Status)
+		return cp, none, nil, fmt.Errorf("%w: copy %s is %s", ErrConflict, cp.ID, cp.Status)
 	}
 	if _, ok, err := Get[SwarmRecord](b.store(), CollSwarms, in.TargetSwarm, Consistent()); err != nil {
-		return api.RestoreProposal{}, err
+		return cp, none, nil, err
 	} else if !ok {
-		return api.RestoreProposal{}, fmt.Errorf("%w: target Swarm %q", api.ErrNotFound, in.TargetSwarm)
+		return cp, none, nil, fmt.Errorf("%w: target Swarm %q", api.ErrNotFound, in.TargetSwarm)
 	}
 	inv, err := productionInventory(b.store())
 	if err != nil {
-		return api.RestoreProposal{}, err
+		return cp, none, nil, err
 	}
 	if slices.Contains(inv.ClusterNames, in.TargetCluster) {
-		return api.RestoreProposal{}, fmt.Errorf("%w: a cluster named %q exists; a restore always creates a new one", ErrClusterExists, in.TargetCluster)
+		return cp, none, nil, fmt.Errorf("%w: a cluster named %q exists; a restore always creates a new one", ErrClusterExists, in.TargetCluster)
 	}
 	p, err := dbbackup.ProposeTransferRestore(ctx, dst, b.Keys, cp.Objects[0], in.TargetSwarm, in.TargetCluster)
 	if err != nil {
 		if errors.Is(err, dbbackup.ErrNotTransferred) || errors.Is(err, dbbackup.ErrTransferMismatch) {
-			return api.RestoreProposal{}, fmt.Errorf("%w: %v", ErrConflict, err)
+			return cp, none, nil, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
+		return cp, none, nil, err
+	}
+	return cp, p, dst, nil
+}
+
+func (b *Backups) proposeCopyRestore(ctx context.Context, actor authz.Subject, copyID string, in api.RestoreProposalInput) (api.RestoreProposal, error) {
+	cp, p, _, err := b.copyProposal(ctx, actor, copyID, in)
+	if err != nil {
 		return api.RestoreProposal{}, err
 	}
 	b.Ops.Svc.recordEvent(cp.Swarm, cp.Cluster, api.SeverityWarning, fmt.Sprintf("%s requested a restore proposal of copy %s (backup %s) into new cluster %s of Swarm %s; nothing is changed until it is approved",

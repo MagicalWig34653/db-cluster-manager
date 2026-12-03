@@ -56,7 +56,7 @@ In the schedule form you choose the method (physical, or logical with the databa
 | Restore verification gate, instance-level report, `lastVerifiedRestoreAt`, teardown with secret removal | [Fakes]; table contents are not compared even in the design |
 | Galera position in the manifest read from the stream | [Fakes]; unconfirmed assumption for MariaDB 11.4 |
 | Backup scheduler, retention and S3 backend | [Lab VMs] (E14) |
-| Logical backup (manual and scheduled), restore into a **new cluster** | [Fakes]; a restore of a copy into a new cluster ends at the proposal; a copy can be restored into an isolated inspection instance (wizard option "Copy on a second target", needs `settings.backup.targetSecrets`, no point in time); [Fakes] only |
+| Logical backup (manual and scheduled), restore into a **new cluster** | [Fakes]; a restore of a copy into a new cluster runs through the API after the proposal and an approval (no UI view); a copy can be restored into an isolated inspection instance (wizard option "Copy on a second target", needs `settings.backup.targetSecrets`, no point in time); [Fakes] only |
 | PITR (archive job, replay, API, UI) | [Lab VMs] (E16): real manager, agents and UI, one backup, one archive run, one time T, row/checksum comparison; archive schedule in the policy [Fakes]; the job helper alone in E15 |
 | Data-key rotation and re-encryption | [Fakes] only |
 | Selective restore through the manager API | [Untested] (not integrated) |

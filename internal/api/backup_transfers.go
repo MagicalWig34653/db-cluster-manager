@@ -61,6 +61,25 @@ type RestoreProposal struct {
 	Digest           string    `json:"digest"`
 }
 
+// CopyRestoreInput restores a verified copy into a NEW cluster. Digest is
+// the digest of the restore proposal the person reviewed; Cluster describes
+// the new cluster as for a creation, and its Swarm and Name must be the
+// proposal's target. The started operation then waits for the approval of
+// its own definition, like every restore.
+type CopyRestoreInput struct {
+	Digest  string               `json:"digest"`
+	Cluster CreateClusterRequest `json:"cluster"`
+}
+
+// CopyRestoreStarted names the restore operation, the new cluster and the
+// definition digest a person approves before anything runs.
+type CopyRestoreStarted struct {
+	ID       string            `json:"id"`
+	Kind     string            `json:"kind"`
+	Cluster  string            `json:"cluster"`
+	Approval OperationApproval `json:"approval"`
+}
+
 // BackupTransfers is implemented by a Backups service that copies backups
 // between targets.
 type BackupTransfers interface {
@@ -68,6 +87,7 @@ type BackupTransfers interface {
 	BackupCopy(ctx context.Context, id string) (BackupCopy, error)
 	StartBackupCopy(ctx context.Context, actor authz.Subject, clusterID string, in BackupCopyInput) (BackupCopy, error)
 	ProposeCopyRestore(ctx context.Context, actor authz.Subject, copyID string, in RestoreProposalInput) (RestoreProposal, error)
+	RestoreCopyIntoNewCluster(ctx context.Context, actor authz.Subject, copyID string, in CopyRestoreInput) (CopyRestoreStarted, error)
 }
 
 // MetastoreBackup is one backup of the manager's own metadata store. The
@@ -175,6 +195,31 @@ func (s *server) handleRestoreProposal(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+var proposalDigestRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// handleCopyRestore restores a copy into a new cluster (restore permission
+// on the copy's backups here; the service also checks the create permission
+// in the target Swarm and the proposal digest).
+func (s *server) handleCopyRestore(w http.ResponseWriter, r *http.Request, c *caller) {
+	var in CopyRestoreInput
+	if !decodeJSON(w, r, &in, false) {
+		return
+	}
+	nc := in.Cluster
+	if !proposalDigestRe.MatchString(in.Digest) || !copyIDRe.MatchString(nc.Swarm) || !validName(nc.Name, 48) ||
+		(nc.Size != 3 && nc.Size != 5) || nc.Image == "" || nc.Network == "" || nc.RootPasswordSecret == "" {
+		writeError(w, http.StatusBadRequest, errBadRequest)
+		return
+	}
+	cp := c.target.(BackupCopy)
+	out, err := s.transfers().RestoreCopyIntoNewCluster(r.Context(), c.subject, cp.ID, in)
+	if err != nil {
+		s.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, out)
 }
 
 func (s *server) handleMetastoreBackups(w http.ResponseWriter, r *http.Request, _ *caller) {

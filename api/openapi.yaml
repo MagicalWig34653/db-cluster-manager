@@ -1974,8 +1974,8 @@ paths:
         stream digest) and returns a digest-bound proposal to restore it into
         a NEW cluster of the target Swarm. Nothing is changed, promoted or
         started; approvalRequired is always true and autoPromotion always
-        false. The restore itself is a separate operation whose destructive
-        steps wait for an explicit approval of that proposal's digest. Needs
+        false. The restore itself is a separate request
+        (POST /backup-copies/{id}/restore) with this proposal's digest. Needs
         the restore permission on the source cluster's backups; audited.
         conflict (409) when the copy is not verified or the cluster name is in
         use.
@@ -1999,6 +1999,58 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RestoreProposal" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /backup-copies/{id}/restore:
+    post:
+      summary: Restore a copied backup into a new cluster
+      description: >-
+        Starts the restore of a verified copy into a NEW cluster. The proposal
+        is computed again (deep verification of the copy) and its digest must
+        equal `digest`; `cluster` describes the new cluster as for a creation,
+        and its swarm and name must be the proposal's target. The new cluster
+        gets a new identity and must use a network, name, volumes and services
+        unused by production; the restore job reads the copy through the
+        target's Swarm secret (settings.backup.targetSecrets). The returned
+        operation (kind dbbackup/restore-cluster) waits for the approval of
+        its definition digest (POST /operations/{id}/approve) before any host
+        is changed. The source cluster is not touched and nothing is routed
+        to the new cluster. Needs the restore permission on the source
+        cluster's backups and the create permission in the target Swarm;
+        audited. 409 when the digest is not the current proposal's, the copy
+        does not verify or the name is in use, and settings_incomplete (409)
+        without the job image, key secret or the target's Swarm secret.
+      operationId: restoreCopyIntoNewCluster
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [digest, cluster]
+              properties:
+                digest: { type: string, description: "Digest of the restore proposal (sha256:<64 hex>)" }
+                cluster: { $ref: "#/components/schemas/CreateClusterRequest" }
+      responses:
+        "202":
+          description: Restore operation started; it waits for the approval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, kind, cluster, approval]
+                properties:
+                  id: { type: string }
+                  kind: { type: string }
+                  cluster: { type: string, description: ID of the new cluster }
+                  approval: { $ref: "#/components/schemas/OperationApproval" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
