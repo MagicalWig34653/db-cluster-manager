@@ -369,7 +369,7 @@ func (d *dropReader) Read(p []byte) (int, error) {
 
 func TestSFTPPutStreamNotRetriedAfterPartialConsume(t *testing.T) {
 	s := startSFTP(t)
-	b, err := NewSFTPBackend(s.cfg())
+	b, err := NewSFTPBackend(sftpCfg(s))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,13 +378,13 @@ func TestSFTPPutStreamNotRetriedAfterPartialConsume(t *testing.T) {
 	if err := b.Put(ctx, "warm", strings.NewReader("x")); err != nil {
 		t.Fatal(err)
 	}
-	r := &dropReader{first: randBytes(t, 256<<10), rest: randBytes(t, 256<<10), drop: s.dropConns}
+	r := &dropReader{first: randBytes(t, 256<<10), rest: randBytes(t, 256<<10), drop: s.DropConns}
 	// Without the no-retry rule the reconnect-once logic would resend the
 	// already consumed reader (masked here only by the O_EXCL temp name).
 	if _, err := PutStream(ctx, b, "big", r); err == nil || !errors.Is(err, errNoRetry) {
 		t.Fatalf("upload over a dropped connection: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(s.root, "bk", "big")); err == nil {
+	if _, err := os.Stat(filepath.Join(s.Root, "bk", "big")); err == nil {
 		t.Fatal("a truncated object was committed")
 	}
 	// The backend recovers for the next upload.

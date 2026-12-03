@@ -137,7 +137,7 @@ func TestEncryptedBackendSharedSuites(t *testing.T) {
 	})
 	t.Run("sftp", func(t *testing.T) {
 		s := startSFTP(t)
-		b, err := NewSFTPBackend(s.cfg())
+		b, err := NewSFTPBackend(sftpCfg(s))
 		if err != nil {
 			t.Fatal(err)
 		}

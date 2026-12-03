@@ -4,161 +4,40 @@ package backup
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/pkg/sftp"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/backup/sftptest"
 	"golang.org/x/crypto/ssh"
 )
 
-type sftpTestServer struct {
-	addr     string
-	root     string
-	hostSig  ssh.Signer
-	fp       string
-	password string
-	userKey  ssh.PublicKey
-	ln       net.Listener
-	wg       sync.WaitGroup
-	mu       sync.Mutex
-	conns    []net.Conn
-}
+type sftpTestServer = sftptest.Server
 
-func newSigner(t *testing.T) (ssh.Signer, []byte) {
-	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	der, err := x509.MarshalPKCS8PrivateKey(priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pemb := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
-	s, err := ssh.ParsePrivateKey(pemb)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s, pemb
-}
+var (
+	startSFTP = sftptest.Start
+	newSigner = sftptest.NewSigner
+)
 
-func startSFTP(t *testing.T) *sftpTestServer {
-	t.Helper()
-	hs, _ := newSigner(t)
-	s := &sftpTestServer{root: t.TempDir(), hostSig: hs, fp: ssh.FingerprintSHA256(hs.PublicKey()), password: "pw"}
-	cfg := &ssh.ServerConfig{
-		PasswordCallback: func(c ssh.ConnMetadata, p []byte) (*ssh.Permissions, error) {
-			if c.User() == "backup" && string(p) == s.password {
-				return nil, nil
-			}
-			return nil, errors.New("denied")
-		},
-		PublicKeyCallback: func(c ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
-			if s.userKey != nil && c.User() == "backup" && string(k.Marshal()) == string(s.userKey.Marshal()) {
-				return nil, nil
-			}
-			return nil, errors.New("denied")
-		},
-	}
-	cfg.AddHostKey(hs)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.ln, s.addr = ln, ln.Addr().String()
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		for {
-			nc, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			s.mu.Lock()
-			s.conns = append(s.conns, nc)
-			s.mu.Unlock()
-			s.wg.Add(1)
-			go func() { defer s.wg.Done(); s.serve(nc, cfg) }()
-		}
-	}()
-	t.Cleanup(func() { s.stop() })
-	return s
-}
-
-func (s *sftpTestServer) stop() {
-	_ = s.ln.Close()
-	s.dropConns()
-	s.wg.Wait()
-}
-
-func (s *sftpTestServer) dropConns() {
-	s.mu.Lock()
-	for _, c := range s.conns {
-		_ = c.Close()
-	}
-	s.conns = nil
-	s.mu.Unlock()
-}
-
-func (s *sftpTestServer) serve(nc net.Conn, cfg *ssh.ServerConfig) {
-	sc, chans, reqs, err := ssh.NewServerConn(nc, cfg)
-	if err != nil {
-		return
-	}
-	defer sc.Close()
-	go ssh.DiscardRequests(reqs)
-	for nch := range chans {
-		if nch.ChannelType() != "session" {
-			_ = nch.Reject(ssh.UnknownChannelType, "no")
-			continue
-		}
-		ch, creqs, err := nch.Accept()
-		if err != nil {
-			return
-		}
-		go func() {
-			for r := range creqs {
-				ok := r.Type == "subsystem" && len(r.Payload) >= 8 && string(r.Payload[4:]) == "sftp"
-				_ = r.Reply(ok, nil)
-				if ok {
-					go func() {
-						srv, err := sftp.NewServer(ch)
-						if err == nil {
-							_ = srv.Serve()
-						}
-						_ = ch.Close()
-					}()
-				}
-			}
-		}()
-	}
-}
-
-func (s *sftpTestServer) cfg() SFTPConfig {
-	return SFTPConfig{Addr: s.addr, User: "backup", Password: s.password, Dir: filepath.Join(s.root, "bk"),
-		HostKeyFingerprint: s.fp, DialTimeout: 5 * time.Second}
+func sftpCfg(s *sftpTestServer) SFTPConfig {
+	return SFTPConfig{Addr: s.Addr, User: sftptest.User, Password: s.Password, Dir: filepath.Join(s.Root, "bk"),
+		HostKeyFingerprint: s.Fingerprint, DialTimeout: 5 * time.Second}
 }
 
 func TestSFTPSharedSuite(t *testing.T) {
 	s := startSFTP(t)
-	b, err := NewSFTPBackend(s.cfg())
+	b, err := NewSFTPBackend(sftpCfg(s))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer b.Close()
 	testBackend(t, b)
-	des, _ := os.ReadDir(filepath.Join(s.root, "bk"))
+	des, _ := os.ReadDir(filepath.Join(s.Root, "bk"))
 	for _, d := range des {
 		if strings.HasPrefix(d.Name(), ".tmp-") {
 			t.Fatalf("leftover temp %s", d.Name())
@@ -169,14 +48,14 @@ func TestSFTPSharedSuite(t *testing.T) {
 func TestSFTPHostKeyMismatchRejected(t *testing.T) {
 	s := startSFTP(t)
 	other, _ := newSigner(t)
-	c := s.cfg()
+	c := sftpCfg(s)
 	c.HostKeyFingerprint = ssh.FingerprintSHA256(other.PublicKey())
 	b, _ := NewSFTPBackend(c)
 	err := b.Put(context.Background(), "x", strings.NewReader("v"))
 	if err == nil || !strings.Contains(err.Error(), "host key mismatch") {
 		t.Fatalf("got %v", err)
 	}
-	if _, serr := os.Stat(filepath.Join(s.root, "bk")); serr == nil {
+	if _, serr := os.Stat(filepath.Join(s.Root, "bk")); serr == nil {
 		t.Fatal("remote directory created despite host key mismatch")
 	}
 }
@@ -191,9 +70,9 @@ func TestSFTPKnownHostsFile(t *testing.T) {
 		}
 		return p
 	}
-	c := s.cfg()
+	c := sftpCfg(s)
 	c.HostKeyFingerprint = ""
-	c.KnownHostsFile = write(knownHostsLine(s.addr, s.hostSig.PublicKey()))
+	c.KnownHostsFile = write(knownHostsLine(s.Addr, s.HostSigner.PublicKey()))
 	b, err := NewSFTPBackend(c)
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +82,7 @@ func TestSFTPKnownHostsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	other, _ := newSigner(t)
-	c.KnownHostsFile = write(knownHostsLine(s.addr, other.PublicKey()))
+	c.KnownHostsFile = write(knownHostsLine(s.Addr, other.PublicKey()))
 	b2, _ := NewSFTPBackend(c)
 	if err := b2.Put(context.Background(), "x", strings.NewReader("v")); err == nil {
 		t.Fatal("known_hosts mismatch accepted")
@@ -222,7 +101,7 @@ func knownHostsLine(addr string, k ssh.PublicKey) string {
 
 func TestSFTPAuth(t *testing.T) {
 	s := startSFTP(t)
-	c := s.cfg()
+	c := sftpCfg(s)
 	c.Password = "wrong"
 	b, _ := NewSFTPBackend(c)
 	if err := b.Put(context.Background(), "x", strings.NewReader("v")); err == nil || !strings.Contains(err.Error(), "unable to authenticate") {
@@ -230,8 +109,8 @@ func TestSFTPAuth(t *testing.T) {
 	}
 	// Key auth.
 	us, pemb := newSigner(t)
-	s.userKey = us.PublicKey()
-	c = s.cfg()
+	s.SetUserKey(us.PublicKey())
+	c = sftpCfg(s)
 	c.Password, c.PrivateKeyPEM = "", pemb
 	kb, err := NewSFTPBackend(c)
 	if err != nil {
@@ -272,7 +151,7 @@ func TestSFTPConfigValidation(t *testing.T) {
 
 func TestSFTPAtomicPut(t *testing.T) {
 	s := startSFTP(t)
-	b, _ := NewSFTPBackend(s.cfg())
+	b, _ := NewSFTPBackend(sftpCfg(s))
 	defer b.Close()
 	ctx := context.Background()
 	if err := b.Put(ctx, "x", strings.NewReader("old")); err != nil {
@@ -283,7 +162,7 @@ func TestSFTPAtomicPut(t *testing.T) {
 	if err := b.Put(ctx, "x", r); err == nil {
 		t.Fatal("expected error")
 	}
-	got, _ := os.ReadFile(filepath.Join(s.root, "bk", "x"))
+	got, _ := os.ReadFile(filepath.Join(s.Root, "bk", "x"))
 	if string(got) != "old" {
 		t.Fatalf("old content lost: %q", got)
 	}
@@ -295,13 +174,13 @@ func TestSFTPAtomicPut(t *testing.T) {
 	_, _ = pw.Write([]byte("new-part-1"))
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		des, _ := os.ReadDir(filepath.Join(s.root, "bk"))
+		des, _ := os.ReadDir(filepath.Join(s.Root, "bk"))
 		if len(des) == 2 || time.Now().After(deadline) {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got, _ := os.ReadFile(filepath.Join(s.root, "bk", "x")); string(got) != "old" {
+	if got, _ := os.ReadFile(filepath.Join(s.Root, "bk", "x")); string(got) != "old" {
 		t.Fatalf("target changed before rename: %q", got)
 	}
 	if l, err := b.List(ctx, ""); err != nil || len(l) != 1 || l[0].Name != "x" {
@@ -312,11 +191,11 @@ func TestSFTPAtomicPut(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	got, _ = os.ReadFile(filepath.Join(s.root, "bk", "x"))
+	got, _ = os.ReadFile(filepath.Join(s.Root, "bk", "x"))
 	if string(got) != "new-part-1-part-2" {
 		t.Fatalf("got %q", got)
 	}
-	des, _ := os.ReadDir(filepath.Join(s.root, "bk"))
+	des, _ := os.ReadDir(filepath.Join(s.Root, "bk"))
 	if len(des) != 1 {
 		t.Fatalf("leftovers: %v", des)
 	}
@@ -324,10 +203,10 @@ func TestSFTPAtomicPut(t *testing.T) {
 
 func TestSFTPPathTraversalRejected(t *testing.T) {
 	s := startSFTP(t)
-	b, _ := NewSFTPBackend(s.cfg())
+	b, _ := NewSFTPBackend(sftpCfg(s))
 	defer b.Close()
 	ctx := context.Background()
-	if err := os.WriteFile(filepath.Join(s.root, "secret"), []byte("s"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(s.Root, "secret"), []byte("s"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"../secret", "..", ".", "a/../../secret", "/etc/passwd", "..\\secret", ".tmp-x", "a\x00b"} {
@@ -341,20 +220,20 @@ func TestSFTPPathTraversalRejected(t *testing.T) {
 			t.Errorf("delete %q: %v", n, err)
 		}
 	}
-	if got, _ := os.ReadFile(filepath.Join(s.root, "secret")); string(got) != "s" {
+	if got, _ := os.ReadFile(filepath.Join(s.Root, "secret")); string(got) != "s" {
 		t.Fatal("outside file touched")
 	}
 }
 
 func TestSFTPReconnectAfterDrop(t *testing.T) {
 	s := startSFTP(t)
-	b, _ := NewSFTPBackend(s.cfg())
+	b, _ := NewSFTPBackend(sftpCfg(s))
 	defer b.Close()
 	ctx := context.Background()
 	if err := b.Put(ctx, "a", strings.NewReader("1")); err != nil {
 		t.Fatal(err)
 	}
-	s.dropConns()
+	s.DropConns()
 	time.Sleep(50 * time.Millisecond)
 	if err := b.Put(ctx, "b", strings.NewReader("2")); err != nil {
 		t.Fatalf("after drop: %v", err)
@@ -363,7 +242,7 @@ func TestSFTPReconnectAfterDrop(t *testing.T) {
 
 func TestSFTPBoundedConcurrency(t *testing.T) {
 	s := startSFTP(t)
-	c := s.cfg()
+	c := sftpCfg(s)
 	c.MaxConcurrency = 2
 	b, _ := NewSFTPBackend(c)
 	defer b.Close()
@@ -396,7 +275,7 @@ func TestSFTPBoundedConcurrency(t *testing.T) {
 
 func TestSFTPContextCancellation(t *testing.T) {
 	s := startSFTP(t)
-	b, _ := NewSFTPBackend(s.cfg())
+	b, _ := NewSFTPBackend(sftpCfg(s))
 	defer b.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -422,14 +301,14 @@ func TestSFTPContextCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("mid-upload: %v", err)
 	}
-	des, _ := os.ReadDir(filepath.Join(s.root, "bk"))
+	des, _ := os.ReadDir(filepath.Join(s.Root, "bk"))
 	if len(des) != 0 {
 		t.Fatalf("leftovers: %v", des)
 	}
 	// Cancel during dial/handshake of a server that never answers.
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	defer ln.Close()
-	c := s.cfg()
+	c := sftpCfg(s)
 	c.Addr = ln.Addr().String()
 	hb, _ := NewSFTPBackend(c)
 	ctx3, cancel3 := context.WithTimeout(context.Background(), 150*time.Millisecond)
