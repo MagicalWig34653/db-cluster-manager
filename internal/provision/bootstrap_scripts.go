@@ -57,9 +57,7 @@ printf 'pwauth=%s\n' "$(printf '%s\n' "$sshd_t" | awk '$1=="passwordauthenticati
 `)
 	b.WriteString("if id -u " + shellQuote(p.ServiceUser) + " >/dev/null 2>&1; then echo svcuser=yes; else echo svcuser=no; fi\n")
 	if portRe != "" {
-		b.WriteString("command -v ss >/dev/null 2>&1 || { echo 'ss (iproute2) is required for the port check' >&2; exit 1; }\n")
-		b.WriteString("busy=$(ss -lntuH 2>/dev/null | awk '{print $5}' | grep -oE ':(" + portRe + ")$' | tr -d ':' | sort -u | tr '\\n' ',' | sed 's/,$//' || true)\n")
-		b.WriteString("printf 'busyports=%s\\n' \"${busy:-none}\"\n")
+		b.WriteString(busyPortsCheck(portRe))
 	} else {
 		b.WriteString("echo busyports=none\n")
 	}
@@ -68,6 +66,20 @@ for n in podman nginx apache2 httpd caddy mysqld mariadbd postgres k3s; do if pg
 printf 'other=%s\n' "${other:-none}"
 `)
 	return b.String()
+}
+
+// busyPortsCheck prints busyports=<comma list or none> for the listening
+// TCP/UDP ports matching portRe. It reads ss (iproute2) and falls back to
+// netstat, which a fresh Alpine has (busybox) while iproute2 is not
+// installed (lab E20). Without either tool the preflight fails: an unknown
+// port state is never reported as "no busy ports".
+func busyPortsCheck(portRe string) string {
+	return `if command -v ss >/dev/null 2>&1; then listen=$(ss -lntuH 2>/dev/null | awk '{print $5}')
+elif command -v netstat >/dev/null 2>&1; then listen=$(netstat -lntu 2>/dev/null | awk 'NR>2 {print $4}')
+else echo 'ss (iproute2) or netstat is required for the port check' >&2; exit 1; fi
+busy=$(printf '%s\n' "$listen" | grep -oE ':(` + portRe + `)$' | tr -d ':' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
+printf 'busyports=%s\n' "${busy:-none}"
+`
 }
 
 // AgentBinaryPathConst and AgentUnitPathConst mirror internal/patch (which
