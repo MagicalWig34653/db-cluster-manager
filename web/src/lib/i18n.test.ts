@@ -29,7 +29,10 @@ describe('i18n', () => {
 });
 
 describe('static UI translations', () => {
-	it('keeps both catalogs and Svelte text complete', () => {
+	// The audit parses every Svelte file under src/ (about 1 s on an idle host,
+	// 13 s seen on a loaded validation machine), so it gets its own timeout
+	// instead of the 5 s default; the other tests keep the default.
+	it('keeps both catalogs and Svelte text complete', { timeout: 60_000 }, () => {
 		expect(audit()).toEqual([]);
 	});
 	it('reports missing keys, placeholder drift and untranslated visible text', () => {
