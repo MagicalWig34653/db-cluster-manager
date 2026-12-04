@@ -432,6 +432,19 @@ cmds.archivelist = async () => {
 	log('archived objects on the main target:\n' + vm(M[0], 'python3 /usr/local/bin/s3tool.py /root/dbcm-e4/backend.json list e19-'));
 };
 
+// E21: delete only the MANIFEST of archive file `seq` on the real main target
+// (the stream stays). Expected: coverage stops before it with a named gap,
+// later times are refused, earlier ones stay covered. Needs s3tool.py in m1.
+cmds.dropmanifest = async (seq = '2') => {
+	const keys = vm(M[0], 'python3 /usr/local/bin/s3tool.py /root/dbcm-e4/backend.json list e19-').split('\n').map((s) => s.trim());
+	const re = new RegExp(`-l0*${Number(seq)}\\.binlog\\.dbcms\\.manifest\\.json$`);
+	const key = keys.find((k) => re.test(k));
+	if (!key) throw new Error(`no archive manifest for sequence ${seq}`);
+	log('delete archive manifest', key, '->', vm(M[0], `python3 /usr/local/bin/s3tool.py /root/dbcm-e4/backend.json delete '${key}'`).trim());
+	log('stream still present:', keys.includes(key.replace(/\.manifest\.json$/, '')));
+	log('archived objects now:\n' + vm(M[0], 'python3 /usr/local/bin/s3tool.py /root/dbcm-e4/backend.json list e19-'));
+};
+
 cmds.propose = async (idx) => {
 	await session();
 	for (const p of idx === undefined ? st.points : [st.points[Number(idx) - 1]]) {
