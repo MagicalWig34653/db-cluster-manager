@@ -1,0 +1,330 @@
+
+## Host
+
+### host load
+
+```
+$ uptime
+13:47  up 29 days, 20:30, 9 users, load averages: 5.13 9.46 10.59
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 46Gi of 926Gi
+(exit 0)
+```
+
+### bin/lab status before
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## VMs
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 4 -cpus 1 -ram 3 -disk 15 -templates ubuntu-22.04,rocky-10,almalinux-10,alpine-3.21 --apply
+pre-snapshot:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 3 GiB RAM, 15 GiB disk, template ubuntu-22.04)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=3 --disk=15 --tty=false template:ubuntu-22.04
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+  # create Lima VM dbcm-lab-m2 (1 CPUs, 3 GiB RAM, 15 GiB disk, template rocky-10)
+  limactl create --name=dbcm-lab-m2 --cpus=1 --memory=3 --disk=15 --tty=false template:rocky-10
+  # start Lima VM dbcm-lab-m2
+  limactl start --tty=false dbcm-lab-m2
+  # create Lima VM dbcm-lab-m3 (1 CPUs, 3 GiB RAM, 15 GiB disk, template almalinux-10)
+  limactl create --name=dbcm-lab-m3 --cpus=1 --memory=3 --disk=15 --tty=false template:almalinux-10
+  # start Lima VM dbcm-lab-m3
+  limactl start --tty=false dbcm-lab-m3
+  # create Lima VM dbcm-lab-m4 (1 CPUs, 3 GiB RAM, 15 GiB disk, template alpine-3.21)
+  limactl create --name=dbcm-lab-m4 --cpus=1 --memory=3 --disk=15 --tty=false template:alpine-3.21
+  # start Lima VM dbcm-lab-m4
+  limactl start --tty=false dbcm-lab-m4
+post-snapshot diff:
+  added: lima:dbcm-lab-m1, lima:dbcm-lab-m2, lima:dbcm-lab-m3, lima:dbcm-lab-m4
+  removed: (none)
+(exit 0)
+```
+
+
+## Results per system
+
+### ubuntu-22.04
+
+```
+== dbcm-lab-m1 (ubuntu-22.04)
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+aarch64
+1
+docker: absent
+ssh port 62294
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:/9jLkdC3Q0aLVgiPKWEHhjD7JeLENtrtjLLbrO1Vq4M
+PLAN status=planned blocked=false os=ubuntu 22.04 arch=arm64 privilege=root docker="none" digest=a91228356581dcd2c441e643125e1bb5bcac23e86f005f8b75347a2d728532e0
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the ufw firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable unattended-upgrades (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/ubuntu (apt))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=running runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+cluster-swarm.done
+firewall.done
+runtime-docker.done
+service-user.done
+unattended-upgrades.done
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere                  
+2377/tcp                   ALLOW       Anywhere                  
+7946/tcp                   ALLOW       Anywhere                  
+7946/udp                   ALLOW       Anywhere                  
+4789/udp                   ALLOW       Anywhere                  
+22/tcp (v6)                ALLOW       Anywhere (v6)             
+2377/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/tcp (v6)              ALLOW       Anywhere (v6)             
+7946/udp (v6)              ALLOW       Anywhere (v6)             
+4789/udp (v6)              ALLOW       Anywhere (v6)             
+
+active
+```
+
+12:57:05Z ubuntu-22.04: RESULT ok
+### rocky-10
+
+```
+== dbcm-lab-m2 (rocky-10)
+PRETTY_NAME="Rocky Linux 10.3 (Red Quartz)"
+aarch64
+1
+docker: absent
+ssh port 63474
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:8CXoKBPzKX4qhDOUorB9XzS9kMMYTPKCqFVFfZFteXM
+PLAN status=planned blocked=false os=rocky 10.3 arch=arm64 privilege=root docker="none" digest=6dc670f8b08c40802ae8dfa38bef49a5bf930a20176bef61f8f488090bd3a61b
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=paused base-packages=succeeded service-user=unknown sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+RESULT stopped status=paused error="provision: remote outcome unknown: step service-user"
+bootlab exit 1
+sh: line 2: docker: command not found
+sh: line 3: docker: command not found
+id: ‘dbcm’: no such user
+-P INPUT ACCEPT
+inactive
+```
+
+12:57:05Z rocky-10: RESULT stopped status=paused error="provision: remote outcome unknown: step service-user"
+### almalinux-10
+
+```
+== dbcm-lab-m3 (almalinux-10)
+PRETTY_NAME="AlmaLinux 10.2 (Lavender Lion)"
+aarch64
+1
+docker: absent
+ssh port 65331
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:hfrDjdnHxF8Ff/y1voK2w3GAOIRWgGZ7iLd/a+FRQxA
+PLAN status=planned blocked=false os=almalinux 10.2 arch=arm64 privilege=root docker="none" digest=40168f5561ca62d1ef1d83a8213a55d816d0874e48544773799583ac2fd3cd2b
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=paused base-packages=succeeded service-user=unknown sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+RESULT stopped status=paused error="provision: remote outcome unknown: step service-user"
+bootlab exit 1
+sh: line 2: docker: command not found
+sh: line 3: docker: command not found
+id: ‘dbcm’: no such user
+-P INPUT ACCEPT
+inactive
+```
+
+12:57:05Z almalinux-10: RESULT stopped status=paused error="provision: remote outcome unknown: step service-user"
+### alpine-3.21
+
+```
+== dbcm-lab-m4 (alpine-3.21)
+PRETTY_NAME="Alpine Linux v3.21"
+aarch64
+1
+docker: absent
+ssh port 49859
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:D0RZPGrTm3vEhSv4CpmJg9ZBPZ4WywaDS87GBr9evXE
+PLAN status=planned blocked=false os=alpine 3.21.10 arch=arm64 privilege=root docker="none" digest=105c6f135796c0521d7a0bb0330032b36c165cfef2f40042149d1a1a2f63b60d
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (Alpine community repository (apk, signed by the Alpine keys))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 27.3.1
+swarm=active control=true
+uid=1000(dbcm) gid=1000(dbcm) groups=1000(dbcm)
+base-packages.done
+cluster-swarm.done
+runtime-docker.done
+service-user.done
+-P INPUT ACCEPT
+ * status: started
+```
+
+12:57:05Z alpine-3.21: RESULT ok
+### lab status (unrelated entries)
+
+```
+$ lab_status_unrelated
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  colima:default
+  lima:dbcm-lab-m1
+  lima:dbcm-lab-m2
+  lima:dbcm-lab-m3
+  lima:dbcm-lab-m4
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (must survive):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+  # stop Lima VM dbcm-lab-m2
+  limactl stop --force dbcm-lab-m2
+  # delete Lima VM dbcm-lab-m2
+  limactl delete --force dbcm-lab-m2
+  # stop Lima VM dbcm-lab-m3
+  limactl stop --force dbcm-lab-m3
+  # delete Lima VM dbcm-lab-m3
+  limactl delete --force dbcm-lab-m3
+  # stop Lima VM dbcm-lab-m4
+  limactl stop --force dbcm-lab-m4
+  # delete Lima VM dbcm-lab-m4
+  limactl delete --force dbcm-lab-m4
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1, lima:dbcm-lab-m2, lima:dbcm-lab-m3, lima:dbcm-lab-m4
+unrelated resources intact (3)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+unrelated (never touched):
+  colima:default
+  lima:thermoctl-e2e-basestation
+  lima:thermoctl-test-vm
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+NAME                         STATUS     SSH                VMTYPE    ARCH       CPUS    MEMORY    DISK     DIR
+thermoctl-e2e-basestation    Stopped    127.0.0.1:55325    vz        aarch64    2       3GiB      8GiB     ~/.lima/thermoctl-e2e-basestation
+thermoctl-test-vm            Stopped    127.0.0.1:50429    vz        aarch64    4       4GiB      20GiB    ~/.lima/thermoctl-test-vm
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 36Gi of 926Gi
+(exit 0)
+```
+
