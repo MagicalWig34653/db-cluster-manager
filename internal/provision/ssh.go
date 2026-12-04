@@ -139,13 +139,53 @@ func (r SSHRunner) Run(ctx context.Context, h Host, cred Credential, command, st
 		return "", ctx.Err()
 	case err := <-done:
 		if err != nil {
-			return "", errors.New("provision: remote command failed")
+			return "", remoteFailure(err, out.Tail(), stdin)
 		}
 		if out.full {
 			return "", errors.New("provision: remote output too large")
 		}
 		return out.String(), nil
 	}
+}
+
+// remoteFailure names the exit status and the last output lines of a failed
+// command, so a failed step shows its cause (lab E22). Lines of stdin (a join
+// or enrollment token) are redacted, control characters dropped and the tail
+// capped; the text ends up in the draft that operators see.
+func remoteFailure(err error, out, stdin string) error {
+	msg := "provision: remote command failed"
+	var exit *ssh.ExitError
+	if errors.As(err, &exit) {
+		msg += " (exit " + strconv.Itoa(exit.ExitStatus()) + ")"
+	}
+	for _, secret := range strings.Split(stdin, "\n") {
+		if secret = strings.TrimSpace(secret); secret != "" {
+			out = strings.ReplaceAll(out, secret, "[redacted]")
+		}
+	}
+	out = strings.Map(func(r rune) rune {
+		if r == '\n' || r >= ' ' && r != 0x7f {
+			return r
+		}
+		return -1
+	}, out)
+	var lines []string
+	for _, l := range strings.Split(out, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) > 3 {
+		lines = lines[len(lines)-3:]
+	}
+	tail := strings.Join(lines, " | ")
+	if len(tail) > 400 {
+		tail = "..." + strings.ToValidUTF8(tail[len(tail)-400:], "")
+	}
+	if tail != "" {
+		msg += ": " + tail
+	}
+	return errors.New(msg)
 }
 
 // limitedBuffer caps remote output at 64 KiB. It is shared by the stdout and
@@ -156,12 +196,17 @@ type limitedBuffer struct {
 	mu   sync.Mutex
 	buf  bytes.Buffer
 	full bool
+	tail []byte // last 4 KiB, kept past the cap for failure reports
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	n := len(p)
+	b.tail = append(b.tail, p...)
+	if len(b.tail) > 4<<10 {
+		b.tail = append(b.tail[:0], b.tail[len(b.tail)-4<<10:]...)
+	}
 	if b.buf.Len()+n > 64<<10 {
 		b.full = true
 		return n, nil
@@ -174,6 +219,13 @@ func (b *limitedBuffer) Len() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.Len()
+}
+
+// Tail returns the last 4 KiB written, including output beyond the cap.
+func (b *limitedBuffer) Tail() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return string(b.tail)
 }
 
 func (b *limitedBuffer) String() string {

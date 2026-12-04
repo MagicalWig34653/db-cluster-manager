@@ -572,3 +572,23 @@ func TestDedicatedKeyStoreFailureStopsBeforeRootIsDisabled(t *testing.T) {
 		t.Fatal("root login was disabled without a stored dedicated key")
 	}
 }
+
+// Lab E22: a failed step on Rocky/AlmaLinux 10 reported only "remote outcome
+// unknown: step service-user"; the runner's error text (exit status and the
+// last output lines) must reach the draft so the operator sees the cause.
+func TestFailedStepKeepsRemoteErrorText(t *testing.T) {
+	s := newSimHost("debian", "12")
+	p := fullProfile()
+	p.DedicatedKey, p.DisableRootLogin = false, false
+	plan, _ := inspectAndBuild(t, s, p)
+	s.failOnce["service-user"] = true
+	deps, _, _ := newDeps()
+	deps.Runner = s
+	_, err := ExecuteBootstrap(context.Background(), deps, plan, BootstrapSecrets{Root: s.rootCred()}, 1, false)
+	if !errors.Is(err, ErrOutcomeUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(err.Error(), "step service-user") || !strings.Contains(err.Error(), "sim: remote command failed") {
+		t.Fatalf("cause lost: %v", err)
+	}
+}

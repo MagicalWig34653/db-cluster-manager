@@ -281,7 +281,7 @@ func runStep(ctx context.Context, d BootstrapDeps, plan BootstrapPlan, st Bootst
 	if st.Check != "" {
 		out, err := d.Runner.Run(ctx, h, cred, wrap(st.Check, asRoot), "")
 		if err != nil {
-			return "", errors.New("provision: step check failed: " + st.ID)
+			return "", fmt.Errorf("provision: step check failed: %s: %v", st.ID, err)
 		}
 		if parseDone(out) {
 			return "", nil
@@ -311,15 +311,15 @@ func runStep(ctx context.Context, d BootstrapDeps, plan BootstrapPlan, st Bootst
 	if st.Unprivileged {
 		_, err := d.Runner.Run(ctx, h, cred, cmd, stdin)
 		if err != nil {
-			return "", errors.New("provision: step failed: " + st.ID)
+			return "", fmt.Errorf("provision: step failed: %s: %v", st.ID, err)
 		}
 		return "", nil
 	}
 	if _, err := d.Runner.Run(ctx, h, cred, wrap(cmd, asRoot), stdin); err != nil {
 		if st.Mutating {
-			return "", fmt.Errorf("%w: step %s", ErrOutcomeUnknown, st.ID)
+			return "", fmt.Errorf("%w: step %s: %v", ErrOutcomeUnknown, st.ID, err)
 		}
-		return "", errors.New("provision: step failed: " + st.ID)
+		return "", fmt.Errorf("provision: step failed: %s: %v", st.ID, err)
 	}
 	return "", nil
 }
