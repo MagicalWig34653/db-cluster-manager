@@ -247,7 +247,7 @@ Alle Namen oben sind Beispiele. Die Secrets und Netzwerke müssen im Swarm exist
 
 ## Beispiel: Replikat-Ausschnitt mit Schlüsselring und Peer-TLS
 
-Für Replikat `manager-2` von dreien: Nach `manager -issue-peer-certs ./peers -installation inst-1 -peer-ids manager-1,manager-2,manager-3` nur sein `peer-bundle.pem` ins lokale Daten-Volume kopieren und versiegelte CA und Passphrase als getrennte Online-Secrets einbinden. Siehe [HA-Installation](../../INSTALL.md#three-replica-ha-stack-static-checks-and-in-process-tests-only):
+Für Replikat `manager-2` von dreien: Nach `manager -issue-peer-certs ./peers -installation inst-1 -peer-ids manager-1,manager-2,manager-3` nur sein `peer-bundle.pem` ins lokale Daten-Volume kopieren und versiegelte CA und Passphrase als getrennte Online-Secrets einbinden. Siehe [HA-Installation](../../INSTALL.md#three-replica-ha-stack-ran-on-lab-swarms-e9-and-e12):
 
 ```json
 "manager": {
