@@ -141,7 +141,7 @@ func cmdCreate(ctx context.Context, name string, args []string, stdout, stderr i
 	ram := fs.Int("ram", 4, "RAM per VM in GiB")
 	disk := fs.Int("disk", 20, "disk per VM in GiB")
 	network := fs.String("network", "", "additional Lima network attached at creation; only "+lab.UserV2Network+" (shared Lima state, never removed by lab)")
-	templates := fs.String("templates", "", "comma separated Lima template per VM (docker, debian-12, debian-13, almalinux-9, ubuntu-24.04, rocky-9, alpine-3.22); empty: docker for all")
+	templates := fs.String("templates", "", "comma separated Lima template per VM (docker, debian-12, debian-13, almalinux-9, ubuntu-22.04, ubuntu-24.04, rocky-9, rocky-10, almalinux-10, alpine-3.21, alpine-3.22); empty: docker for all")
 	var apply *bool
 	if name == "apply" {
 		apply = fs.Bool("apply", false, "execute the plan (otherwise dry run)")

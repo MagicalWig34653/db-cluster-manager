@@ -16,7 +16,9 @@
 #
 #   E20_LOG=FILE      log (default tests/p0/results/e20-bootstrap-os.log)
 #   E20_TEMPLATES=a,b subset of the systems (default all four), e.g. a rerun
-#                     of one system after a fix
+#                     of one system after a fix; E22 runs the remaining
+#                     matrix versions with
+#                     E20_TEMPLATES=ubuntu-22.04,rocky-10,almalinux-10,alpine-3.21
 #   E20_KEEP=1        keep the VMs (no cleanup)
 set -u -o pipefail
 
@@ -73,8 +75,8 @@ for i in $(seq 1 "$N"); do
 			args=(-port "$port" -key "$STATE/root_key" -id "e20-$tpl" -plan-out "$STATE/plan-$tpl.json")
 			case "$tpl" in
 			debian-13) args+=(-lockdown -dedicated-key-out "$STATE/dedicated-$tpl") ;;
-			ubuntu-24.04 | rocky-9) args+=(-unattended) ;;
-			alpine-3.22) args+=(-firewall=false) ;; # the firewall option supports ufw/firewalld only
+			ubuntu-* | rocky-* | almalinux-*) args+=(-unattended) ;;
+			alpine-*) args+=(-firewall=false) ;; # the firewall option supports ufw/firewalld only
 			esac
 			"$BOOTLAB" "${args[@]}"
 			echo "bootlab exit $?"

@@ -55,7 +55,10 @@ const DefaultTemplate = "docker"
 // no URL or path is ever passed to limactl).
 var Templates = map[string]bool{"docker": true, "debian-12": true, "almalinux-9": true,
 	// The other systems of the bootstrap support matrix (lab E20).
-	"debian-13": true, "ubuntu-24.04": true, "rocky-9": true, "alpine-3.22": true}
+	"debian-13": true, "ubuntu-24.04": true, "rocky-9": true, "alpine-3.22": true,
+	// The remaining matrix versions that Lima ships (lab E22); Alpine 3.19 and
+	// 3.20 have no built-in Lima template.
+	"ubuntu-22.04": true, "rocky-10": true, "almalinux-10": true, "alpine-3.21": true}
 
 // UserV2Network is Lima's documented user-mode network with VM-to-VM
 // connectivity. Its daemon and state directory are shared Lima state, not

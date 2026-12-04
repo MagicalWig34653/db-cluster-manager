@@ -175,6 +175,18 @@ func TestPlanTemplates(t *testing.T) {
 			t.Errorf("VM %d: %q, want template %s", i+1, lines[i], tpl)
 		}
 	}
+	// The remaining bootstrap support-matrix systems that Lima ships (lab E22).
+	f = newFake()
+	code, out, errOut = runLab(t, f, "plan", "-manifest", manifestPath(t), "-vms", "4", "-cpus", "1", "-ram", "3", "-templates", "ubuntu-22.04,rocky-10,almalinux-10,alpine-3.21")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	lines = commandLines(out, "limactl create")
+	for i, tpl := range []string{"ubuntu-22.04", "rocky-10", "almalinux-10", "alpine-3.21"} {
+		if i >= len(lines) || !strings.HasSuffix(lines[i], "--tty=false template:"+tpl) {
+			t.Errorf("VM %d: want template %s in\n%s", i+1, tpl, out)
+		}
+	}
 	for _, bad := range []string{"debian-12", "docker,evil", "docker,../x", "docker,https://x/y.yaml", "docker,", "template:docker,docker"} {
 		f := newFake()
 		code, _, _ := runLab(t, f, "plan", "-manifest", manifestPath(t), "-vms", "2", "-templates", bad)
