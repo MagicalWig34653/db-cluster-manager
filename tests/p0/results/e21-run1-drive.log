@@ -1,0 +1,18 @@
+12:46:58.879 FAILED: page.fill: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#setup-token')
+
+    at cmds.setup (<scratch>/drive.mjs:133:13)
+    at async file://<scratch>/drive.mjs:606:2
+12:47:00.659 login ok at http://localhost:18480/setup
+12:47:00.662 PUT /clusters/undefined/backup-policy -> 401 {"error":"unauthenticated"}
+12:47:00.663 FAILED: Error: PUT /clusters/undefined/backup-policy: HTTP 401
+    at must (file://<scratch>/drive.mjs:93:36)
+    at async cmds.archive (file://<scratch>/drive.mjs:396:2)
+    at async file://<scratch>/drive.mjs:606:2
+12:47:01.907 login ok at http://localhost:18480/setup
+12:47:01.907 FAILED: TypeError: Cannot read properties of undefined (reading '2')
+    at cmds.pitr (file://<scratch>/drive.mjs:460:21)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async file://<scratch>/drive.mjs:606:2

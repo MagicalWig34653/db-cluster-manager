@@ -1,0 +1,18 @@
+
+## Phase guard: host load below 40 and at least 40 GiB free
+
+12:57:10Z 1-minute load 5.62, free disk 35 GiB
+host uptime: 13:57  up 29 days, 20:40, 9 users, load averages: 5.62 7.02 8.91
+
+12:57:10Z host load: { 5.62 7.02 8.91 }
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/System/Volumes/Data): 36Gi of 926Gi
+(exit 0)
+```
+
+12:57:10Z FATAL: free disk 35 GiB is below 40 GiB
+12:57:10Z E19_KEEP_VMS=1: VMs kept; run bin/lab cleanup --apply manually
+12:57:10Z E19 infrastructure part finished with exit 1
