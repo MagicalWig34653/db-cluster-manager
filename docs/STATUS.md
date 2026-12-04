@@ -1,8 +1,19 @@
 # Current status
 
-Updated: 2026-12-03.
+Updated: 2026-12-04.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
+
+## Race-test flakes on main (2026-12-04; local macOS arm64 and CI logs)
+
+Both flakes were already fixed before this check; no code changed.
+
+- `TestTCPClusterRestartsFromDisk` (`internal/metastore`): CI run 47211030158 failed with `bootstrap peers repeat ID "node3" or address` because separate port probes could return the same loopback port. Fixed by 2367aef (all ports reserved at once).
+- `TestSchedulerIntervalJitterAndSelfMetrics` (`internal/collect`): CI run 46772174131 failed with `runs = 3` because a job still counted as running after `RunDue` returned. Fixed by 58905bb; its regression test `TestSchedulerJobIsIdleWhenRunDueReturns`.
+
+Verified at 96098c9: both tests 20/20 with `go test -race -count=20`; with the 58905bb scheduler change reverted, the regression test fails again; `go test -race ./...` and `python3 scripts/check_docs.py` pass.
+
+Limitation: the metastore tests release the reserved ports before the nodes bind them, so another process could still take one in between. Not observed.
 
 ## Copy restore view: acceptance R2 follow-up (2026-12-03, night; mock browser E2E only, no VM)
 
