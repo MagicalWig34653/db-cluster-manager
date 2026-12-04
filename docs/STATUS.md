@@ -4,6 +4,13 @@ Updated: 2026-12-04.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## Unverified areas, second pass: E22 bootstrap, E21 attempt (2026-12-04; lab VMs)
+
+- **E22 bootstrap** ([results](../tests/p0/results/e22-bootstrap-os.md)) on fresh VMs through the real bootstrap service and SSH: Ubuntu 22.04.5 and Alpine 3.21.10 **completed** (Docker 29.10.1 / 27.3.1, Swarm active, ufw on Ubuntu). **Rocky Linux 10.3 and AlmaLinux 10.2 failed**: after `base-packages` the step `service-user` ended "remote outcome unknown", no user was created and nothing else ran. Both are in the support matrix; the cause is not known yet because the step's error text is not kept (board card 496A7589). `bin/lab` gained the templates `ubuntu-22.04`, `rocky-10`, `almalinux-10`, `alpine-3.21` (test first red). Alpine 3.19/3.20 have no Lima template.
+- **E21 (restore of a copy into a new cluster on VMs), run 1**: the E19 infrastructure came up (three VMs, Swarm, two TLS MinIO targets, manager with `targetSecrets`), but the driver's `setup` step met "This manager is not the leader right now" 30 s after the health check and stopped (picture `tests/p0/results/e21-run1-failure-setup.png`). A lab driver race, not a product defect: the driver now retries the setup page until the manager leads. VMs removed. The rerun was refused by the script's own guard: free disk had dropped to 35 GiB (rule: at least 40), used by other projects.
+
+Not verified: E21 itself (the restore of a copy into a new cluster through the UI on VMs) and the missing manifest on real storage; EL10 bootstrap; amd64.
+
 ## Race-test flakes on main (2026-12-04; local macOS arm64 and CI logs)
 
 Both flakes were already fixed before this check; no code changed.
