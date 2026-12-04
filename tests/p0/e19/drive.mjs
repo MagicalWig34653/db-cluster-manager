@@ -65,6 +65,16 @@ async function close() {
 async function shot(name) {
 	await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }).catch(() => {});
 }
+// A freshly started manager answers "not the leader right now" until its
+// metastore has elected itself (E21: still so 30 s after health was ok).
+async function setupPage() {
+	for (let i = 0; ; i++) {
+		await page.goto('/setup');
+		if (await page.locator('#setup-token').waitFor({ timeout: 10000 }).then(() => true, () => false)) return;
+		if (i >= 30) throw new Error('setup page not ready after 5 minutes');
+		log('setup page not ready yet, retry', i + 1);
+	}
+}
 async function login() {
 	await page.goto('/login');
 	await page.waitForLoadState('networkidle');
@@ -129,7 +139,7 @@ const cmds = {};
 cmds.setup = async () => {
 	const token = vm(M[0], `journalctl -u dbcm-e4-manager --no-pager | grep -o 'setup token[^:]*: [^ ]*' | tail -1 | awk '{print $NF}'`).trim();
 	await open();
-	await page.goto('/setup');
+	await setupPage();
 	await page.fill('#setup-token', token);
 	await page.fill('#account-id', 'admin');
 	await page.fill('#display-name', 'E19 lab admin');
@@ -497,7 +507,7 @@ async function bootWait(id, until, timeout = 1500) {
 cmds.bootsetup = async () => {
 	const token = vm(MGR, `journalctl -u dbcm-e4-manager --no-pager | grep -o 'setup token[^:]*: [^ ]*' | tail -1 | awk '{print $NF}'`).trim();
 	await open();
-	await page.goto('/setup');
+	await setupPage();
 	await page.fill('#setup-token', token);
 	await page.fill('#account-id', 'admin');
 	await page.fill('#display-name', 'E19 boot admin');
