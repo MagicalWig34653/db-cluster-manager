@@ -4,6 +4,15 @@ Updated: 2026-12-04.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## EL10 bootstrap fixed (2026-12-05; lab VMs)
+
+- **Cause** (Rocky Linux 10.3, `sh -x` on a kept VM, [diagnosis log](../tests/p0/results/e22-rocky10-diag.log)): `useradd` exited 16, `Can't get unique subordinate UID range`, because Lima gives its own account the range `524288:1073741824`, which covers the whole `SUB_UID_MIN..SUB_UID_MAX` window. The step discarded that message and fell back to `adduser -D`, which on EL is a link to `useradd` and only prints its usage. The trigger is the lab VM's range; a server without such a range was not tested.
+- **Fix** (tests first red: `TestServiceUserNeedsNoSubordinateIDRange`, `TestServiceUserKeepsUseraddError`, which run the real step script with stub tools): the service user is created without subordinate IDs, and `adduser` is used only where `useradd` is missing ([decision](ENTSCHEIDUNGEN.md)).
+- **E22 rerun**: Rocky Linux 10.3 and AlmaLinux 10.3 **completed** all seven steps (Docker 29.10.1, Swarm active, firewalld) and the VMs were removed ([log](../tests/p0/results/e22-bootstrap-os.log)). VM disks were on external storage through `LIMA_HOME`; the disk guards now measure that path.
+- `TestScheduledVerificationOverdueIsAbortedAndNotified` failed three times in a row (also alone) and passed on the next full run and 8 of 8 times alone, on this branch and on unchanged main; it is flaky and was not changed.
+
+Not verified: Ubuntu, Rocky 9, Debian 13 and Alpine were not rerun with the new `useradd` call; amd64. E21 stays open (below).
+
 ## Unverified areas, second pass: E22 bootstrap, E21 attempt (2026-12-04; lab VMs)
 
 - **E22 bootstrap** ([results](../tests/p0/results/e22-bootstrap-os.md)) on fresh VMs through the real bootstrap service and SSH: Ubuntu 22.04.5 and Alpine 3.21.10 **completed** (Docker 29.10.1 / 27.3.1, Swarm active, ufw on Ubuntu). **Rocky Linux 10.3 and AlmaLinux 10.2 failed**: after `base-packages` the step `service-user` ended "remote outcome unknown", no user was created and nothing else ran. Both are in the support matrix; the cause is not known yet because the step's error text is not kept (board card 496A7589). `bin/lab` gained the templates `ubuntu-22.04`, `rocky-10`, `almalinux-10`, `alpine-3.21` (test first red). Alpine 3.19/3.20 have no Lima template.
@@ -12,7 +21,7 @@ Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (sta
 
 Not verified: E21 itself (the restore of a copy into a new cluster through the UI on VMs) and the missing manifest on real storage; EL10 bootstrap; amd64.
 
-Next: when a heavy-run slot is free and the disk has at least 40 GiB: `tests/p0/e19-copy-archive.sh`, then the driver steps `setup swarm cluster data backup copy newcluster archive 3 dropmanifest 2 propose pitr 1 pitr 3`, `bin/lab cleanup --apply`; then diagnose the EL10 `service-user` failure on a kept Rocky 10 VM (`sparsam env E20_TEMPLATES=rocky-10 E20_KEEP=1 E20_LOG=tests/p0/results/e22-rocky10-diag.log tests/p0/e20-bootstrap-os.sh`; the RESULT line now carries the step's stderr tail; then run the step body by hand with `sh -x` through `limactl shell dbcm-lab-m1`), write the regression test, fix, rerun E22 for `rocky-10,almalinux-10` and end with `bin/lab cleanup --apply`.
+Next: when a heavy-run slot is free and the disk has at least 40 GiB: `tests/p0/e19-copy-archive.sh`, then the driver steps `setup swarm cluster data backup copy newcluster archive 3 dropmanifest 2 propose pitr 1 pitr 3`, `bin/lab cleanup --apply` (the EL10 diagnosis named here before is done, see above).
 
 ## Race-test flakes on main (2026-12-04; local macOS arm64 and CI logs)
 

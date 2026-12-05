@@ -1,0 +1,221 @@
+
+## Host
+
+### host load
+
+```
+$ uptime
+18:42  up 31 days,  1:25, 9 users, load averages: 18.52 50.02 40.48
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/Volumes/TrueNAS-Vol1): 502Gi of 512Gi
+(exit 0)
+```
+
+### bin/lab status before
+
+```
+$ <repo>/bin/lab status
+<repo>/tests/p0/common.sh: line 78: <repo>/bin/lab: No such file or directory
+(exit 127)
+```
+
+
+## VMs
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 1 -cpus 1 -ram 3 -disk 15 -templates rocky-10 --apply
+pre-snapshot:
+  (none)
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 3 GiB RAM, 15 GiB disk, template rocky-10)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=3 --disk=15 --tty=false template:rocky-10
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+post-snapshot diff:
+  added: lima:dbcm-lab-m1
+  removed: (none)
+(exit 0)
+```
+
+
+## Results per system
+
+### rocky-10
+
+```
+== dbcm-lab-m1 (rocky-10)
+PRETTY_NAME="Rocky Linux 10.3 (Red Quartz)"
+aarch64
+1
+docker: absent
+ssh port 55803
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:Iw+telWJUoYHh/aJ3JilnXS7amkDwJgY+BWL1gwhAXM
+PLAN status=planned blocked=false os=rocky 10.3 arch=arm64 privilege=root docker="none" digest=806645a381a26b6b62ddec070d471f8d8d71631b177ca1bd3a6b2cf5f6d42c4e
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=paused base-packages=succeeded service-user=unknown sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+RESULT stopped status=paused error="provision: remote outcome unknown: step service-user: provision: remote command failed (exit 2): -U, --user-group              create a group with the same name as the user | -Z, --selinux-user SEUSER     use a specific SEUSER for the SELinux user mapping | --selinux-range SERANGE   use a specific MLS range for the SELinux user mapping"
+bootlab exit 1
+sh: line 2: docker: command not found
+sh: line 3: docker: command not found
+id: ‘dbcm’: no such user
+-P INPUT ACCEPT
+inactive
+```
+
+18:02:29Z rocky-10: RESULT stopped status=paused error="provision: remote outcome unknown: step service-user: provision: remote command failed (exit 2): -U, --user-group              create a group with the same name as the user | -Z, --selinux-user SEUSER     use a specific SEUSER for the SELinux user mapping | --selinux-range SERANGE   use a specific MLS range for the SELinux user mapping"
+### lab status (unrelated entries)
+
+```
+$ lab_status_unrelated
+unrelated (never touched):
+  (none)
+(exit 0)
+```
+
+## Manual diagnosis on the kept VM (before the fix)
+
+### sh -x of the unmodified service-user step
+
+```
++ set -eu
++ '[' -f /var/lib/dbcm-bootstrap/service-user.done ']'
++ id -u dbcm
++ USERNAME=dbcm
++ id -u dbcm
++ useradd --create-home --shell /bin/sh dbcm
++ adduser -D -s /bin/sh dbcm
+Usage: useradd [options] LOGIN
+       useradd -D
+       useradd -D [options]
+
+Options:
+      --badname                 do not check for bad names
+  -b, --base-dir BASE_DIR       base directory for the home directory of the
+                                new account
+      --btrfs-subvolume-home    use BTRFS subvolume for home directory
+  -c, --comment COMMENT         GECOS field of the new account
+  -d, --home-dir HOME_DIR       home directory of the new account
+  -D, --defaults                print or change default useradd configuration
+  -e, --expiredate EXPIRE_DATE  expiration date of the new account
+  -f, --inactive INACTIVE       password inactivity period of the new account
+  -F, --add-subids-for-system   add entries to sub[ud]id even when adding a system user
+  -g, --gid GROUP               name or ID of the primary group of the new
+                                account
+  -G, --groups GROUPS           list of supplementary groups of the new
+                                account
+  -h, --help                    display this help message and exit
+  -k, --skel SKEL_DIR           use this alternative skeleton directory
+  -K, --key KEY=VALUE           override /etc/login.defs defaults
+  -l, --no-log-init             do not add the user to the lastlog and
+                                faillog databases
+  -m, --create-home             create the user's home directory
+  -M, --no-create-home          do not create the user's home directory
+  -N, --no-user-group           do not create a group with the same name as
+                                the user
+  -o, --non-unique              allow to create users with duplicate
+                                (non-unique) UID
+  -p, --password PASSWORD       encrypted password of the new account
+  -r, --system                  create a system account
+  -R, --root CHROOT_DIR         directory to chroot into
+  -P, --prefix PREFIX_DIR       prefix directory where are located the /etc/* files
+  -s, --shell SHELL             login shell of the new account
+  -u, --uid UID                 user ID of the new account
+  -U, --user-group              create a group with the same name as the user
+  -Z, --selinux-user SEUSER     use a specific SEUSER for the SELinux user mapping
+      --selinux-range SERANGE   use a specific MLS range for the SELinux user mapping
+
+exit 2
+```
+
+### the useradd call alone, stderr kept; allocation window and ranges
+
+```
+useradd: Can't get unique subordinate UID range
+useradd: can't create subordinate user IDs
+exit 16
+shadow-utils-4.15.0-13.el10.aarch64
+<user>:524288:1073741824
+SUB_UID_MIN		   524288
+SUB_UID_MAX		600100000
+SUB_UID_COUNT		    65536
+SUB_GID_MIN		   524288
+SUB_GID_MAX		600100000
+SUB_GID_COUNT		    65536
+lrwxrwxrwx. 1 root root 7 May 15  2026 /usr/sbin/adduser -> useradd
+```
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  lima:dbcm-lab-m1
+unrelated (must survive):
+  (none)
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1
+unrelated resources intact (0)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  (none)
+unrelated (never touched):
+  (none)
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+time="2026-12-05T19:10:16+01:00" level=warning msg="No instance found. Run `limactl create` to create an instance."
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/Volumes/TrueNAS-Vol1): 503Gi of 512Gi
+(exit 0)
+```
+

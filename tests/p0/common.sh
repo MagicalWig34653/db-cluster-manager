@@ -108,7 +108,7 @@ WAIT_ELAPSED_FILE="${WAIT_ELAPSED_FILE:-$(mktemp "${TMPDIR:-/tmp}/dbcm-p0-wait.X
 
 # host_free_disk — free space of the filesystem holding the Lima VM disks.
 host_free_disk() {
-	df -h "$HOME/.lima" | tail -1 | awk '{print "host free disk (" $NF "): " $4 " of " $2}'
+	df -h "${LIMA_HOME:-$HOME/.lima}" | tail -1 | awk '{print "host free disk (" $NF "): " $4 " of " $2}'
 }
 
 # lab_status_unrelated — print only the "unrelated (never touched)" block of
@@ -134,6 +134,7 @@ sanitize_log() {
 	local f=$1 tmp
 	tmp=$(mktemp "${TMPDIR:-/tmp}/dbcm-p0-log.XXXXXX")
 	sed -e "s#$REPO_ROOT#<repo>#g" \
+		-e "s#${LIMA_HOME:-$HOME/.lima}#<lima-home>#g" \
 		-e "s#$HOME#~#g" \
 		-e "s#$(id -un)#<user>#g" \
 		-e 's#SWMTKN-[A-Za-z0-9-]*#SWMTKN-<redacted>#g' \

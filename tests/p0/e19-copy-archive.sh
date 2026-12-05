@@ -54,7 +54,7 @@ phase_guard() {
 	section "Phase guard: host load below 40 and at least 40 GiB free"
 	local load free
 	load=$(sysctl -n vm.loadavg | awk '{print $2}')
-	free=$(df -g "$HOME/.lima" | tail -1 | awk '{print $4}')
+	free=$(df -g "${LIMA_HOME:-$HOME/.lima}" | tail -1 | awk '{print $4}')
 	say "1-minute load $load, free disk ${free} GiB"
 	hostload
 	rec "host free disk" host_free_disk

@@ -322,7 +322,13 @@ func buildSteps(req BootstrapRequest, plan BootstrapPlan, env BootstrapEnv, agen
 		cond: "id -u " + user + " >/dev/null 2>&1 && [ -f " + sudoers + " ]",
 		body: "USERNAME=" + user + `
 if ! id -u "$USERNAME" >/dev/null 2>&1; then
-  useradd --create-home --shell /bin/sh "$USERNAME" 2>/dev/null || adduser -D -s /bin/sh "$USERNAME"
+  # The service user runs no rootless containers and gets no subordinate IDs,
+  # so useradd cannot fail on a full range. Only Alpine (busybox) lacks useradd.
+  if command -v useradd >/dev/null 2>&1; then
+    useradd -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 --create-home --shell /bin/sh "$USERNAME"
+  else
+    adduser -D -s /bin/sh "$USERNAME"
+  fi
 fi
 passwd -l "$USERNAME" >/dev/null 2>&1 || true
 printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$USERNAME" > ` + sudoers + `.new

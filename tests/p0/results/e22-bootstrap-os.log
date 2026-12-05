@@ -328,3 +328,227 @@ host free disk (/System/Volumes/Data): 36Gi of 926Gi
 (exit 0)
 ```
 
+
+# Rerun of rocky-10 and almalinux-10 after the service-user fix (2026-12-05, LIMA_HOME on external storage)
+
+
+## Host
+
+### host load
+
+```
+$ uptime
+19:51  up 31 days,  2:35, 9 users, load averages: 18.91 25.88 52.21
+(exit 0)
+```
+
+### host free disk
+
+```
+$ host_free_disk
+host free disk (/Volumes/TrueNAS-Vol1): 505Gi of 512Gi
+(exit 0)
+```
+
+### bin/lab status before
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  (none)
+unrelated (never touched):
+  (none)
+(exit 0)
+```
+
+
+## VMs
+
+### bin/lab apply
+
+```
+$ <repo>/bin/lab apply -vms 2 -cpus 1 -ram 3 -disk 15 -templates rocky-10,almalinux-10 --apply
+pre-snapshot:
+  (none)
+executing actions:
+  # create Lima VM dbcm-lab-m1 (1 CPUs, 3 GiB RAM, 15 GiB disk, template rocky-10)
+  limactl create --name=dbcm-lab-m1 --cpus=1 --memory=3 --disk=15 --tty=false template:rocky-10
+  # start Lima VM dbcm-lab-m1
+  limactl start --tty=false dbcm-lab-m1
+  # create Lima VM dbcm-lab-m2 (1 CPUs, 3 GiB RAM, 15 GiB disk, template almalinux-10)
+  limactl create --name=dbcm-lab-m2 --cpus=1 --memory=3 --disk=15 --tty=false template:almalinux-10
+  # start Lima VM dbcm-lab-m2
+  limactl start --tty=false dbcm-lab-m2
+post-snapshot diff:
+  added: lima:dbcm-lab-m1, lima:dbcm-lab-m2
+  removed: (none)
+(exit 0)
+```
+
+
+## Results per system
+
+### rocky-10
+
+```
+== dbcm-lab-m1 (rocky-10)
+PRETTY_NAME="Rocky Linux 10.3 (Red Quartz)"
+aarch64
+1
+docker: absent
+ssh port 58285
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:TjC/iOOjg0ZYdK6WpsZdOIxZvUrrAoyNog+k/rg/PaE
+PLAN status=planned blocked=false os=rocky 10.3 arch=arm64 privilege=root docker="none" digest=406d86db506872f3c9b4daae1c1da837d61a289fae20af30b0325082bd48d289
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=running runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+cluster-swarm.done
+firewall.done
+runtime-docker.done
+service-user.done
+unattended-upgrades.done
+22/tcp 2377/tcp 7946/tcp 4789/udp 7946/udp
+active
+```
+
+19:13:13Z rocky-10: RESULT ok
+### almalinux-10
+
+```
+== dbcm-lab-m2 (almalinux-10)
+PRETTY_NAME="AlmaLinux 10.3 (Mauve Lion)"
+aarch64
+1
+docker: absent
+ssh port 50802
+DRAFT status=awaiting-fingerprint hostkey=ssh-ed25519 SHA256:BIZEHHP18DvtYX2C0NKA/ZKWRz/B57Nb7Li5HVj48kU
+PLAN status=planned blocked=false os=almalinux 10.3 arch=arm64 privilege=root docker="none" digest=572e1f8cf6d8ab810b0cf55daeec861db587729067276e2aacb1d7c630820605
+FINDING warn cpu-low: A single CPU leaves little room for containers.
+FINDING warn firewall-docker: Docker publishes container ports through its own firewall rules, which can bypass ufw and firewalld rules.
+STEP base-packages phase=baseline runAs=root mutating=true gate="": Install base packages (curl, sudo, certificates)
+STEP service-user phase=baseline runAs=root mutating=true gate="": Create the service user dbcm with sudo
+STEP sshd-audit phase=baseline runAs=root mutating=false gate="": Audit sshd settings (read-only, changes nothing)
+STEP firewall phase=baseline runAs=root mutating=true gate="": Enable the firewalld firewall (SSH is allowed first)
+STEP unattended-upgrades phase=baseline runAs=root mutating=true gate="": Enable dnf-automatic (security updates)
+STEP runtime-docker phase=runtime runAs=root mutating=true gate="": Install the Docker engine (download.docker.com/linux/centos (dnf))
+STEP cluster-swarm phase=cluster runAs=root mutating=true gate="": Swarm init
+PROGRESS status=running base-packages=pending service-user=pending sshd-audit=pending firewall=pending unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=running unattended-upgrades=pending runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=running runtime-docker=pending cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=running cluster-swarm=pending 
+PROGRESS status=running base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=running 
+PROGRESS status=completed base-packages=succeeded service-user=succeeded sshd-audit=succeeded firewall=succeeded unattended-upgrades=succeeded runtime-docker=succeeded cluster-swarm=succeeded 
+RESULT ok
+bootlab exit 0
+docker 29.10.1
+swarm=active control=true
+uid=1000(dbcm) gid=1001(dbcm) groups=1001(dbcm)
+cluster-swarm.done
+firewall.done
+runtime-docker.done
+service-user.done
+unattended-upgrades.done
+22/tcp 2377/tcp 7946/tcp 4789/udp 7946/udp
+active
+```
+
+19:13:13Z almalinux-10: RESULT ok
+### lab status (unrelated entries)
+
+```
+$ lab_status_unrelated
+unrelated (never touched):
+  (none)
+(exit 0)
+```
+
+
+## Scoped cleanup
+
+### bin/lab cleanup -apply
+
+```
+$ <repo>/bin/lab cleanup -apply
+pre-snapshot:
+  lima:dbcm-lab-m1
+  lima:dbcm-lab-m2
+unrelated (must survive):
+  (none)
+executing actions:
+  # stop Lima VM dbcm-lab-m1
+  limactl stop --force dbcm-lab-m1
+  # delete Lima VM dbcm-lab-m1
+  limactl delete --force dbcm-lab-m1
+  # stop Lima VM dbcm-lab-m2
+  limactl stop --force dbcm-lab-m2
+  # delete Lima VM dbcm-lab-m2
+  limactl delete --force dbcm-lab-m2
+post-snapshot diff:
+  added: (none)
+  removed: lima:dbcm-lab-m1, lima:dbcm-lab-m2
+unrelated resources intact (0)
+(exit 0)
+```
+
+### bin/lab status after cleanup
+
+```
+$ <repo>/bin/lab status
+host:
+  logical CPUs: 14
+  RAM: 48.0 GiB
+budget:
+  lab CPU limit: 7
+  lab RAM limit: 16.0 GiB
+  lab disk limit: 100.0 GiB
+manifest .lab/manifest.json:
+  (empty)
+inventory:
+  (none)
+unrelated (never touched):
+  (none)
+(exit 0)
+```
+
+### limactl list after cleanup
+
+```
+$ limactl list
+time="2026-12-05T20:13:15+01:00" level=warning msg="No instance found. Run `limactl create` to create an instance."
+(exit 0)
+```
+
+### host free disk after cleanup
+
+```
+$ host_free_disk
+host free disk (/Volumes/TrueNAS-Vol1): 505Gi of 512Gi
+(exit 0)
+```
+
