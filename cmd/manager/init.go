@@ -395,12 +395,15 @@ No secret values are printed here. Create each secret from a file or stdin you c
    contains no docker CLI and the stack gives it no BuildKit; provide both before approving a build (untested).
 {{- end}}
 {{- if .HA}}
-   HA (not run as Swarm services): issue peer certificates once with manager -issue-peer-certs.
-   Copy only {{.NodeID}}/peer-bundle.pem into this node's local /var/lib/dbcm/peer/ (uid 65532,
-   mode 0600). Create three external Swarm secrets from ca.pem, ca.sealed and a separate
+   HA (ran on lab Swarms in E9 and E12): issue peer certificates once with manager -issue-peer-certs.
+   Before the first deploy, create this replica's volume on its node (stack dbcm, service N:
+   docker volume create dbcm_manager-data-N; not a host directory) and copy only
+   {{.NodeID}}/peer-bundle.pem into the volume's peer/ directory (uid 65532, mode 0600).
+   Create three external Swarm secrets from ca.pem, ca.sealed and a separate
    passphrase file; keep offline recovery copies. These secrets give every manager node
    online peer-CA signing authority. Repeat init with the same -peers and installation
-   for each -node-id. See docs/INSTALL.md ("Three-replica HA stack").
+   for each -node-id; create the secrets and networks above only once.
+   See docs/INSTALL.md ("Three-replica HA stack").
 {{- end}}
 {{- if .HA}}
 4. Set DBCM_MANAGER_NODE_1..3, DBCM_CONFIG_NAME_1..3, DBCM_PEER_CA_NAME,

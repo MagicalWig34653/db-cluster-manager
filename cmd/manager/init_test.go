@@ -149,6 +149,11 @@ func TestInitHAWithBackup(t *testing.T) {
 	if !strings.Contains(stderr.String(), "stack-ha.yaml") || !strings.Contains(stderr.String(), "peer-bundle.pem") {
 		t.Fatal("HA instructions missing")
 	}
+	// The bundle belongs into the replica's named volume, not into a host
+	// directory of the same path, and the stack has run on Swarm (E9, E12).
+	if !strings.Contains(stderr.String(), "dbcm_manager-data-") || strings.Contains(stderr.String(), "not run as Swarm services") {
+		t.Fatalf("HA instructions name no volume or claim the stack never ran:\n%s", stderr.String())
+	}
 	// Neither file is overwritten.
 	if err := runInit([]string{"-rp-id", "x.example.com", "-manager-addr", "192.0.2.1", "-out", cfgFile}, &stdout, &stderr); err == nil {
 		t.Fatal("existing config overwritten")
