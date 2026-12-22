@@ -169,6 +169,81 @@ func TestClaudeAPIProvider(t *testing.T) {
 	}
 }
 
+// A refusal or a cut-off answer is an error, not an empty or partial text.
+// The tokens are still billed, so usage is returned with the error.
+func TestClaudeAPIProviderStopReason(t *testing.T) {
+	for stop, want := range map[string]error{
+		"end_turn":                      nil,
+		"refusal":                       ErrRefused,
+		"max_tokens":                    ErrTruncated,
+		"model_context_window_exceeded": ErrTruncated,
+	} {
+		t.Run(stop, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `{"model":"claude-sonnet-5-6","stop_reason":%q,"content":[{"type":"text","text":"partial"}],"usage":{"input_tokens":10,"output_tokens":3}}`, stop)
+			}))
+			defer srv.Close()
+			p := &anthropicProvider{cfg: ProviderConfig{Kind: KindClaudeAPI, BaseURL: srv.URL}, key: NewSecret(testKey), http: srv.Client()}
+			resp, err := p.Complete(context.Background(), Request{Model: "claude-sonnet-5-6", User: "u", MaxTokens: 1})
+			if !errors.Is(err, want) {
+				t.Fatalf("err = %v, want %v", err, want)
+			}
+			if want != nil && resp.Text != "" {
+				t.Fatalf("text %q returned with an error", resp.Text)
+			}
+			if resp.InputTokens != 10 || resp.OutputTokens != 3 {
+				t.Fatalf("usage %+v", resp)
+			}
+		})
+	}
+}
+
+// Effort is set explicitly, except for models that reject the parameter.
+func TestClaudeAPIProviderEffort(t *testing.T) {
+	for model, want := range map[string]any{
+		"claude-sonnet-5-6":          "medium",
+		"claude-opus-5-6":            "medium",
+		"claude-haiku-5-5":           "medium",
+		"claude-opus-4-8":            "medium",
+		"claude-haiku-4-5":           nil,
+		"claude-haiku-4-5-20251001":  nil,
+		"claude-sonnet-4-5-20250929": nil,
+		"claude-sonnet-4-20250514":   nil,
+		"claude-opus-4-1":            nil,
+	} {
+		rec := &recorded{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec.add(r)
+			fmt.Fprint(w, `{"stop_reason":"end_turn","content":[]}`)
+		}))
+		p := &anthropicProvider{cfg: ProviderConfig{Kind: KindClaudeAPI, BaseURL: srv.URL}, key: NewSecret(testKey), http: srv.Client()}
+		_, err := p.Complete(context.Background(), Request{Model: model, User: "u", MaxTokens: 1})
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body struct {
+			OutputConfig map[string]any `json:"output_config"`
+		}
+		_ = json.Unmarshal(rec.body[0], &body)
+		if body.OutputConfig["effort"] != want {
+			t.Errorf("%s: effort = %v, want %v", model, body.OutputConfig["effort"], want)
+		}
+	}
+}
+
+// Thinking counts against max_tokens, so the Claude default leaves room.
+func TestOutputTokensDefault(t *testing.T) {
+	for kind, want := range map[Kind]int{KindClaudeAPI: 16000, KindOpenAIAPI: 2048, KindOpenAICompatible: 2048} {
+		if got := (ProviderConfig{Kind: kind}).OutputTokens(); got != want {
+			t.Errorf("%s: %d, want %d", kind, got, want)
+		}
+	}
+	if got := (ProviderConfig{Kind: KindClaudeAPI, MaxOutputTokens: 500}).OutputTokens(); got != 500 {
+		t.Errorf("configured value: %d", got)
+	}
+}
+
 func TestOpenAICompatibleProvider(t *testing.T) {
 	rec := &recorded{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

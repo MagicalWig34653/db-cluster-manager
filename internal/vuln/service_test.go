@@ -622,6 +622,28 @@ func TestBudgetExceededKeepsFindingDeterministic(t *testing.T) {
 	}
 }
 
+// A refused or cut-off answer is billed: it must count against the budget.
+func TestFailedAnswerStillCountsTokens(t *testing.T) {
+	f := newFixture(t)
+	f.poll()
+	ctx := context.Background()
+	if _, err := f.svc.AddProvider(ctx, "admin", ai.ProviderConfig{ID: "c", Name: "C", Kind: ai.KindClaudeAPI}, ai.NewSecret("sk-ant-x0123456789")); err != nil {
+		t.Fatal(err)
+	}
+	views, _ := f.svc.Providers()
+	_, _ = f.svc.SetConsent(ctx, "admin", "c", true, views[0].Egress)
+	f.setPolicy(Policy{Mode: ModeApprovalRequired, Provider: "c", Model: "claude-sonnet-5-6"})
+	f.provider.Err = ai.ErrTruncated
+	f.provider.ErrResponse = ai.Response{InputTokens: 100, OutputTokens: 16000}
+	php := f.finding("CVE-2026-109618", "img-shop")
+	if _, err := f.svc.Propose(ctx, "op", php.ID, ProposeOptions{UseAI: true}); !errors.Is(err, ai.ErrTruncated) {
+		t.Fatal(err)
+	}
+	if u := f.svc.Budget.Usage("c"); u.Tokens != 16100 {
+		t.Fatal(u)
+	}
+}
+
 func TestProviderValidationThroughService(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

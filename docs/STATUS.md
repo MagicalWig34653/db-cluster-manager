@@ -4,6 +4,12 @@ Updated: 2026-12-04.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## Claude API calls hardened (2026-12-22; fakes only)
+
+- A `refusal` or cut-off answer (`max_tokens`, context window) is now an error; its billed tokens count against the daily budget. `output_config.effort` is `medium` (omitted for older models that reject it); the default output cap for the Claude API is 16000 ([decision](ENTSCHEIDUNGEN.md)).
+- Tests first red (commit `4be4db4`), then `go test ./...` passed. No real Claude API call was made.
+- Open: the UI shows only the generic provider error for these two cases; the OpenAI-compatible and CLI adapters do not check the stop reason.
+
 ## EL10 bootstrap fixed (2026-12-05; lab VMs)
 
 - **Cause** (Rocky Linux 10.3, `sh -x` on a kept VM, [diagnosis log](../tests/p0/results/e22-rocky10-diag.log)): `useradd` exited 16, `Can't get unique subordinate UID range`, because Lima gives its own account the range `524288:1073741824`, which covers the whole `SUB_UID_MIN..SUB_UID_MAX` window. The step discarded that message and fell back to `adduser -D`, which on EL is a link to `useradd` and only prints its usage. The trigger is the lab VM's range; a server without such a range was not tested.

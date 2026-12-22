@@ -570,6 +570,14 @@ func (s *Service) analyse(ctx context.Context, actor string, p *Proposal, pol Po
 	req := ai.Request{Model: pol.Model, System: prompt.System, User: prompt.User, MaxTokens: cfg.OutputTokens()}
 	resp, err := prov.Complete(ctx, req)
 	if err != nil {
+		// Refused or cut-off answers are billed and count against the budget.
+		if s.Budget != nil && resp.InputTokens+resp.OutputTokens > 0 {
+			if tokens, uerr := ai.UsageTokens(resp, req); uerr == nil {
+				if rerr := s.Budget.Record(cfg.ID, tokens); rerr != nil {
+					return change{}, errors.Join(err, rerr)
+				}
+			}
+		}
 		_ = s.audit(AuditRecord{Actor: actor, Event: EventAnalysis, FindingID: f.ID, Provider: cfg.ID, Model: pol.Model, PromptSHA: prompt.SHA256, Result: "provider_error"})
 		return change{}, err
 	}

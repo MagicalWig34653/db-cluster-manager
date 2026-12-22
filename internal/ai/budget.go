@@ -183,7 +183,9 @@ type FakeProvider struct {
 	Requests []Request
 	Text     string
 	Err      error
-	ModelIDs []string
+	// ErrResponse is returned together with Err (billed, unusable answers).
+	ErrResponse Response
+	ModelIDs    []string
 }
 
 // Complete implements Provider.
@@ -192,7 +194,7 @@ func (f *FakeProvider) Complete(_ context.Context, r Request) (Response, error) 
 	defer f.mu.Unlock()
 	f.Requests = append(f.Requests, r)
 	if f.Err != nil {
-		return Response{}, f.Err
+		return f.ErrResponse, f.Err
 	}
 	return Response{Text: f.Text, Model: r.Model, InputTokens: len(r.User) / 4, OutputTokens: len(f.Text) / 4}, nil
 }
