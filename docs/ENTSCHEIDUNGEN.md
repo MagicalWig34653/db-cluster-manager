@@ -8,6 +8,10 @@ Backup inspection pins and retention reservations now contend through the same b
 
 **Bootstrap service user without subordinate IDs (2026-12-05, lab E22 on VMs):** the `service-user` step creates the account with `useradd -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0` and falls back to busybox `adduser` only where `useradd` is missing. Reason: on Rocky 10.3 `useradd` exited 16 (`Can't get unique subordinate UID range`) because another account's range covered the whole allocation window, and the old `|| adduser` fallback hid that message. The service user runs no rootless containers. Rejected: editing `/etc/subuid` on the managed host (changes another account's configuration).
 
+## Shared document store package (2026-12-22)
+
+- `internal/docstore` holds the metastore adapter (`KV`, `KVPut`, `MetastoreKV`, `MemoryKV`, `ErrConflict`) and the plan store helpers of `patch` and `imageupdate`; `vuln`, `patch` and `imageupdate` use it. Reason: the helpers were verbatim copies and `imageupdate` imported `vuln` only for the adapter (card 5F370444). Each service keeps its own `ErrConflict`; collection names and stored JSON are unchanged, so no migration.
+
 ## Confirmed direction
 
 **Native host backups (X14, 2026-10-27):** The owner requested restic for individual managed hosts and external hosts without cluster membership. [ADR 0022](decisions/0022-native-restic-host-backups.md) records the CLI JSON, secret handling, host transport and restore mechanisms, plus the fake-only implementation limits. External SSH has a fake-tested adapter; real SSH/restic evidence, external agent enrollment, managed-agent secret delivery and UI remain open, not a support claim.

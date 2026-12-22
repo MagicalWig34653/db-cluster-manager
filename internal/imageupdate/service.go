@@ -4,17 +4,16 @@ package imageupdate
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/patch"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 // AutoActor is the actor recorded for work the service does under an
@@ -30,7 +29,7 @@ const (
 // Service is the image update service. Writes must happen on the manager
 // leader; Term is the fencing term of the leadership.
 type Service struct {
-	KV       vuln.KV
+	KV       docstore.KV
 	Journal  *opjournal.Journal
 	Source   Source
 	Driver   Driver
@@ -80,53 +79,16 @@ func (s *Service) sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func newID(prefix string) string {
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	return prefix + "-" + hex.EncodeToString(b)
-}
-
 func (s *Service) emit(ctx context.Context, sev notify.Severity, kind, resource, msg string, details map[string]string) {
-	if s.Notify == nil {
-		return
-	}
-	s.Notify(ctx, notify.Event{ID: newID("evt"), Time: s.now(), Severity: sev, Kind: kind, Resource: resource, Message: msg, Details: details})
-}
-
-func (s *Service) get(coll, key string, out any) (uint64, bool, error) {
-	d, ok, err := s.KV.Get(coll, key)
-	if err != nil || !ok {
-		return 0, false, err
-	}
-	return d.Version, true, json.Unmarshal(d.Value, out)
+	docstore.Emit(ctx, s.Notify, s.now(), sev, kind, resource, msg, details)
 }
 
 func (s *Service) put(coll, key string, v any, ifVersion *uint64) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	err = s.KV.Txn(vuln.KVPut{Collection: coll, Key: key, Value: b, IfVersion: ifVersion})
-	if errors.Is(err, vuln.ErrConflict) {
+	err := docstore.Put(s.KV, coll, key, v, ifVersion)
+	if errors.Is(err, docstore.ErrConflict) {
 		return ErrConflict
 	}
 	return err
-}
-
-func list[T any](s *Service, coll string) ([]T, error) {
-	docs, err := s.KV.List(coll)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]T, 0, len(docs))
-	for _, d := range docs {
-		var v T
-		if err := json.Unmarshal(d.Value, &v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, nil
 }
 
 // --- scope ---
@@ -174,7 +136,7 @@ func (s *Service) lookup(ctx context.Context, id string) (ManagedService, string
 // Policy returns the policy of a service (manual when none is stored).
 func (s *Service) Policy(serviceID string) (Policy, error) {
 	var p Policy
-	if _, _, err := s.get(CollPolicies, serviceID, &p); err != nil {
+	if _, _, err := docstore.Get(s.KV, CollPolicies, serviceID, &p); err != nil {
 		return Policy{}, err
 	}
 	p.ServiceID = serviceID
@@ -204,13 +166,13 @@ func (s *Service) DeletePolicy(ctx context.Context, serviceID string) error {
 	if _, _, err := s.lookup(ctx, serviceID); err != nil {
 		return err
 	}
-	return s.KV.Txn(vuln.KVPut{Collection: CollPolicies, Key: serviceID, Delete: true})
+	return s.KV.Txn(docstore.KVPut{Collection: CollPolicies, Key: serviceID, Delete: true})
 }
 
 // State returns the bookkeeping of a service.
 func (s *Service) State(serviceID string) (ServiceState, error) {
 	st := ServiceState{ServiceID: serviceID}
-	_, _, err := s.get(CollState, serviceID, &st)
+	_, _, err := docstore.Get(s.KV, CollState, serviceID, &st)
 	return st, err
 }
 
@@ -268,7 +230,7 @@ func (s *Service) Services(ctx context.Context) ([]ServiceView, error) {
 
 // Plans returns all plans, newest first.
 func (s *Service) Plans() ([]Plan, error) {
-	ps, err := list[Plan](s, CollPlans)
+	ps, err := docstore.List[Plan](s.KV, CollPlans)
 	sort.Slice(ps, func(i, j int) bool { return ps[i].CreatedAt.After(ps[j].CreatedAt) })
 	return ps, err
 }
@@ -281,7 +243,7 @@ func (s *Service) Plan(id string) (Plan, error) {
 
 func (s *Service) loadPlan(id string) (Plan, uint64, error) {
 	var p Plan
-	ver, ok, err := s.get(CollPlans, id, &p)
+	ver, ok, err := docstore.Get(s.KV, CollPlans, id, &p)
 	if err != nil {
 		return p, 0, err
 	}
@@ -438,7 +400,7 @@ func (s *Service) makePlan(ctx context.Context, actor string, ms ManagedService,
 	case ms.Type == "galera":
 		route = RoutePlanner
 	}
-	p := Plan{ID: newID("iu"), ServiceID: ms.ID, ServiceName: ms.Name, Swarm: ms.Swarm, ServiceType: ms.Type, Kind: kind, Source: source, Reference: reference,
+	p := Plan{ID: docstore.NewID("iu"), ServiceID: ms.ID, ServiceName: ms.Name, Swarm: ms.Swarm, ServiceType: ms.Type, Kind: kind, Source: source, Reference: reference,
 		From: Image{Ref: ms.Image, Tag: cur.Tag, Digest: curDigest}, To: to, Strategy: pol.Strategy, Database: db, Route: route,
 		State: PlanProposed, CreatedBy: actor, CreatedAt: s.now()}
 	p.Digest = p.computeDigest()
@@ -602,14 +564,14 @@ func (s *Service) Apply(ctx context.Context, actor, planID string) (Plan, error)
 	if p.Auto && pol.Mode != ModeAuto {
 		return p, fmt.Errorf("%w: the policy of the service is no longer automatic; approve the plan again", ErrConflict)
 	}
-	if !pol.inWindow(s.now()) {
+	if !patch.InWindow(pol.Windows, s.now()) {
 		return p, ErrOutsideWindow
 	}
 	term, err := s.Term()
 	if err != nil {
 		return p, err
 	}
-	p.State, p.JournalID = PlanRunning, newID("iuop")
+	p.State, p.JournalID = PlanRunning, docstore.NewID("iuop")
 	if err := s.put(CollPlans, p.ID, p, &ver); err != nil {
 		return Plan{}, err
 	}

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agent"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agentrt"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
@@ -20,7 +22,6 @@ import (
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/runner"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/service"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 type iuResolver struct {
@@ -44,7 +45,7 @@ const (
 func newImageUpdateSvc(t *testing.T, svcs *Services, res imageupdate.Resolver) (*imageupdate.Service, *ImageUpdateAdapter) {
 	t.Helper()
 	ad := &ImageUpdateAdapter{Svc: svcs}
-	return &imageupdate.Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Source: ad, Driver: ad, Resolver: res, Installation: "inst-1",
+	return &imageupdate.Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Source: ad, Driver: ad, Resolver: res, Installation: "inst-1",
 		Term:      func() (uint64, error) { return 1, nil },
 		PollEvery: 20 * time.Millisecond}, ad
 }

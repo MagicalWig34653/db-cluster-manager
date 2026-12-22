@@ -12,10 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/fencing"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 const (
@@ -253,7 +254,7 @@ func denyFixture(t *testing.T) (*Service, *denyHost, *DenyList) {
 	now := time.Date(2026, 10, 27, 3, 0, 0, 0, time.UTC)
 	h := &denyHost{fakeHost: fakeHost{report: HostReport{HostID: "h1", CollectedAt: now, OS: OSInfo{ID: "debian", VersionID: "12"}, Manager: APT}, pending: map[string]string{}}}
 	dl := &DenyList{Revision: 5, Serials: []string{"aa"}, Digest: "d1"}
-	svc := &Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Agents: h, Guard: AllowAllGuard{},
+	svc := &Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Agents: h, Guard: AllowAllGuard{},
 		Term: func() (uint64, error) { return 9, nil }, Now: func() time.Time { return now }, Notify: func(context.Context, notify.Event) {},
 		DenyList: func() (DenyList, error) { return *dl, nil }}
 	for _, id := range []string{"h1", "h2"} {

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/ai"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imagebuild"
@@ -240,7 +242,7 @@ func (rt *managedRuntime) newVulnService(images *api.ImageBuildBackend) (*vuln.S
 	if err != nil {
 		return nil, err
 	}
-	kv := vuln.MetastoreKV{Node: rt.svc.Store().Node()}
+	kv := docstore.MetastoreKV{Node: rt.svc.Store().Node()}
 	svc := &vuln.Service{
 		Store:             &vuln.Store{KV: kv},
 		Inventory:         manager.VulnInventory{Store: rt.svc.Store(), Jobs: manager.ImageJobStore{Store: rt.svc.Store()}, Registries: images.Regs},

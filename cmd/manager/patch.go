@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/manager"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/patch"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 // patchConfig is the "manager.patch" section (X15, ADR 0023). The OS patch
@@ -79,7 +80,7 @@ func (rt *managedRuntime) newPatchService() *patch.Service {
 	store := rt.svc.Store()
 	pg := &manager.PatchGaleraGuard{Store: store}
 	return &patch.Service{
-		KV:      vuln.MetastoreKV{Node: store.Node()},
+		KV:      docstore.MetastoreKV{Node: store.Node()},
 		Journal: opjournal.New(),
 		Agents:  &manager.PatchAgentDirectory{Dir: &manager.AgentDirectory{Store: store, PKI: rt.pki, NativePort: rt.patchCfg.port()}},
 		Guard:   patch.GaleraGuard{Directory: pg, Coordinator: pg},

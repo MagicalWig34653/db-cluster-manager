@@ -4,6 +4,11 @@ Updated: 2026-12-04.
 
 Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
 
+## Shared document store package (2026-12-22; refactoring)
+
+- The metastore adapter moved from `internal/vuln` to `internal/docstore`, together with the copied store helpers of `patch` and `imageupdate`; `imageupdate` uses the window check of `patch` ([decision](ENTSCHEIDUNGEN.md)). No behavior or data change.
+- Test first red (commit `ad091fa`), then `make build`, `make test` and `make check` passed locally.
+
 ## Claude API calls hardened (2026-12-22; fakes only)
 
 - A `refusal` or cut-off answer (`max_tokens`, context window) is now an error; its billed tokens count against the daily budget. `output_config.effort` is `medium` (omitted for older models that reject it); the default output cap for the Claude API is 16000 ([decision](ENTSCHEIDUNGEN.md)).

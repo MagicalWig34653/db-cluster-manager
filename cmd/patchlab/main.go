@@ -45,12 +45,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/lab"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/patch"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/provision"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 var verified []string
@@ -255,7 +256,7 @@ func summarize(r patch.HostReport) {
 
 func newService(ag patch.HostAgent) (*patch.Service, *[]notify.Event) {
 	var events []notify.Event
-	svc := &patch.Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Agents: ag, Guard: patch.AllowAllGuard{},
+	svc := &patch.Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Agents: ag, Guard: patch.AllowAllGuard{},
 		Term: func() (uint64, error) { return 1, nil }}
 	svc.Notify = func(_ context.Context, e notify.Event) { events = append(events, e) }
 	return svc, &events

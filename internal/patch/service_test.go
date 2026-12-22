@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/fencing"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
@@ -95,7 +97,7 @@ func newFixture(t *testing.T) *fixture {
 		Installed: []Package{{Name: "openssl", Version: "3.0.11-1~deb12u1", Arch: "arm64"}},
 		Updates: []Update{{Name: "openssl", Available: "3.0.11-1~deb12u2", Installed: "3.0.11-1~deb12u1", Security: true},
 			{Name: "tzdata", Available: "2024a"}, {Name: "curl", Available: "7.88.1-10+deb12u5", Security: true}}}
-	f.svc = &Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Agents: f.host, Guard: AllowAllGuard{},
+	f.svc = &Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Agents: f.host, Guard: AllowAllGuard{},
 		Term: func() (uint64, error) { return f.term, nil }, Now: func() time.Time { return f.now },
 		Notify: func(_ context.Context, e notify.Event) { f.events = append(f.events, e) }}
 	return f

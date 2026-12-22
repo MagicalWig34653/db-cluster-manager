@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/ai"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
@@ -22,7 +24,7 @@ const vulnMirror = `[{"id":"CVE-2026-109618","summary":"PHP upload progress leak
 func newVulnFixture(t *testing.T) (*fixture, *vuln.Service) {
 	f := newFixture(t)
 	svc := &vuln.Service{
-		Store: &vuln.Store{KV: &vuln.MemoryKV{}},
+		Store: &vuln.Store{KV: &docstore.MemoryKV{}},
 		Inventory: &vuln.StaticInventory{Entries: []vuln.InventoryEntry{{
 			ID: "img-shop", Image: "vendor/shop:1", Services: []string{"shop-web"}, ServiceKind: vuln.ServiceKindWeb, Coverage: vuln.CoverageSBOM,
 			Components: []vuln.Component{{Ecosystem: "Alpine:v3.20", Name: "php83", Version: "8.3.10-r0"}},

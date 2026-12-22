@@ -192,11 +192,14 @@ func (p Policy) ReportEvery() time.Duration {
 }
 
 // InWindow reports whether now is inside a window (true when none is set).
-func (p Policy) InWindow(now time.Time) bool {
-	if len(p.Windows) == 0 {
+func (p Policy) InWindow(now time.Time) bool { return InWindow(p.Windows, now) }
+
+// InWindow reports whether now is inside one of the windows (true when none is set).
+func InWindow(windows []Window, now time.Time) bool {
+	if len(windows) == 0 {
 		return true
 	}
-	for _, w := range p.Windows {
+	for _, w := range windows {
 		if w.contains(now) {
 			return true
 		}
