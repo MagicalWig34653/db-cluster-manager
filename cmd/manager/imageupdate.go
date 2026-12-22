@@ -7,13 +7,14 @@ import (
 	"errors"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imagebuild"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imageupdate"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/manager"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 // imageUpdateConfig is the "manager.imageUpdate" section (X16, ADR 0025).
@@ -75,7 +76,7 @@ func (rt *managedRuntime) newImageUpdateService(svcs *manager.Services, regs ima
 	store := rt.svc.Store()
 	ad := &manager.ImageUpdateAdapter{Svc: svcs}
 	return &imageupdate.Service{
-		KV: vuln.MetastoreKV{Node: store.Node()}, Journal: opjournal.New(), Source: ad, Driver: ad,
+		KV: docstore.MetastoreKV{Node: store.Node()}, Journal: opjournal.New(), Source: ad, Driver: ad,
 		Resolver: &imageupdate.RegistryResolver{Registries: regs},
 		// The installation is read from the replicated settings on each use.
 		InstallationFunc: ad.InstallationID,

@@ -40,7 +40,7 @@ const (
 	OptInValue       = "opt-in"
 )
 
-// Collections in the replicated document store (vuln.KV).
+// Collections in the replicated document store (docstore.KV).
 const (
 	CollPolicies = "imageupdate_policies"
 	CollPlans    = "imageupdate_plans"
@@ -182,18 +182,6 @@ func (p Policy) Validate(ms ManagedService) error {
 		return fail("a foreign service can only be reported")
 	}
 	return nil
-}
-
-func (p Policy) inWindow(now time.Time) bool {
-	if len(p.Windows) == 0 {
-		return true
-	}
-	for _, w := range p.Windows {
-		if w.Contains(now) {
-			return true
-		}
-	}
-	return false
 }
 
 func repoOf(image string) string {

@@ -12,10 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imageupdate"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 const (
@@ -80,7 +81,7 @@ func (b *iuBuilds) Built(_ context.Context, jobID, findingID string) (imageupdat
 func newIUFixture(t *testing.T) (*fixture, *imageupdate.Service, *iuDriver) {
 	f := newFixture(t)
 	drv := &iuDriver{}
-	svc := &imageupdate.Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Source: iuSource{}, Driver: drv, Resolver: iuResolver{}, Installation: "inst-1",
+	svc := &imageupdate.Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Source: iuSource{}, Driver: drv, Resolver: iuResolver{}, Installation: "inst-1",
 		Term: func() (uint64, error) { return 3, nil }}
 	f.srv.cfg.ImageUpdates = &ImageUpdateBackend{Svc: svc, Builds: &iuBuilds{}}
 	return f, svc, drv

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/hashicorp/raft"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/metastore"
@@ -35,8 +37,8 @@ func newMetaNode(t *testing.T) *metastore.Node {
 	return n
 }
 
-func kvBackends(t *testing.T) map[string]KV {
-	return map[string]KV{"memory": &MemoryKV{}, "metastore": MetastoreKV{Node: newMetaNode(t)}}
+func kvBackends(t *testing.T) map[string]docstore.KV {
+	return map[string]docstore.KV{"memory": &docstore.MemoryKV{}, "metastore": docstore.MetastoreKV{Node: newMetaNode(t)}}
 }
 
 func TestStoreDedupAcrossFeeds(t *testing.T) {

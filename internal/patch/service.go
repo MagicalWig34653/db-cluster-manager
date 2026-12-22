@@ -4,26 +4,26 @@ package patch
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/agentrt"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/agentrt"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
-// Collections in the replicated document store (shared KV with the vuln
-// package: vuln.MetastoreKV in production, vuln.MemoryKV in tests).
+// Collections in the replicated document store (docstore.KV).
 const (
 	CollHosts   = "patch_hosts"
 	CollGroups  = "patch_groups"
@@ -151,7 +151,7 @@ type ProposeInput struct {
 // Service is the manager side of patch management. Writes must happen on the
 // manager leader; Term is its fencing term and reaches the agents.
 type Service struct {
-	KV      vuln.KV
+	KV      docstore.KV
 	Journal *opjournal.Journal
 	Agents  HostAgent
 	Guard   Guard
@@ -254,53 +254,16 @@ func (s *Service) now() time.Time {
 	return time.Now().UTC()
 }
 
-func newID(prefix string) string {
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	return prefix + "-" + hex.EncodeToString(b)
-}
-
 func (s *Service) emit(ctx context.Context, sev notify.Severity, kind, resource, msg string, details map[string]string) {
-	if s.Notify == nil {
-		return
-	}
-	s.Notify(ctx, notify.Event{ID: newID("evt"), Time: s.now(), Severity: sev, Kind: kind, Resource: resource, Message: msg, Details: details})
-}
-
-func (s *Service) get(coll, key string, out any) (uint64, bool, error) {
-	d, ok, err := s.KV.Get(coll, key)
-	if err != nil || !ok {
-		return 0, false, err
-	}
-	return d.Version, true, json.Unmarshal(d.Value, out)
+	docstore.Emit(ctx, s.Notify, s.now(), sev, kind, resource, msg, details)
 }
 
 func (s *Service) put(coll, key string, v any, ifVersion *uint64) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	err = s.KV.Txn(vuln.KVPut{Collection: coll, Key: key, Value: b, IfVersion: ifVersion})
-	if errors.Is(err, vuln.ErrConflict) {
+	err := docstore.Put(s.KV, coll, key, v, ifVersion)
+	if errors.Is(err, docstore.ErrConflict) {
 		return ErrConflict
 	}
 	return err
-}
-
-func list[T any](s *Service, coll string) ([]T, error) {
-	docs, err := s.KV.List(coll)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]T, 0, len(docs))
-	for _, d := range docs {
-		var v T
-		if err := json.Unmarshal(d.Value, &v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, nil
 }
 
 // --- settings, groups, hosts ---
@@ -308,7 +271,7 @@ func list[T any](s *Service, coll string) ([]T, error) {
 // DefaultPolicy returns the installation default (report-only if unset).
 func (s *Service) DefaultPolicy() (Policy, error) {
 	var p Policy
-	if _, _, err := s.get(CollSetting, "default-policy", &p); err != nil {
+	if _, _, err := docstore.Get(s.KV, CollSetting, "default-policy", &p); err != nil {
 		return Policy{}, err
 	}
 	return p.Normalized(), nil
@@ -336,7 +299,7 @@ func (s *Service) UpsertGroup(g Group) (Group, error) {
 }
 
 // Groups lists groups.
-func (s *Service) Groups() ([]Group, error) { return list[Group](s, CollGroups) }
+func (s *Service) Groups() ([]Group, error) { return docstore.List[Group](s.KV, CollGroups) }
 
 // DeleteGroup removes an empty group.
 func (s *Service) DeleteGroup(id string) error {
@@ -349,10 +312,10 @@ func (s *Service) DeleteGroup(id string) error {
 			return fmt.Errorf("%w: group %q still has hosts", ErrConflict, id)
 		}
 	}
-	if _, ok, err := s.get(CollGroups, id, &Group{}); err != nil || !ok {
+	if _, ok, err := docstore.Get(s.KV, CollGroups, id, &Group{}); err != nil || !ok {
 		return firstErr(err, ErrNotFound)
 	}
-	return s.KV.Txn(vuln.KVPut{Collection: CollGroups, Key: id, Delete: true})
+	return s.KV.Txn(docstore.KVPut{Collection: CollGroups, Key: id, Delete: true})
 }
 
 // UpsertHost creates or updates the patch record of a host. Poll state is
@@ -367,12 +330,12 @@ func (s *Service) UpsertHost(h Host) (Host, error) {
 		}
 	}
 	if h.Group != "" {
-		if _, ok, err := s.get(CollGroups, h.Group, &Group{}); err != nil || !ok {
+		if _, ok, err := docstore.Get(s.KV, CollGroups, h.Group, &Group{}); err != nil || !ok {
 			return Host{}, firstErr(err, fmt.Errorf("%w: group %q", ErrInvalid, h.Group))
 		}
 	}
 	var old Host
-	if _, ok, err := s.get(CollHosts, h.ID, &old); err != nil {
+	if _, ok, err := docstore.Get(s.KV, CollHosts, h.ID, &old); err != nil {
 		return Host{}, err
 	} else if ok {
 		h.LastPollAt, h.LastPollError, h.DenyDigest, h.AgentRuntime = old.LastPollAt, old.LastPollError, old.DenyDigest, old.AgentRuntime
@@ -382,7 +345,7 @@ func (s *Service) UpsertHost(h Host) (Host, error) {
 
 // Hosts lists host records.
 func (s *Service) Hosts() ([]Host, error) {
-	hs, err := list[Host](s, CollHosts)
+	hs, err := docstore.List[Host](s.KV, CollHosts)
 	sort.Slice(hs, func(i, j int) bool { return hs[i].ID < hs[j].ID })
 	return hs, err
 }
@@ -390,7 +353,7 @@ func (s *Service) Hosts() ([]Host, error) {
 // Host returns one host record.
 func (s *Service) Host(id string) (Host, error) {
 	var h Host
-	_, ok, err := s.get(CollHosts, id, &h)
+	_, ok, err := docstore.Get(s.KV, CollHosts, id, &h)
 	if err != nil {
 		return Host{}, err
 	}
@@ -409,7 +372,7 @@ func (s *Service) EffectivePolicy(h Host) (Policy, error) {
 	var gp *Policy
 	if h.Group != "" {
 		var g Group
-		if _, ok, err := s.get(CollGroups, h.Group, &g); err != nil {
+		if _, ok, err := docstore.Get(s.KV, CollGroups, h.Group, &g); err != nil {
 			return Policy{}, err
 		} else if ok {
 			gp = g.Policy
@@ -443,7 +406,7 @@ func validateReport(r HostReport) error {
 // Report returns the latest report of a host.
 func (s *Service) Report(hostID string) (HostReport, error) {
 	var r HostReport
-	_, ok, err := s.get(CollReports, hostID, &r)
+	_, ok, err := docstore.Get(s.KV, CollReports, hostID, &r)
 	if err != nil {
 		return r, err
 	}
@@ -470,7 +433,7 @@ func (s *Service) Ingest(ctx context.Context, hostID string, r HostReport) (Diff
 	sortUpdates(r.Updates)
 	sortPackages(r.Installed)
 	var prev HostReport
-	_, had, err := s.get(CollReports, hostID, &prev)
+	_, had, err := docstore.Get(s.KV, CollReports, hostID, &prev)
 	if err != nil {
 		return Diff{}, err
 	}
@@ -517,7 +480,7 @@ func slimDiff(d Diff) Diff {
 func (s *Service) addHistory(e HistoryEntry) error {
 	key := e.HostID + "/" + e.At.Format("20060102T150405.000000000Z")
 	b, _ := json.Marshal(e)
-	puts := []vuln.KVPut{{Collection: CollHistory, Key: key, Value: b}}
+	puts := []docstore.KVPut{{Collection: CollHistory, Key: key, Value: b}}
 	docs, err := s.KV.List(CollHistory)
 	if err != nil {
 		return err
@@ -530,7 +493,7 @@ func (s *Service) addHistory(e HistoryEntry) error {
 	}
 	sort.Strings(mine)
 	for len(mine) >= maxHistoryPerHost {
-		puts = append(puts, vuln.KVPut{Collection: CollHistory, Key: mine[0], Delete: true})
+		puts = append(puts, docstore.KVPut{Collection: CollHistory, Key: mine[0], Delete: true})
 		mine = mine[1:]
 	}
 	return s.KV.Txn(puts...)
@@ -715,7 +678,7 @@ func truncate(s string, n int) string {
 
 // Plans lists plans, newest first.
 func (s *Service) Plans() ([]Plan, error) {
-	ps, err := list[Plan](s, CollPlans)
+	ps, err := docstore.List[Plan](s.KV, CollPlans)
 	sort.Slice(ps, func(i, j int) bool { return ps[i].CreatedAt.After(ps[j].CreatedAt) })
 	return ps, err
 }
@@ -723,7 +686,7 @@ func (s *Service) Plans() ([]Plan, error) {
 // Plan returns one plan.
 func (s *Service) Plan(id string) (Plan, error) {
 	var p Plan
-	_, ok, err := s.get(CollPlans, id, &p)
+	_, ok, err := docstore.Get(s.KV, CollPlans, id, &p)
 	if err != nil {
 		return p, err
 	}
@@ -807,7 +770,7 @@ func (s *Service) Propose(ctx context.Context, actor, hostID string, in ProposeI
 	if res.Simulation == nil {
 		return Plan{}, errors.New("patch: agent returned no simulation")
 	}
-	p := Plan{ID: newID("pp"), HostID: hostID, Manager: rep.Manager, Packages: pkgs, SecurityOnly: secOnly, Reboot: in.Reboot,
+	p := Plan{ID: docstore.NewID("pp"), HostID: hostID, Manager: rep.Manager, Packages: pkgs, SecurityOnly: secOnly, Reboot: in.Reboot,
 		Coordination: in.Coordination, Simulation: *res.Simulation, State: PlanProposed, CreatedBy: actor, CreatedAt: s.now()}
 	if len(engineSel) > 0 {
 		p.ContainerRuntime, p.AcknowledgeTasks = true, ack
@@ -867,7 +830,7 @@ func (s *Service) Decline(planID string) (Plan, error) {
 
 func (s *Service) loadPlan(id string) (Plan, uint64, error) {
 	var p Plan
-	ver, ok, err := s.get(CollPlans, id, &p)
+	ver, ok, err := docstore.Get(s.KV, CollPlans, id, &p)
 	if err != nil {
 		return p, 0, err
 	}
@@ -923,7 +886,7 @@ func (s *Service) Apply(ctx context.Context, planID string) (Plan, error) {
 	if err != nil {
 		return p, err
 	}
-	p.State, p.OpID = PlanRunning, newID("op")
+	p.State, p.OpID = PlanRunning, docstore.NewID("op")
 	if err := s.put(CollPlans, p.ID, p, &ver); err != nil {
 		return Plan{}, err
 	}

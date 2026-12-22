@@ -14,11 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/patch"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/provision"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 type fakePatchAgent struct {
@@ -68,7 +69,7 @@ func (fakeSSH) Run(_ context.Context, _ provision.Host, _ provision.Credential, 
 func newPatchFixture(t *testing.T) (*fixture, *patch.Service, *fakePatchAgent) {
 	f := newFixture(t)
 	ag := &fakePatchAgent{pending: map[string]bool{"openssl": true, "tzdata": true}}
-	svc := &patch.Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Agents: ag, Guard: patch.AllowAllGuard{},
+	svc := &patch.Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Agents: ag, Guard: patch.AllowAllGuard{},
 		Term: func() (uint64, error) { return 3, nil }}
 	inst := &patch.Installer{Runner: fakeSSH{}, Store: &fakeSealer{}, Token: func(context.Context, string) (string, error) { return "tok", nil }}
 	f.srv.cfg.Patch = &PatchBackend{Svc: svc, Installer: inst}

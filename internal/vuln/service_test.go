@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/ai"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imagebuild"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/registry"
@@ -88,7 +90,7 @@ func newFixture(t *testing.T) *fixture {
 	clock := func() time.Time { return f.now }
 	builds := &imagebuild.Service{Builder: f.builder, Jobs: &imagebuild.MemoryJobStore{}, Registries: fakeResolver{}, Now: clock}
 	f.svc = &Service{
-		Store: &Store{KV: &MemoryKV{}}, Inventory: f.inv,
+		Store: &Store{KV: &docstore.MemoryKV{}}, Inventory: f.inv,
 		Feeds:    []Feed{&OfflineFeed{Label: "mirror", Now: clock, Load: func() ([]byte, error) { return []byte(mirrorJSON), nil }}, f.broken, kevFake{}},
 		IsLeader: f.leader.Load, Secrets: &ai.MemorySecretStore{}, Budget: &ai.Budget{Now: clock},
 		OpenProvider: func(_ context.Context, c ai.ProviderConfig) (ai.Provider, error) {

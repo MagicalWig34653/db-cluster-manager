@@ -13,12 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/docstore"
+
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agentrt"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/imagebuild"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/notify"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/opjournal"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/patch"
-	"github.com/MagicalWig34653/db-cluster-manager/internal/vuln"
 )
 
 const inst = "inst-1"
@@ -173,7 +174,7 @@ func newHarness(t *testing.T) *harness {
 	h.res = &fakeResolver{}
 	h.res.set("library/nginx", "1.25.3", dgOld)
 	h.drv = &fakeDriver{}
-	h.svc = &Service{KV: &vuln.MemoryKV{}, Journal: opjournal.New(), Source: h.src, Driver: h.drv, Resolver: h.res, Installation: inst,
+	h.svc = &Service{KV: &docstore.MemoryKV{}, Journal: opjournal.New(), Source: h.src, Driver: h.drv, Resolver: h.res, Installation: inst,
 		Now:    func() time.Time { return h.now },
 		Sleep:  func(context.Context, time.Duration) error { return nil },
 		Term:   func() (uint64, error) { return 7, h.errIfFollower() },

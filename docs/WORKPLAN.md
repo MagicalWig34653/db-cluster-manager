@@ -323,3 +323,7 @@ infrastructure trial.
 
 Done with fakes: signed copies between targets with approval-gated restore proposal, client-side encrypted local/S3/SFTP targets with retention coupling, scheduled restore verification with notification, metastore backup and offline import, API/OpenAPI/authz, guide 21 DE/EN. See [actual results](STATUS.md#w06-backup-gaps-copies-targets-scheduled-verification-metastore-backup-2026-10-26-fakes-only).
 Next: wire execution of a restore from an approved proposal; UI for copies/verification/metastore backups; run the metastore-import runbook and a copy plus inspection restore on lab VMs.
+
+## Shared document store package (2026-12-22, card 5F370444)
+
+Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers in `patch` and `imageupdate`; see [status](STATUS.md). Next: none for this package.
