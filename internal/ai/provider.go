@@ -60,6 +60,8 @@ var (
 	ErrResponseTooLarge  = errors.New("ai: provider response too large")
 	ErrResponseMalformed = errors.New("ai: provider response malformed")
 	ErrBudgetExceeded    = errors.New("ai: provider usage limit reached")
+	ErrRefused           = errors.New("ai: provider refused the request")
+	ErrTruncated         = errors.New("ai: provider answer cut off at a token limit")
 )
 
 // Consent records an admin's agreement to send the stated data to a
