@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -109,7 +110,18 @@ func (p *anthropicProvider) headers() map[string]string {
 	return map[string]string{"x-api-key": p.key.Reveal(), "anthropic-version": "2023-06-01"}
 }
 
-// Complete implements Provider.
+// claudeEffort is set explicitly instead of relying on the model default.
+const claudeEffort = "medium"
+
+// noEffortModels are older model families that reject output_config.effort.
+var noEffortModels = []string{"claude-3", "claude-haiku-4", "claude-sonnet-4-2", "claude-sonnet-4-5", "claude-opus-4-1", "claude-opus-4-2"}
+
+func supportsEffort(model string) bool {
+	return !slices.ContainsFunc(noEffortModels, func(prefix string) bool { return strings.HasPrefix(model, prefix) })
+}
+
+// Complete implements Provider. A refused or cut-off answer returns an error
+// together with the usage, because those tokens are billed.
 func (p *anthropicProvider) Complete(ctx context.Context, r Request) (Response, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout())
 	defer cancel()
@@ -117,9 +129,13 @@ func (p *anthropicProvider) Complete(ctx context.Context, r Request) (Response, 
 		"model": r.Model, "max_tokens": r.MaxTokens, "system": r.System,
 		"messages": []map[string]any{{"role": "user", "content": r.User}},
 	}
+	if supportsEffort(r.Model) {
+		body["output_config"] = map[string]any{"effort": claudeEffort}
+	}
 	var out struct {
-		Model   string `json:"model"`
-		Content []struct {
+		Model      string `json:"model"`
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
@@ -131,13 +147,21 @@ func (p *anthropicProvider) Complete(ctx context.Context, r Request) (Response, 
 	if err := postJSON(ctx, p.http, http.MethodPost, p.cfg.Endpoint()+"/v1/messages", p.headers(), body, &out); err != nil {
 		return Response{}, err
 	}
+	resp := Response{Model: out.Model, InputTokens: out.Usage.In, OutputTokens: out.Usage.Out}
+	switch out.StopReason {
+	case "refusal":
+		return resp, ErrRefused
+	case "max_tokens", "model_context_window_exceeded":
+		return resp, ErrTruncated
+	}
 	var b strings.Builder
 	for _, c := range out.Content {
 		if c.Type == "text" {
 			b.WriteString(c.Text)
 		}
 	}
-	return Response{Text: b.String(), Model: out.Model, InputTokens: out.Usage.In, OutputTokens: out.Usage.Out}, nil
+	resp.Text = b.String()
+	return resp, nil
 }
 
 // Models implements Provider.

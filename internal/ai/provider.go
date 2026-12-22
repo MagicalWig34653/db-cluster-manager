@@ -141,9 +141,14 @@ func (c ProviderConfig) Timeout() time.Duration {
 	return time.Duration(min(c.TimeoutSeconds, 600)) * time.Second
 }
 
-// OutputTokens returns the output token cap (default 2048).
+// OutputTokens returns the output token cap. Claude thinks by default and
+// thinking counts against the cap, so its default is higher (16000) than for
+// the other providers (2048).
 func (c ProviderConfig) OutputTokens() int {
 	if c.MaxOutputTokens <= 0 {
+		if c.Kind == KindClaudeAPI {
+			return 16000
+		}
 		return 2048
 	}
 	return min(c.MaxOutputTokens, 16384)
