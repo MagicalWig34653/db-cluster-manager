@@ -49,7 +49,8 @@ Nothing has run on a production Swarm; the first Swarm trial has not started. **
 | Image composer | Catalog and four builds ran on a VM without the manager (E17) | Mock |
 | Docker Engine update plans | Fakes; no package-version source, so no runbook export | Mock |
 | Kubernetes, SSH cluster provisioning (experimental, off by default) | Fakes | Mock |
-| Web, storage and Traefik service types; adopting existing clusters; observe-only server mode | Missing | Missing |
+| Traefik and storage service types (SFTP, FTP, NFS, S3-compatible) | Fakes | Mock |
+| A dedicated web server service type; adopting existing clusters; database and database-user management; observe-only server mode | Missing | Missing |
 
 ## Screenshots
 
