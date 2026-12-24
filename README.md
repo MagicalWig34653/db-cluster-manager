@@ -12,7 +12,9 @@ An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB 
 
 ## Where it stands (2026-12-24)
 
-- **Shown on test VMs with a real manager (arm64 only):** create and restart a MariaDB Galera cluster on Swarm, detect a node outage and recover from a full outage, back up, restore into a test instance (also to a point in time), run three manager replicas, set up fresh servers. Through the API only, not through their web pages: applying OS updates (Debian) and restic host backups (S3).
+- **Shown on test VMs with a real manager (arm64 only), in the web UI:** sign in, connect a Swarm, create and restart a MariaDB Galera cluster, back up, restore into a test instance (also to a point in time).
+- **Shown with a real manager through the API only, not through the web UI:** detecting a node outage, recovering from a full outage, applying OS updates (Debian), restic host backups (S3).
+- **Also shown:** three manager replicas, and setting up fresh servers (in the web UI only joining a Swarm).
 - **Only tested against fakes or invented data:** logical (SQL export) backups, services, image builds, vulnerabilities, key rotation, notification delivery, dashboards, and most newer web pages, including those for patching and host backups.
 - **Missing:** any run on an amd64 server, more users and roles, database and database-user management, adopting existing clusters, an observe-only mode for servers.
 
@@ -34,6 +36,7 @@ Nothing has run on a production Swarm; the first Swarm trial has not started. **
 | Connect a Swarm, enroll hosts, deploy agents (mTLS) | Real (E4, E13) | Real |
 | Revoke a host or agent | Fakes | Mock |
 | Create a 3-node Galera cluster, rolling restart with approval | Real (E4, E13) | Real |
+| Detect a node outage | Real (E4) | Mock |
 | Full-outage diagnosis and recovery | Real (E6, E18) | Mock; no UI for recovery from a zero cluster UUID (Galera has lost the cluster's identity, for example after a total power loss) |
 | Scale, MariaDB update, replace a node | Fakes | Mock |
 | Delete a cluster | Real (E4 re-run) | Mock |
