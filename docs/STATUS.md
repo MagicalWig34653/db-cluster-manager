@@ -1,8 +1,20 @@
 # Current status
 
-Updated: 2026-12-04.
+Updated: 2026-12-24.
 
-Start of a new session: read [the hand-off](handoffs/NEXT-SESSION.md) first (state, unverified areas, open owner decisions, next steps, working rules).
+Start of a new session: read the summary below, then [the hand-off](handoffs/NEXT-SESSION.md) (lab rules, open owner decisions).
+
+## Where the project stands (2026-12-24; inventory of records and code, no VM or manager run)
+
+This section and the [README feature table](../README.md#features-and-verification-status) win over older sections below, which are a dated history and partly outdated.
+
+- **Release:** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) was published on 2026-12-06 (tag `97226a5`; archives for linux amd64/arm64, SBOMs, images on `ghcr.io`, the manager image manifest is readable anonymously and lists amd64 and arm64). Nothing has been installed from these artifacts. `main` is ahead of the tag.
+- **Real manager on arm64 lab VMs:** Galera create and rolling restart (API and UI), outage detection and full-outage recovery (API), backup, inspection restore and point-in-time recovery (API and UI), cluster deletion (API), three replicas with leader loss and rolling redeploy, fresh-server setup, patch reports, restic host backups (API).
+- **Fakes or mock data only:** account recovery, scale and database update, node replacement, restore of a copy into a new cluster, manager configuration backup, applying patches through the manager, services, registries, image build and update, vulnerabilities, notification delivery, dashboards, maintenance, drift, key and membership operations, Kubernetes and SSH provisioning. Most of their UI pages have never run against a real manager.
+- **Missing:** further users and roles (no API), database and database-user management (library only), adoption of existing clusters, observe-only server mode, UI for zero-UUID recovery, creating backup copies and restic sources.
+- **Not verified:** any real amd64 host, a version upgrade of a running manager, load or production-sized data, an independent security review, an installation by a reader without code knowledge including the HA stack.
+
+Next, in this order: correct the remaining outdated "no release" statements in the docs; hide or label unfinished pages; security review; amd64 run from the release image; VM checks from [the hand-off](handoffs/NEXT-SESSION.md) (copy restore into a new cluster, UI against the real manager, cluster changes, bootstrap with container agent and `join-manager`, manager backup and upgrade); independent installation walkthrough.
 
 ## Shared document store package (2026-12-22; refactoring)
 
@@ -672,7 +684,7 @@ documentation, run the optional CI scans and the complete race suite in an
 environment permitting local listeners, then review any findings before
 claiming security or release readiness. W05/R1 gates remain open.
 
-## Phase
+## Phase (history: bootstrap, 2026-10)
 
 Concept documented; Claude Code handover prepared. Go and the monorepo are confirmed. The user explicitly authorized Claude to initialize Git and push a public GitHub repository.
 
@@ -1064,7 +1076,7 @@ Next action for this package: run the complete unchanged verification loop where
 local sockets are permitted; then design authenticated peer readiness and offline
 CA provisioning, and a real closed-binlog/event parser before lab PITR work.
 
-## Next action
+## Next action (history, 2026-10-26)
 
 E9 (2026-10-26) ran the HA manager stack and the coordinated writer on lab VMs (see above). Continue W05: make the outage diagnosis explain its 409 and recognize a Primary component with a zero cluster UUID, repair that state in the lab (operator bootstrap from the highest seqno) and rerun B3 and the guided recovery after a VM power loss; exercise `autoFailover`; resource exhaustion/capacity denial, restart during cleanup, native amd64 evidence.
 

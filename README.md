@@ -4,41 +4,56 @@
 
 # cluster-manager
 
-An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation; no release exists.**
+An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation, not production software.** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) is published (2026-12-06), but nothing has been installed from its archives or images yet.
 
 [![Build](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml)
 [![Docs](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml)
 [Documentation site](https://magicalwig34653.github.io/db-cluster-manager/)
 
-The tag-triggered [release pipeline and verification policy](docs/RELEASING.md) is configured but has not published a release.
+## Where it stands (2026-12-24)
+
+- **Shown on test VMs with a real manager (arm64 only):** create and restart a MariaDB Galera cluster on Swarm, detect a node outage and recover from a full outage, back up, restore into a test instance (also to a point in time), run three manager replicas, set up fresh servers.
+- **Only tested against fakes or invented data:** most newer pages (patching, host backups, services, images, vulnerabilities, keys, notifications, dashboards).
+- **Missing:** any run on an amd64 server, more users and roles, database and database-user management, adopting existing clusters, an observe-only mode for servers.
+
+Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.1.0.
 
 ![Cluster detail page of the web UI](docs/assets/screenshots/real/real-cluster-detail.png)
 
-*Real screenshot: the UI against a real manager on lab VMs (E13, 2026-10-30, English). Cluster detail, operations, hosts and the wizard are real captures; all other screenshots are from the development mock server (invented sample data) and the German ones are mock.*
+*Real screenshot: the UI against a real manager on lab VMs (E13, 2026-10-30).*
 
 ## Features and verification status
 
-Nothing has run on a production Swarm; the first Swarm trial has not started. Levels: **Lab VMs** = ran with the real manager, agents and MariaDB 11.4 on dedicated Lima VMs (arm64), a few times; **Fakes** = unit tests against fakes only; **Mock only** = UI against invented data; **Planned** = not implemented. Details: [current status](docs/STATUS.md). Setup and options: [user guides](docs/guides/en/index.md) and the [configuration reference](docs/guides/en/12-configuration-reference.md) ([Deutsch](docs/guides/de/12-configuration-reference.md)).
+Nothing has run on a production Swarm; the first Swarm trial has not started. **Real** = ran with the real manager (and agents and MariaDB 11.4 where needed) on dedicated Lima VMs (arm64), a few times, mostly once; **Fakes** = unit tests against fakes only; **Mock** = UI driven against invented data only; **Missing** = not built. "API" is the manager, "UI" the web interface. Lab records: [tests/p0/results](tests/p0/results/). Details: [current status](docs/STATUS.md). Setup and options: [user guides](docs/guides/en/index.md) and the [configuration reference](docs/guides/en/12-configuration-reference.md) ([Deutsch](docs/guides/de/12-configuration-reference.md)).
 
-| Feature | Level |
-| --- | --- |
-| Create a 3-node Galera cluster through the manager API with manager-deployed agents | Lab VMs (E4) |
-| Agent enrollment and mTLS 1.3 transport | Lab VMs (E4); revocation, deny-list distribution to agents and revoking manager certificates: Fakes |
-| Health collection and node-outage detection | Lab VMs (E4); node-outage and full-outage events and notifications: Fakes |
-| Full-outage diagnosis, position recovery and approved guided recovery | Lab VMs (E6); separate `recover` permission and outage notification: Fakes |
-| Physical backup to SFTP and inspection restore with digest-bound approval | Lab VMs (E4) |
-| Logical backups, schedules, retention and keyed (HMAC) manifest digests | Fakes |
-| SQL proxy: writer selection, read routing, TLS termination | Lab VMs (E5, lab container); deployment by the manager: Planned |
-| Cluster deletion as an approved plan, host maintenance, drift detection | Fakes |
-| Replicated manager (Raft metastore, peer mTLS with `-issue-peer-certs`, wrapped data keyring with `-print-replica-key`) | Fakes; no multi-replica run on VMs |
-| Web UI in German and English, light and dark; pages for services, image builds, registries, host maintenance, drift, replica keyring, logical backup and retention | Mock only |
-| Kubernetes, web/storage servers, Traefik, image builds, engine updates | Planned ([ADR 0012](docs/decisions/0012-broadened-scope-platform.md)) |
-| Cluster provisioning | Experimental Swarm plan/SSH code and Kubernetes script preview, fakes only ([guide](docs/guides/en/19-provisioning.md)) |
-| AI-assisted vulnerability response (advisory feeds, patched rebuilds or mitigations, selectable AI providers, approval by default) | Wired and UI built, fakes and mock only; proposed ([ADR 0015](docs/decisions/0015-ai-assisted-vulnerability-response.md)) |
+| Feature | API | UI |
+| --- | --- | --- |
+| First administrator, passkey sign-in (Chromium on `localhost`) | Real (E13, E16) | Real |
+| Account recovery | Fakes | Mock |
+| Further users and roles | Missing | Missing |
+| Connect a Swarm, enroll hosts, deploy agents (mTLS) | Real (E4, E13) | Real |
+| Create a 3-node Galera cluster, rolling restart with approval | Real (E4, E13) | Real |
+| Full-outage diagnosis and recovery | Real (E6, E18) | Mock; zero-UUID recovery has no UI |
+| Scale, MariaDB update, replace a node | Fakes | Mock |
+| Delete a cluster | Real (E4 re-run) | Mock |
+| SQL proxy and writer switch | Real, as a lab container (E5, E9, E12); the manager does not deploy it | Mock |
+| Backup now, schedule, retention, inspection restore, point-in-time recovery | Real (E14, E16, E19) | Real |
+| Backup copy to a second target | Real (E14, E19) | Creating a copy: Missing; restore from it: Real |
+| Restore a copy into a new cluster | Fakes | Mock |
+| Back up and restore the manager itself | Fakes | Missing |
+| Three manager replicas, leader loss, rolling redeploy | Real (E9, E12); no real version upgrade yet | — |
+| Fresh-server setup over SSH | Real through the manager (E19); more distributions through a test harness (E17, E20, E22) | Real for joining a Swarm only |
+| OS package reports / applying updates | Reports: Real (E17); applying: Fakes through the manager | Mock |
+| Host file backups with restic | Real (E17) | Mock; creating a source: Missing |
+| Services, registries, image builds, image updates, vulnerabilities, notifications to mail or webhook, dashboards, host maintenance, drift | Fakes | Mock |
+| Image composer | Catalog and four builds ran on a VM without the manager (E17) | Mock |
+| Docker Engine update plans | Fakes; no package-version source, so no runbook export | Mock |
+| Kubernetes, SSH cluster provisioning (experimental, off by default) | Fakes | Mock |
+| Web, storage and Traefik service types; adopting existing clusters; observe-only server mode | Missing | Missing |
 
 ## Screenshots
 
-All from the development mock server with invented data; they show the interface, not verified behaviour.
+Files named `real-*` show a real manager on lab VMs. All others come from the development mock server with invented data; they show the interface, not verified behaviour.
 
 | Operations with approval and progress | Full-outage recovery plan |
 | --- | --- |
