@@ -94,35 +94,35 @@ for (const [size, [width, height]] of Object.entries(widths)) {
 		for (const state of states) {
 			test(`pages ${size} ${theme} ${state}`, async ({ browser }) => {
 				for (const [name, path] of appPages) {
-					const page = await browser.newPage({ viewport: { width, height }, hasTouch: size !== 'desktop' });
+					const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: size !== 'desktop' })).newPage();
 					await prepare(page, theme, state);
 					await page.goto(path);
 					await settle(page, state);
 					await shot(page, `${name}--${size}-${theme}-${state}`, { name, size, theme, state }, state === 'full' || (state === 'error' && theme === 'light' && size === 'desktop'));
-					await page.close();
+					await page.context().close();
 				}
 			});
 		}
 		test(`auth ${size} ${theme}`, async ({ browser }) => {
 			for (const [name, path, auth] of authPages) {
-				const page = await browser.newPage({ viewport: { width, height } });
+				const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
 				await prepare(page, theme, 'full', auth);
 				await page.goto(path);
 				await settle(page, 'full');
 				await shot(page, `${name}--${size}-${theme}-full`, { name, size, theme, state: 'full' }, true);
-				await page.close();
+				await page.context().close();
 			}
 		});
 		test(`drawer ${size} ${theme}`, async ({ browser }) => {
 			test.skip(size === 'desktop', 'fixed sidebar');
-			const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+			const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: true })).newPage();
 			await prepare(page, theme, 'full');
 			await page.goto('/');
 			await settle(page, 'full');
 			await page.getByRole('button', { name: /Navigation/i }).first().click();
 			await page.waitForTimeout(500);
 			await page.screenshot({ path: `${OUT}/shots/drawer--${size}-${theme}-full.png` });
-			await page.close();
+			await page.context().close();
 		});
 	}
 }
@@ -132,7 +132,7 @@ for (const [size, theme] of [['desktop', 'light'], ['phone', 'dark']] as const) 
 	test(`actions ${size}`, async ({ browser }) => {
 		const [width, height] = widths[size];
 		for (const [name, path] of appPages) {
-			const page = await browser.newPage({ viewport: { width, height } });
+			const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
 			await prepare(page, theme, 'full');
 			const buttons = page.locator('main button:visible, main summary:visible');
 			const seen = new Set<string>();
@@ -150,7 +150,7 @@ for (const [size, theme] of [['desktop', 'light'], ['phone', 'dark']] as const) 
 				await page.waitForTimeout(700);
 				await shot(page, `${name}--${size}-${theme}-action${i}`, { name, size, theme, state: `action ${i} "${names[i]}"` }, false);
 			}
-			await page.close();
+			await page.context().close();
 		}
 	});
 }
@@ -158,11 +158,11 @@ for (const [size, theme] of [['desktop', 'light'], ['phone', 'dark']] as const) 
 // English wording check.
 test('pages desktop light english', async ({ browser }) => {
 	for (const [name, path] of appPages) {
-		const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+		const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 		await prepare(page, 'light', 'full', 'signedIn', 'en');
 		await page.goto(path);
 		await settle(page, 'full');
 		await page.screenshot({ path: `${OUT}/shots/${name}--desktop-light-en.png`, fullPage: true });
-		await page.close();
+		await page.context().close();
 	}
 });
