@@ -327,3 +327,10 @@ Next: wire execution of a restore from an approved proposal; UI for copies/verif
 ## Shared document store package (2026-12-22, card 5F370444)
 
 Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers in `patch` and `imageupdate`; see [status](STATUS.md). Next: none for this package.
+
+## Inventory and doc correction (2026-12-24, card 4AB13AEF, step 1)
+
+Done: README feature table and STATUS summary now separate real-manager evidence, fake/mock-only and missing features, and record that v0.1.0 is published. Documentation only; no code, VM or manager run.
+
+Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the outdated "no release" statements in `docs/index.md`, `INSTALL.md`, `RELEASE-CANDIDATE.md` and the hand-off.
+
