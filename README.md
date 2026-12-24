@@ -12,8 +12,8 @@ An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB 
 
 ## Where it stands (2026-12-24)
 
-- **Shown on test VMs with a real manager (arm64 only):** create and restart a MariaDB Galera cluster on Swarm, detect a node outage and recover from a full outage, back up, restore into a test instance (also to a point in time), run three manager replicas, set up fresh servers.
-- **Only tested against fakes or invented data:** most newer pages (patching, host backups, services, images, vulnerabilities, keys, notifications, dashboards).
+- **Shown on test VMs with a real manager (arm64 only):** create and restart a MariaDB Galera cluster on Swarm, detect a node outage and recover from a full outage, back up, restore into a test instance (also to a point in time), run three manager replicas, set up fresh servers. Through the API only, not through their web pages: applying OS updates (Debian) and restic host backups (S3).
+- **Only tested against fakes or invented data:** logical (SQL export) backups, services, image builds, vulnerabilities, key rotation, notification delivery, dashboards, and most newer web pages, including those for patching and host backups.
 - **Missing:** any run on an amd64 server, more users and roles, database and database-user management, adopting existing clusters, an observe-only mode for servers.
 
 Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.1.0.
@@ -32,19 +32,21 @@ Nothing has run on a production Swarm; the first Swarm trial has not started. **
 | Account recovery | Fakes | Mock |
 | Further users and roles | Missing | Missing |
 | Connect a Swarm, enroll hosts, deploy agents (mTLS) | Real (E4, E13) | Real |
+| Revoke a host or agent | Fakes | Mock |
 | Create a 3-node Galera cluster, rolling restart with approval | Real (E4, E13) | Real |
-| Full-outage diagnosis and recovery | Real (E6, E18) | Mock; zero-UUID recovery has no UI |
+| Full-outage diagnosis and recovery | Real (E6, E18) | Mock; no UI for recovery from a zero cluster UUID (Galera has lost the cluster's identity, for example after a total power loss) |
 | Scale, MariaDB update, replace a node | Fakes | Mock |
 | Delete a cluster | Real (E4 re-run) | Mock |
 | SQL proxy and writer switch | Real, as a lab container (E5, E9, E12); the manager does not deploy it | Mock |
-| Backup now, schedule, retention, inspection restore, point-in-time recovery | Real (E14, E16, E19) | Real |
+| Physical backup now, schedule, retention, inspection restore, point-in-time recovery | Real (E14, E16, E19) | Real |
+| Logical backup (SQL export of selected databases) | Fakes; never run on VMs | Mock (method choice in the schedule form) |
 | Backup copy to a second target | Real (E14, E19) | Creating a copy: Missing; restore from it: Real |
 | Restore a copy into a new cluster | Fakes | Mock |
 | Back up and restore the manager itself | Fakes | Missing |
 | Three manager replicas, leader loss, rolling redeploy | Real (E9, E12); no real version upgrade yet | — |
 | Fresh-server setup over SSH | Real through the manager (E19); more distributions through a test harness (E17, E20, E22) | Real for joining a Swarm only |
-| OS package reports / applying updates | Reports: Real (E17); applying: Fakes through the manager | Mock |
-| Host file backups with restic | Real (E17) | Mock; creating a source: Missing |
+| OS package reports / applying updates | Real (E17): reports with apt and dnf; approved apply with apt on Debian only. Not run: dnf apply, reboot after a kernel update, Galera guard | Mock |
+| Host file backups with restic | Real (E17, S3 repository; schedule not run) | Mock; creating a source: Missing |
 | Services, registries, image builds, image updates, vulnerabilities, notifications to mail or webhook, dashboards, host maintenance, drift | Fakes | Mock |
 | Image composer | Catalog and four builds ran on a VM without the manager (E17) | Mock |
 | Docker Engine update plans | Fakes; no package-version source, so no runbook export | Mock |
