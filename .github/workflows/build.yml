@@ -82,6 +82,7 @@ jobs:
           make check
           python3 scripts/check_deploy.py
           python3 scripts/test_check_deploy.py
+          scripts/test-release-step.sh
       - name: Test Go with race detector
         run: go test -race -count=1 -p 4 ./...
       - name: Test frontend

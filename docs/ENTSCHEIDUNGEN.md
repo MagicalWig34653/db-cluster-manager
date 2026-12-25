@@ -109,3 +109,7 @@ None of these is decided. Ask the owner one focused question at a time when the 
 | Kubernetes back end and provisioning | Storage identity for stateful types, SSH/agent bootstrap security, removal and cleanup |
 
 Ask one focused question at a time and wait for the user's response. Do not ask a new question while continuing decisions dependent on its answer. Technical experiments may resolve implementation choices without turning them into unnecessary product questions.
+
+## Release job and an existing release (2026-12-25)
+
+If a release or draft already exists for the tag, the release job uploads the assets (`--clobber`) and keeps title, notes and draft state; generated notes are filled in only when the notes are empty. `gh release create` failed on a release made by hand and left it without assets. A draft is not published automatically. Test: `scripts/test-release-step.sh`.
