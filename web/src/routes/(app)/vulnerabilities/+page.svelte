@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Help from '../../../lib/components/app/Help.svelte';
 	import { api, asApiError, type ApiError, type VulnPollReport } from '../../../lib/api';
 	import {
 		countByPriority,
@@ -66,7 +67,7 @@
 </PageHeader>
 
 <div class="space-y-6">
-	<Alert.Root><Alert.Description>{t('vulnLimitNote')}</Alert.Description></Alert.Root>
+	<Alert.Root><Alert.Description>{t('vulnLimitShort')}<Help class="mt-1"><p>{t('vulnLimitNote')}</p></Help></Alert.Description></Alert.Root>
 	{#if pollError}<ErrorNotice error={pollError} />{/if}
 	{#if report}
 		<Alert.Root role="status">

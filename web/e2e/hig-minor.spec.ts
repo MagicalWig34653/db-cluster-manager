@@ -151,8 +151,8 @@ test('M10 explanations are short, the rest is behind "Mehr dazu"', async ({ page
 	await open(page, '/', 'phone');
 	for (const route of ['/hosts', '/bootstrap', '/image-composer', '/vulnerabilities', '/vulnerabilities/settings', '/settings/modules']) {
 		await visit(page, route);
-		const long = await main(page).locator('p:visible, [data-slot="card-description"]:visible').evaluateAll((els) =>
-			els.filter((e) => !e.closest('details, [data-slot="alert"]')).map((e) => e.textContent!.trim()).filter((t) => t.length > 200)
+		const long = await main(page).locator('p:visible, [data-slot="card-description"]:visible, [data-slot="alert"]:visible').evaluateAll((els) =>
+			els.filter((e) => !e.closest('details')).map((e) => e.textContent!.trim()).filter((t) => t.length > 200)
 		);
 		problems.push(...long.map((s) => `${route}: ${s.length} ${s.slice(0, 50)}`));
 	}
@@ -191,6 +191,11 @@ test('N1 chart labels are at least 11 px on the phone', async ({ page }) => {
 	await expect(text).toBeVisible();
 	const size = await text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize) * (e as SVGTextElement).getScreenCTM()!.a);
 	expect(size).toBeGreaterThanOrEqual(11);
+	const cut = await main(page).locator('svg[role="img"]').first().evaluate((svg) => {
+		const box = svg.getBoundingClientRect();
+		return Array.from(svg.querySelectorAll('text')).map((t) => t.getBoundingClientRect()).filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length;
+	});
+	expect(cut).toBe(0);
 });
 
 test('N2 the finding keeps its heading while loading and on errors', async ({ page }) => {
@@ -231,8 +236,12 @@ test.describe('pictures for review', () => {
 					const page = await browser.newPage({ baseURL: 'http://127.0.0.1:4179' });
 					await open(page, path, size, overrides, theme);
 					if (name === 'cluster') await main(page).getByRole('heading', { name: /Abweich|Swarm-Abgleich/ }).first().scrollIntoViewIfNeeded().catch(() => {});
-					if (name === 'dashboards') await main(page).getByRole('button', { name: /Mock/ }).first().click();
-					if (name === 'hosts') await main(page).getByText('Mehr dazu').last().scrollIntoViewIfNeeded().catch(() => main(page).locator('p').last().scrollIntoViewIfNeeded());
+					if (name === 'dashboards') {
+						await main(page).getByRole('button', { name: /Mock/ }).first().click();
+						await main(page).getByRole('img').first().scrollIntoViewIfNeeded();
+					}
+					if (name === 'hosts') await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+					if (name !== 'loading') await expect(page.getByText('Wird geladen …')).toHaveCount(0);
 					await shot(page, name);
 					await page.close();
 				}

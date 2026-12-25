@@ -16,7 +16,7 @@
 	let width = $state(640);
 	const W = $derived(width || 640);
 	const H = 220;
-	const pad = { l: 48, r: 12, t: 10, b: 24 };
+	const pad = { l: 48, r: 24, t: 10, b: 24 };
 	const chart = $derived(buildChart({ series, gaps, from, to, step, width: W, height: H, pad }));
 	const fmt = (v: number) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }).format(v);
 	const fmtTime = (ms: number) =>
