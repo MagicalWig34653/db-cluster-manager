@@ -21,6 +21,7 @@
 		toneText,
 		vulnErrorKey
 	} from '../../../../lib/vuln';
+	import { managerText } from '../../../../lib/manager-text';
 	import { load } from '../../../../lib/load.svelte';
 	import { locale, t } from '../../../../lib/locale.svelte';
 	import { dateTime, errorMessage } from '../../../../lib/format';
@@ -114,6 +115,11 @@
 	const level = (l: string) => t(levelLabel[l] ?? 'vulnLevelNone');
 </script>
 
+{#if finding.state.status !== 'ok'}
+	<PageHeader title={t('vulnFindingHeading')}>
+		{#snippet actions()}<Button variant="outline" href="/vulnerabilities">{t('vulnBack')}</Button>{/snippet}
+	</PageHeader>
+{/if}
 {#if finding.state.status === 'loading'}
 	<Loading />
 {:else if finding.state.status === 'error'}
@@ -209,18 +215,18 @@
 						{#if p.rationale}
 							<div>
 								<p class="font-medium">{t('vulnRationale')}</p>
-								<p class="whitespace-pre-wrap text-muted-foreground">{p.rationale}</p>
+								<p class="whitespace-pre-wrap text-muted-foreground">{managerText(p.rationale, t)}</p>
 							</div>
 						{/if}
 						<div>
 							<p class="font-medium">{t('vulnPlan')}</p>
 							<p class="text-xs text-muted-foreground">{p.plan.manual ? t('vulnPlanManual') : t('vulnPlanBuild')}</p>
 							<ol class="mt-1 list-decimal space-y-0.5 pl-5">
-								{#each p.plan.steps as s, i (i)}<li><strong>{s.title}</strong>{#if s.detail}: {s.detail}{/if}</li>{/each}
+								{#each p.plan.steps as s, i (i)}<li><strong>{managerText(s.title ?? '', t)}</strong>{#if s.detail}: {managerText(s.detail ?? '', t)}{/if}</li>{/each}
 							</ol>
 							{#if p.plan.majorUpgrade}<p class="mt-1 {toneText.warn}">{t('vulnPlanMajor')}</p>{/if}
-							{#each p.plan.warnings as w (w)}<p class="mt-1 {toneText.warn}">{w}</p>{/each}
-							<p class="mt-1 font-mono text-xs text-muted-foreground">{t('vulnPlanDigest')}: {p.plan.digest}</p>
+							{#each p.plan.warnings as w (w)}<p class="mt-1 {toneText.warn}">{managerText(w, t)}</p>{/each}
+							<p class="mt-1 break-all font-mono text-xs text-muted-foreground">{t('vulnPlanDigest')}: {p.plan.digest}</p>
 						</div>
 						<p class="text-xs text-muted-foreground">{t('vulnDecisionReasons')}: {t(modeKey(p.decision.mode))}{#if p.decision.reasons && p.decision.reasons.length > 0} · {p.decision.reasons.join('; ')}{/if}</p>
 						{#if p.execution}<p>{t('vulnExecution', { text: p.execution })}</p>{/if}

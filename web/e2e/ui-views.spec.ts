@@ -23,7 +23,9 @@ for (const theme of themes) {
 			await expect(form).toBeVisible();
 			await expect(form.getByLabel('Password')).toHaveValue('');
 
-			await form.getByLabel('Schedule (UTC)').fill('bogus');
+			await form.getByLabel('Schedule (UTC)').selectOption('custom');
+			const cron = form.getByRole('textbox', { name: 'Cron expression' });
+			await cron.fill('bogus');
 			await form.getByRole('button', { name: 'Save' }).click();
 			await expect(form.getByRole('alert')).toContainText('schedule');
 			await expect(form.getByLabel('Schedule (UTC)')).toHaveAttribute('aria-invalid', 'true');
@@ -31,13 +33,13 @@ for (const theme of themes) {
 
 			await form.getByLabel('Name').fill('mock-worker-1 config');
 			await form.getByLabel('Paths').fill('/etc\n/opt/app');
-			await form.getByLabel('Schedule (UTC)').fill('30 2 * * *');
+			await form.getByLabel('Schedule (UTC)').selectOption('30 2 * * *');
 			await shot(page, 'host-backups-edit', theme);
 			await form.getByRole('button', { name: 'Save' }).click();
 
 			await expect(page.getByRole('status')).toContainText('Source saved');
 			const updated = page.getByRole('row', { name: /mock-worker-1 config/ });
-			await expect(updated).toContainText('30 2 * * *');
+			await expect(updated).toContainText('Every day at 02:30');
 			await expect(updated).toContainText('/opt/app');
 			const put = (await calls(page)).filter((c) => c.method === 'PUT');
 			expect(put).toHaveLength(1);

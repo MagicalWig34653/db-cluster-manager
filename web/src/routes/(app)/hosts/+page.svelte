@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Help from '../../../lib/components/app/Help.svelte';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
 	import { api, asApiError, type ApiError, type Host } from '../../../lib/api';
@@ -56,7 +57,7 @@
 {:else if hosts.state.status === 'error'}
 	<ApiGate error={hosts.state.error} retry={hosts.reload} />
 {:else if hosts.state.value.length === 0}
-	<StateView kind="empty" message="hostsEmpty" />
+	<StateView kind="empty" message="hostsEmpty" hint="hostsEmptyNext" action={{ href: '/swarms', label: 'toSwarms' }} />
 {:else}
 	<div class="overflow-x-auto rounded-lg border">
 		<Table.Root>
@@ -145,5 +146,6 @@
 		{@const mh = hosts.state.value.find((x) => x.nodeId === maintHost)}
 		{#if mh}<div class="mt-4">{#key mh.nodeId + String(!!mh.maintenance)}<MaintenancePanel host={mh} onchange={hosts.refresh} />{/key}</div>{/if}
 	{/if}
-	<p class="mt-3 text-xs text-muted-foreground">{t('hostsHint')} {t('hostsAgentNote')} {t('hostsRuntimeNote')}</p>
+	<p class="mt-3 text-sm text-muted-foreground">{t('hostsShort')}</p>
+	<Help><p>{t('hostsHint')}</p><p>{t('hostsAgentNote')}</p><p>{t('hostsRuntimeNote')}</p></Help>
 {/if}

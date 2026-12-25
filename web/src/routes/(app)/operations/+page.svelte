@@ -21,7 +21,7 @@
 {:else if ops.state.status === 'error'}
 	<ErrorNotice error={ops.state.error} retry={ops.reload} />
 {:else if sorted.length === 0}
-	<StateView kind="empty" message="operationsEmpty" />
+	<StateView kind="empty" message="operationsEmpty" hint="operationsEmptyNext" action={{ href: '/clusters', label: 'toClusters' }} />
 {:else}
 	<p class="mb-4 text-xs text-muted-foreground">{t('opNoPause')}</p>
 	<!-- Timeline, newest first. -->

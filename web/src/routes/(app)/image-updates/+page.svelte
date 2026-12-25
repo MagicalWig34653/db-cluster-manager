@@ -1,10 +1,12 @@
 <script lang="ts">
+	import ErrorNotice from '../../../lib/components/app/ErrorNotice.svelte';
 	import { api, asApiError, type ApiError, type ImageUpdateImage, type ImageUpdatePlan } from '../../../lib/api';
 	import { planActions, policySummary, type ImageUpdateAction } from '../../../lib/image-update';
 	import { load } from '../../../lib/load.svelte';
 	import { locale, t } from '../../../lib/locale.svelte';
 	import { dateTime } from '../../../lib/format';
 	import PageHeader from '../../../lib/components/app/PageHeader.svelte';
+	import StateView from '../../../lib/components/app/StateView.svelte';
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
 	import Loading from '../../../lib/components/app/Loading.svelte';
 	import { Button } from '../../../lib/components/ui/button/index.js';
@@ -39,13 +41,13 @@
 
 <PageHeader title={t('iuTitle')} intro={t('iuIntro')} />
 {#if message}<p class="text-sm" role="status">{message}</p>{/if}
-{#if error}<p class="text-sm text-destructive" role="alert">{error.message}</p>{/if}
+{#if error}<ErrorNotice {error} />{/if}
 
 <section class="space-y-3" aria-labelledby="iu-services">
 	<h2 id="iu-services" class="text-lg font-medium">{t('iuServices')}</h2>
 	{#if services.state.status === 'loading'}<Loading />
 	{:else if services.state.status === 'error'}<ApiGate error={services.state.error} retry={services.reload} />
-	{:else if !services.state.value.length}<p class="text-sm text-muted-foreground">{t('iuNoServices')}</p>
+	{:else if !services.state.value.length}<StateView kind="empty" message="iuNoServices" hint="iuNoServicesNext" action={{ href: '/services', label: 'toServices' }} />
 	{:else}
 		<div class="overflow-x-auto">
 		<Table.Root>
@@ -73,7 +75,7 @@
 	<h2 id="iu-plans" class="text-lg font-medium">{t('iuPlans')}</h2>
 	{#if plans.state.status === 'loading'}<Loading />
 	{:else if plans.state.status === 'error'}<ApiGate error={plans.state.error} retry={plans.reload} />
-	{:else if !plans.state.value.length}<p class="text-sm text-muted-foreground">{t('iuNoPlans')}</p>
+	{:else if !plans.state.value.length}<StateView kind="empty" message="iuNoPlans" hint="iuNoPlansNext" />
 	{:else}
 		<div class="overflow-x-auto">
 		<Table.Root>
@@ -94,7 +96,7 @@
 						<Table.Cell class="space-x-2 whitespace-nowrap">
 							<Button size="sm" variant="ghost" aria-expanded={open === p.id} aria-controls="iu-detail-{p.id}" onclick={() => show(p.id)}>{t('iuDetails')}</Button>
 							{#each planActions(p) as a (a)}
-								<Button size="sm" variant={a === 'approve' || a === 'apply' ? 'default' : 'outline'} disabled={busy !== ''} onclick={() => act(p, a)}>{t(label[a])}</Button>
+								<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => act(p, a)}>{t(label[a])}</Button>
 							{/each}
 						</Table.Cell>
 					</Table.Row>

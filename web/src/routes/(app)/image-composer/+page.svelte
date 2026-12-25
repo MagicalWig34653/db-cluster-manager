@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Help from '../../../lib/components/app/Help.svelte';
+	import { managerText } from '../../../lib/manager-text';
 	import { api, asApiError, type ApiError, type ComposerCatalog, type ComposerField, type ComposerPreview, type ImageBuildJob, type ImageBuildPlan } from '../../../lib/api';
 	import {
 		applicableFields,
@@ -157,7 +159,7 @@
 	const rangeText = (f: ComposerField) => t('cmpRange', { min: f.min ?? '', max: f.max ?? '' });
 </script>
 
-<PageHeader title={t('cmpTitle')} intro={t('cmpIntro')} />
+<PageHeader title={t('cmpTitle')} intro={t('cmpShort')} more={t('cmpIntro')} />
 
 {#if catalog.state.status === 'loading' || (catalog.state.status === 'ok' && !form)}
 	<Loading />
@@ -176,7 +178,7 @@
 						<div class="space-y-1.5">
 							<Label for="cmp-name">{t('cmpName')}</Label>
 							<Input id="cmp-name" value={form.name} oninput={(e) => set((c) => ({ ...c, name: e.currentTarget.value }))} autocomplete="off" aria-invalid={touched && issuesAt(issues, 'name').length > 0} aria-describedby="cmp-name-err" />
-							<p id="cmp-name-err" class="text-xs text-red-700 dark:text-red-400">{touched ? issuesAt(issues, 'name').map((i) => i.message).join(' ') : ''}</p>
+							<p id="cmp-name-err" class="text-xs text-red-700 dark:text-red-400">{touched ? issuesAt(issues, 'name').map((i) => managerText(i.message, t)).join(' ') : ''}</p>
 						</div>
 						<div class="grid gap-4 sm:grid-cols-2">
 							<div class="space-y-1.5">
@@ -196,7 +198,7 @@
 							<Label for="cmp-digest">{t('cmpDigest')}</Label>
 							<Input id="cmp-digest" class="font-mono" value={form.digest} oninput={(e) => set((c) => ({ ...c, digest: e.currentTarget.value }))} autocomplete="off" placeholder={t('exampleSha')} aria-invalid={touched && issuesAt(issues, 'base.digest').length > 0} aria-describedby="cmp-digest-hint" />
 							<p id="cmp-digest-hint" class="text-xs {touched && issuesAt(issues, 'base.digest').length > 0 ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}">
-								{touched && issuesAt(issues, 'base.digest').length > 0 ? issuesAt(issues, 'base.digest')[0].message : t('cmpDigestHint', { image: rel ? `${rel.image}:${rel.tag}` : '' })}
+								{touched && issuesAt(issues, 'base.digest').length > 0 ? managerText(issuesAt(issues, 'base.digest')[0].message, t) : t('cmpDigestHint', { image: rel ? `${rel.image}:${rel.tag}` : '' })}
 							</p>
 						</div>
 						<fieldset class="space-y-1.5">
@@ -240,7 +242,7 @@
 									<span class="text-xs font-normal text-muted-foreground">{comp.process === 'main' ? t('cmpProcessMain') : comp.process === 'companion' ? t('cmpProcessCompanion') : t('cmpProcessNone')}</span>
 								</h3>
 							</Card.Title>
-							<p class="text-sm text-muted-foreground">{localText(comp.description, lang)}</p>
+							<Help><p>{localText(comp.description, lang)}</p></Help>
 							{#if avail.length === 0}<p class="text-xs text-muted-foreground">{t('cmpNotOnRelease')}</p>{/if}
 							{#if blockers.length > 0}<p class="text-xs text-muted-foreground">{t('cmpNeeds', { names: names(blockers) })}</p>{/if}
 							{#if needed.length > 0}<p class="text-xs text-muted-foreground">{t('cmpNeededBy', { names: names(needed) })}</p>{/if}
@@ -262,7 +264,7 @@
 											{/each}
 										</div>
 										{#if issuesAt(issues, `components[${comp.id}].features`).length > 0}
-											<p class="text-xs text-red-700 dark:text-red-400">{issuesAt(issues, `components[${comp.id}].features`)[0].message}</p>
+											<p class="text-xs text-red-700 dark:text-red-400">{managerText(issuesAt(issues, `components[${comp.id}].features`)[0].message, t)}</p>
 										{/if}
 									</fieldset>
 								{/if}
@@ -295,7 +297,7 @@
 															{/if}
 														{/if}
 														<p id="{id}-d" class="text-xs {problems.length > 0 ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}">
-															{#if problems.length > 0}{problems.map((p) => p.message).join(' ')}{:else}
+															{#if problems.length > 0}{problems.map((p) => managerText(p.message, t)).join(' ')}{:else}
 																{f.help ? localText(f.help, lang) + ' ' : ''}{f.type === 'int' ? rangeText(f) + '. ' : ''}{t('cmpDefaultIs', { value: f.type === 'bool' ? (f.default ? t('cmpOn') : t('cmpOff')) : defaultText(f) })}
 															{/if}
 														</p>
@@ -331,7 +333,7 @@
 							<section aria-labelledby="cmp-issues" class="space-y-1">
 								<h3 id="cmp-issues" class="text-sm font-medium">{t('cmpIssues')}</h3>
 								<ul class="list-disc space-y-0.5 pl-5 text-sm">
-									{#each flatIssues as i (i.path + i.message)}<li><code class="font-mono text-xs break-all">{i.path}</code> {i.message}</li>{/each}
+									{#each flatIssues as i (i.path + i.message)}<li><code class="font-mono text-xs break-all">{i.path}</code> {managerText(i.message, t)}</li>{/each}
 								</ul>
 							</section>
 						{/if}

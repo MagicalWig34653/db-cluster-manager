@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { managerText } from '../../manager-text';
 	import type { MessageKey } from '../../i18n';
 	import { plainKinds } from '../../names';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -310,7 +311,7 @@
 								<li class="flex flex-wrap items-baseline gap-x-3 py-2">
 									<Status kind="severity" value={e.severity} />
 									<time class="text-xs text-muted-foreground" datetime={e.time} title={dateTime(e.time, locale.value)}>{relativeAge(e.time, locale.value)}</time>
-									<span class="min-w-0 flex-1">{plainKinds(e.message, t)}</span>
+									<span class="min-w-0 flex-1">{plainKinds(managerText(e.message, t), t)}</span>
 								</li>
 							{/each}
 						</ul>

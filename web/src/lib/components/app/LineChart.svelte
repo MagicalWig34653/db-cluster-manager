@@ -13,7 +13,8 @@
 		label
 	}: { series: MetricSeries; gaps?: MetricGap[]; from: number; to: number; step: number; label: string } = $props();
 
-	const W = 640;
+	let width = $state(640);
+	const W = $derived(width || 640);
 	const H = 220;
 	const pad = { l: 48, r: 12, t: 10, b: 24 };
 	const chart = $derived(buildChart({ series, gaps, from, to, step, width: W, height: H, pad }));
@@ -30,6 +31,7 @@
 </script>
 
 <!-- Colors come from tokens. Gaps differ from the line by pattern; unavailable differs from no data by a cross pattern, not only by color. -->
+<div bind:clientWidth={width}>
 <svg viewBox="0 0 {W} {H}" class="h-auto w-full text-primary" role="img" aria-label={summary}>
 	<defs>
 		<pattern id="gap-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -41,10 +43,10 @@
 	</defs>
 	{#each chart.yTicks as tick (tick.value)}
 		<line x1={pad.l} x2={W - pad.r} y1={tick.y} y2={tick.y} class="stroke-border" stroke-width="1" />
-		<text x={pad.l - 6} y={tick.y} text-anchor="end" dominant-baseline="middle" class="fill-muted-foreground text-[10px]">{fmt(tick.value)}</text>
+		<text x={pad.l - 6} y={tick.y} text-anchor="end" dominant-baseline="middle" class="fill-muted-foreground text-xs">{fmt(tick.value)}</text>
 	{/each}
 	{#each chart.xTicks as tick (tick.time)}
-		<text x={tick.x} y={H - 6} text-anchor="middle" class="fill-muted-foreground text-[10px]">{fmtTime(tick.time)}</text>
+		<text x={tick.x} y={H - 6} text-anchor="middle" class="fill-muted-foreground text-xs">{fmtTime(tick.time)}</text>
 	{/each}
 	{#each chart.gaps as g, i (i)}
 		<rect x={g.x1} y={pad.t} width={Math.max(g.x2 - g.x1, 1)} height={H - pad.t - pad.b} fill={g.kind === 'unavailable' ? 'url(#gap-cross)' : 'url(#gap-hatch)'}>
@@ -59,6 +61,7 @@
 		{/if}
 	{/each}
 </svg>
+</div>
 <p class="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
 	<span>{summary}</span>
 	{#if hasOther}

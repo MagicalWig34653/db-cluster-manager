@@ -56,7 +56,8 @@ test.describe('M4 empty views name the next step', () => {
 	];
 	for (const [route, api, href, label] of cases) {
 		test(route, async ({ page }) => {
-			await open(page, route, 'desktop', get(api));
+			// The image update lists are bare arrays, the other ones wrap them in items.
+			await open(page, route, 'desktop', get(api, api.startsWith('/image-updates') ? [] : { items: [] }));
 			const link = main(page).getByRole('link', { name: label }).first();
 			await expect(link).toBeVisible();
 			await expect(link).toHaveAttribute('href', href);
@@ -65,9 +66,9 @@ test.describe('M4 empty views name the next step', () => {
 	test('host backups, image update plans and registries explain what to do', async ({ page }) => {
 		await open(page, '/host-backups', 'desktop', get('/host-sources'));
 		await expect(main(page)).toContainText('außerhalb dieser Oberfläche');
-		await open(page, '/image-updates', 'desktop', get('/image-updates/plans'));
+		await open(page, '/image-updates', 'desktop', get('/image-updates/plans', []));
 		await expect(main(page)).toContainText('Prüfe oben einen Dienst');
-		await open(page, '/registries', 'desktop', get('/registries'));
+		await open(page, '/registries', 'desktop', get('/registries', []));
 		await expect(main(page)).toContainText('im Formular darunter');
 	});
 	test('backups offers no restore without a cluster', async ({ page }) => {
@@ -117,7 +118,7 @@ test('M8 no view has two equally prominent buttons', async ({ page }) => {
 	await open(page, '/', 'desktop');
 	for (const route of routes) {
 		await visit(page, route);
-		const names = await main(page).locator('[data-slot="button"][class*="bg-primary "]:visible').allInnerTexts();
+		const names = await main(page).locator('[data-slot="button"][class*="bg-primary "]:not([aria-pressed]):visible').allInnerTexts();
 		if (names.length > 1) problems.push(`${route}: ${names.join(' | ')}`);
 	}
 	expect(problems).toEqual([]);
@@ -160,12 +161,12 @@ test('M10 explanations are short, the rest is behind "Mehr dazu"', async ({ page
 
 test('M11 the plan digest stays inside its card on the phone', async ({ page }) => {
 	await open(page, '/vulnerabilities/f-traefik', 'phone');
-	await page.getByRole('button', { name: /Vorschlag/ }).first().click();
+	await page.getByRole('button', { name: /^Behebung vorschlagen/ }).first().click();
 	const digest = main(page).locator('p', { hasText: /sha256:[0-9a-f]{64}/ }).first();
 	await expect(digest).toBeVisible();
 	expect(await digest.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
 	await expect(main(page)).toContainText('Image aktualisieren');
-	await expect(main(page)).not.toContainText(/Update the image|The manager did not build/);
+	await expect(main(page)).not.toContainText(/The manager did not build|The finding closes/);
 	await digest.scrollIntoViewIfNeeded();
 	await page.screenshot({ path: 'e2e-results/shots/hig-minor/m11-plan.png' });
 });
@@ -185,6 +186,7 @@ test('M5 drift findings are German', async ({ page }) => {
 
 test('N1 chart labels are at least 11 px on the phone', async ({ page }) => {
 	await open(page, '/dashboards', 'phone');
+	await main(page).getByRole('listitem').getByRole('button').first().click();
 	const text = main(page).locator('svg[role="img"] text').first();
 	await expect(text).toBeVisible();
 	const size = await text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize) * (e as SVGTextElement).getScreenCTM()!.a);

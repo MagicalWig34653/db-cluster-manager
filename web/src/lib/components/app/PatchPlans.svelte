@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorNotice from './ErrorNotice.svelte';
 	import { api, asApiError, type ApiError, type PatchHostSummary, type PatchPlan } from '../../api';
 	import { load } from '../../load.svelte';
 	import { locale, t } from '../../locale.svelte';
@@ -43,7 +44,7 @@
 		<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={reboot} />{t('patchWithReboot')}</label>
 		<Button size="sm" disabled={!hostId || busy !== ''} onclick={propose}>{t('patchPropose')}</Button>
 	</div>
-	{#if error}<p class="text-sm text-destructive" role="alert">{error.message}</p>{/if}
+	{#if error}<ErrorNotice {error} />{/if}
 	{#if plans.state.status === 'loading'}<Loading />
 	{:else if plans.state.status === 'error'}<ApiGate error={plans.state.error} retry={plans.reload} />
 	{:else if !plans.state.value.length}<p class="text-sm text-muted-foreground">{t('patchNoPlans')}</p>
@@ -62,8 +63,8 @@
 						<Table.Cell>{t(`patchPlan_${p.state}`)}{#if p.error}<div class="text-xs text-destructive">{p.error}</div>{/if}</Table.Cell>
 						<Table.Cell>{dateTime(p.createdAt, locale.value) ?? '—'}</Table.Cell>
 						<Table.Cell><div class="flex flex-wrap justify-end gap-2">
-							{#if p.state === 'proposed'}<Button size="sm" disabled={busy !== ''} onclick={() => act(p, 'approve')}>{t('patchApprove')}</Button>{/if}
-							{#if p.state === 'approved'}<Button size="sm" disabled={busy !== ''} onclick={() => act(p, 'apply')}>{t('patchApply')}</Button>{/if}
+							{#if p.state === 'proposed'}<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => act(p, 'approve')}>{t('patchApprove')}</Button>{/if}
+							{#if p.state === 'approved'}<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => act(p, 'apply')}>{t('patchApply')}</Button>{/if}
 							{#if p.state === 'proposed' || p.state === 'approved'}<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => act(p, 'decline')}>{t('patchDecline')}</Button>{/if}
 							{#if p.containerRuntime}<Button size="sm" variant="ghost" aria-expanded={guardOpen === p.id} onclick={() => (guardOpen = guardOpen === p.id ? '' : p.id)}>{t('patchGuardDetails')}</Button>{/if}
 						</div></Table.Cell>

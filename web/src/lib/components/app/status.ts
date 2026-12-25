@@ -43,10 +43,17 @@ const severityViews: Record<Severity | 'error', StatusView> = {
 	unknown
 };
 
+const serviceViews: Record<string, StatusView> = {
+	healthy: { icon: CircleCheck, label: 'svcHealthy', tone: 'ok' },
+	degraded: { icon: TriangleAlert, label: 'svcDegraded', tone: 'warn' },
+	unhealthy: { icon: CircleX, label: 'svcUnhealthy', tone: 'bad' },
+	unknown: { icon: CircleQuestionMark, label: 'svcUnknown', tone: 'unknown' }
+};
+
 // Anything outside the known sets falls back to "unknown", never to a healthy look.
-export function statusView(kind: 'state' | 'operation' | 'severity', value: string): StatusView {
+export function statusView(kind: 'state' | 'operation' | 'severity' | 'service', value: string): StatusView {
 	const table: Record<string, StatusView> =
-		kind === 'state' ? stateViews : kind === 'operation' ? operationViews : severityViews;
+		kind === 'state' ? stateViews : kind === 'operation' ? operationViews : kind === 'service' ? serviceViews : severityViews;
 	return Object.hasOwn(table, value) ? table[value] : unknown;
 }
 

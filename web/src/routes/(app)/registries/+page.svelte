@@ -12,6 +12,7 @@
 	import { Input } from '../../../lib/components/ui/input/index.js';
 	import { Label } from '../../../lib/components/ui/label/index.js';
 	import PageHeader from '../../../lib/components/app/PageHeader.svelte';
+	import StateView from '../../../lib/components/app/StateView.svelte';
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
 	import Loading from '../../../lib/components/app/Loading.svelte';
 
@@ -59,7 +60,7 @@
 	{:else if registries.state.status === 'error'}
 		<ApiGate error={registries.state.error} retry={registries.reload} />
 	{:else if registries.state.value.length === 0}
-		<p class="text-sm text-muted-foreground">{t('regEmpty')}</p>
+		<StateView kind="empty" message="regEmpty" hint="regEmptyNext" />
 	{:else}
 		<div class="rounded-lg border">
 			<Table.Root>

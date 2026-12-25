@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TimezoneSelect from './TimezoneSelect.svelte';
 	import { patchDays, patchModes, patchReboots, type PatchPolicy } from '../../api';
 	import type { MessageKey } from '../../i18n';
 	import { t } from '../../locale.svelte';
@@ -70,7 +71,7 @@
 			</div>
 			<div class="space-y-1.5">
 				<Label for="{prefix}-w{i}-zone">{t('patchWindowZone')}</Label>
-				<Input id="{prefix}-w{i}-zone" bind:value={w.zone} autocomplete="off" placeholder="Europe/Berlin" />
+				<TimezoneSelect id="{prefix}-w{i}-zone" bind:value={w.zone} />
 			</div>
 			<div class="md:col-span-3"><Button type="button" variant="outline" size="sm" onclick={() => removeWindow(i)}>{t('patchWindowRemove', { n: i + 1 })}</Button></div>
 		</div>
