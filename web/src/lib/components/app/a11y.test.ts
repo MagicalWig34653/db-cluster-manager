@@ -11,7 +11,7 @@ describe('accessible shared states', () => {
     expect(render(StateView, { props: { kind: 'loading', message: 'loading' } }).body).toContain('role="status"');
     const error = render(StateView, { props: { kind: 'error', message: 'apiNotAvailable' } }).body;
     expect(error).toContain('role="alert"');
-    expect(error).toContain('API');
+    expect(error).toContain('Not available');
   });
   it('announces and lists validation errors', () => {
     const html = render(FormErrors, { props: { errors: ['valSvcName', 'valSvcImage'] } }).body;

@@ -111,7 +111,7 @@ func (o *Operations) PlanClusterOperation(actor authz.Subject, id string, req ga
 	if _, err = o.Svc.store.Txn(od, cd); err != nil {
 		return api.ClusterOperationPlan{}, err
 	}
-	o.Svc.recordEvent(c.Swarm, id, api.SeverityInfo, fmt.Sprintf("%s planned %s, operation %s awaits approval", actor.ID, req.Kind, opID))
+	o.Svc.recordEvent(c.Swarm, id, api.SeverityInfo, fmt.Sprintf("%s planned %s, operation %s awaits approval", actor.ID, op.Kind, opID))
 	o.start(l, op, nil)
 	return api.ClusterOperationPlan{ID: opID, Kind: op.Kind, Approval: api.OperationApproval{Digest: digest}, Plan: plan, AgentSteps: op.Steps}, nil
 }

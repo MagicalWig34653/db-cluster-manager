@@ -109,7 +109,7 @@ func TestDriftDetectorRecordsEventOnChange(t *testing.T) {
 		recs, _ := List[EventRecord](l.Store(), CollEvents)
 		n := 0
 		for _, r := range recs {
-			if strings.Contains(r.Value.Message, "drifted") {
+			if strings.Contains(r.Value.Message, "no longer matches") {
 				n++
 			}
 		}

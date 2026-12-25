@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { plainKinds } from '../../../lib/names';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
 	import { api } from '../../../lib/api';
@@ -46,7 +47,7 @@
 							{#if e.swarm}<span class="font-mono text-muted-foreground">{e.swarm}</span>{/if}
 							{#if !e.cluster && !e.swarm}<span class="text-muted-foreground">{t('managerLevel')}</span>{/if}
 						</Table.Cell>
-						<Table.Cell class="whitespace-normal">{e.message}</Table.Cell>
+						<Table.Cell class="whitespace-normal">{plainKinds(e.message, t)}</Table.Cell>
 					</Table.Row>
 				{/each}
 			</Table.Body>

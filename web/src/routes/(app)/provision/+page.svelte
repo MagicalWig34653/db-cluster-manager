@@ -75,7 +75,7 @@
 					{#if i > 0}<Button type="button" variant="outline" onclick={() => removeHost(i)}>{t('provisionRemove')}</Button>{/if}
 				</fieldset>
 			{/each}
-			<div class="flex gap-3"><Button type="button" variant="outline" onclick={addHost}>{t('provisionAddHost')}</Button><Button type="submit" disabled={busy}>{t('provisionCheck')}</Button></div>
+			<div class="flex flex-wrap gap-3"><Button type="button" variant="outline" onclick={addHost}>{t('provisionAddHost')}</Button><Button type="submit" class="h-auto min-h-8 max-w-full py-1 whitespace-normal" disabled={busy}>{t('provisionCheck')}</Button></div>
 			{#if touched && !validProvision(form) && !plan}<p role="alert" class="text-sm text-destructive">{t('provisionInvalid')}</p>{/if}
 		</form></Card.Content>
 	</Card.Root>

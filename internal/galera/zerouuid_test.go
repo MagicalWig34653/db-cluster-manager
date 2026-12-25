@@ -109,7 +109,7 @@ func TestDiagnoseZeroUUIDWithoutPositionsOrMajority(t *testing.T) {
 	if d.Candidate != "" || d.AutoEligible || d.Kind != PlanZeroUUIDRecovery || len(d.Plan.Steps) != 0 {
 		t.Fatalf("diagnosis = %+v", d)
 	}
-	if !strings.Contains(strings.Join(d.Reasons, "\n"), "wsrep-recover") {
+	if !strings.Contains(strings.Join(d.Reasons, "\n"), "recover the positions") {
 		t.Errorf("reasons = %v", d.Reasons)
 	}
 	// Only one of three readable: no majority, no candidate.

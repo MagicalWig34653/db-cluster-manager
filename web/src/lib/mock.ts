@@ -73,17 +73,17 @@ const digest = (c: string) => c.repeat(64);
 const operations: Record<string, unknown>[] = [
 	{
 		id: 'mock-op-3',
-		kind: 'mock-backup',
+		kind: 'dbbackup/backup',
 		swarm: 'mock-swarm-a',
 		cluster: 'mock-galera',
 		state: 'running',
 		startedAt: ago(4),
-		progress: { stepsDone: 2, stepsTotal: 5, step: 'mock-stream-backup', command: 'mock-backup', target: 'mock-host-1', state: 'running', attempts: 2, waiting: 'mock: waiting for the stream to finish', lastError: 'mock: agent unreachable (connection refused), retry scheduled', polls: 3, since: ago(2), updatedAt: ago(0) }
+		progress: { stepsDone: 2, stepsTotal: 5, step: '02-wait-backup', command: 'mock-backup', target: 'mock-host-1', state: 'running', attempts: 2, waiting: 'mock: waiting for the stream to finish', lastError: 'mock: agent unreachable (connection refused), retry scheduled', polls: 3, since: ago(2), updatedAt: ago(0) }
 	},
-	{ id: 'mock-op-4', kind: 'mock-inspection-restore', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'pending', startedAt: ago(3), reason: 'mock: waiting for approval', approval: { digest: digest('a') } },
-	{ id: 'mock-op-5', kind: 'mock-replace-node', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'pending', startedAt: ago(30), reason: 'mock: quorum not certain' },
-	{ id: 'mock-op-2', kind: 'mock-failover', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'succeeded', startedAt: ago(90), endedAt: ago(88), approval: { digest: digest('b'), approvedBy: 'mock-admin', approvedAt: ago(89) } },
-	{ id: 'mock-op-1', kind: 'mock-deploy-agent', swarm: 'mock-swarm-b', state: 'failed', startedAt: ago(600), endedAt: ago(598) },
+	{ id: 'mock-op-4', kind: 'dbbackup/inspection', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'pending', startedAt: ago(3), reason: 'mock: waiting for approval', approval: { digest: digest('a') } },
+	{ id: 'mock-op-5', kind: 'galera/replace-node', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'pending', startedAt: ago(30), reason: 'mock: quorum not certain' },
+	{ id: 'mock-op-2', kind: 'galera/rolling-restart', swarm: 'mock-swarm-a', cluster: 'mock-galera', state: 'succeeded', startedAt: ago(90), endedAt: ago(88), approval: { digest: digest('b'), approvedBy: 'mock-admin', approvedAt: ago(89) } },
+	{ id: 'mock-op-1', kind: 'service/update', swarm: 'mock-swarm-b', state: 'failed', startedAt: ago(600), endedAt: ago(598) },
 	{ id: 'mock-op-0', kind: 'mock-unknown-kind', state: 'unknown' }
 ];
 const hosts: Record<string, unknown>[] = [
@@ -163,7 +163,7 @@ function pendingOp(kind: string, cluster: string, digestChar: string, stepsTotal
 		startedAt: new Date().toISOString(),
 		reason: 'mock: waiting for approval',
 		approval: { digest: digest(digestChar) },
-		progress: { stepsDone: 0, stepsTotal, step: 'mock-approval-gate', state: 'pending' }
+		progress: { stepsDone: 0, stepsTotal, step: 'approval-gate', state: 'pending' }
 	};
 	operations.unshift(op);
 	return op;
@@ -240,8 +240,8 @@ const driftReports: Record<string, unknown> = {
 	'mock-galera': {
 		cluster: 'mock-galera', checkedAt: ago(1), inSync: false,
 		findings: [
-			{ kind: 'foreign-labels', service: 'mock-galera-n2', detail: 'Service mock-galera-n2 carries a label the manager did not set (com.example.owner=ops).', action: 'Check whether the label is intended; remove it with docker service update --label-rm if not.' },
-			{ kind: 'not-running', slot: 'mock-node-3', service: 'mock-galera-n3', detail: 'Node service has no running task and the cluster is not in maintenance.', action: 'Look at docker service ps mock-galera-n3; replace the node from the cluster page if the host is lost.' },
+			{ kind: 'foreign-labels', service: 'mock-galera-n2', detail: 'Service mock-galera-n2 carries a label the manager did not set (com.example.owner=ops).', action: 'Check whether the label is intended; remove it in Docker if not.' },
+			{ kind: 'not-running', slot: 'mock-node-3', service: 'mock-galera-n3', detail: 'Node service has no running task and the cluster is not in maintenance.', action: 'Look at the task errors of the service; replace the node from the cluster page if the host is lost.' },
 			{ kind: 'placement-changed', slot: 'mock-node-1', service: 'mock-galera-n1', detail: 'Placement constraint differs from the cluster record (node.hostname == mock-host-9 instead of mock-host-1).', action: 'Restore the constraint, or record the move by replacing the node.' }
 		]
 	},
@@ -366,7 +366,7 @@ function platformMock(method: string, path: string, query: URLSearchParams, body
 		const end = method === 'DELETE';
 		const plan: any = maintenancePlan(id, end);
 		if (end ? !h.maintenance : h.maintenance || !plan.safe) return json(409, { error: 'conflict' });
-		const ops = plan.clusters.map((c: any) => { const o = pendingOp(end ? 'host/maintenance-end' : 'host/maintenance', c.cluster, '2', c.steps.length); (o as any).state = 'running'; delete (o as any).approval; (o as any).reason = undefined; return { id: o.id, kind: o.kind }; });
+		const ops = plan.clusters.map((c: any) => { const o = pendingOp(end ? 'galera/host-maintenance-end' : 'galera/host-maintenance', c.cluster, '2', c.steps.length); (o as any).state = 'running'; delete (o as any).approval; (o as any).reason = undefined; return { id: o.id, kind: o.kind }; });
 		if (end) delete h.maintenance;
 		else h.maintenance = { since: new Date().toISOString(), by: 'mock-admin', reason: body?.reason, operations: ops.map((o: any) => o.id), ready: false };
 		return json(202, { host: id, operations: ops, plan });
@@ -412,7 +412,7 @@ function platformMock(method: string, path: string, query: URLSearchParams, body
 			{ id: `s${i}-gate`, kind: 'gate-synced', slot: s, note: 'Require fresh Synced evidence in one Primary component', conditions: ['wsrep_local_state = Synced', 'No other operation running'] },
 			{ id: `s${i}-act`, kind: kind === 'scale-out' ? 'add-node' : kind === 'scale-in' ? 'remove-node' : kind === 'minor-upgrade' ? 'upgrade-node' : 'restart-node', slot: s }
 		]);
-		const op = pendingOp(`cluster/${kind}`, cluster, 'f', steps.length);
+		const op = pendingOp(`galera/${kind}`, cluster, 'f', steps.length);
 		return json(202, {
 			id: op.id,
 			kind: op.kind,

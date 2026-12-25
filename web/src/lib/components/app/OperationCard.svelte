@@ -3,6 +3,7 @@
 	import { dateTime, relativeAge } from '../../format';
 	import { approvalView, canAbort, canApprove, canResume } from '../../operations';
 	import { kindLabel, phase, phaseLabel, planKept, planSteps, progressView } from '../../lifecycle';
+	import { stepLabel } from '../../names';
 	import { locale, t } from '../../locale.svelte';
 	import * as Alert from '../ui/alert/index.js';
 	import { Button } from '../ui/button/index.js';
@@ -40,7 +41,7 @@
 	const prog = $derived(progressView(op.progress));
 	const steps = $derived(planSteps(op.kind));
 	const kept = $derived(planKept(op.kind));
-	const kindKey = $derived(kindLabel(op.kind));
+	const kindName = $derived(t(kindLabel(op.kind)));
 
 	async function run(fn: () => Promise<unknown>, done: 'requested' | 'approved') {
 		busy = true;
@@ -69,7 +70,7 @@
 </script>
 
 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-	<span class="font-medium">{kindKey ? t(kindKey) : op.kind}</span>
+	<span class="font-medium">{kindName}</span>
 	<!-- While an approval is due the phase badge says it; "Pending" would repeat it. -->
 	{#if ph !== 'awaitingApproval'}<Status kind="operation" value={op.state} />{/if}
 	{#if ph === 'awaitingApproval' || ph === 'paused'}<span class="rounded border px-1.5 text-xs">{t(phaseLabel[ph])}</span>{/if}
@@ -102,7 +103,7 @@
 		<!-- While the approval is due the current step is the approval gate itself; the approval box says that in words. -->
 		{#if prog.step && op.state !== 'succeeded' && ph !== 'awaitingApproval'}
 			<p class="mt-1 text-xs text-muted-foreground">
-				{t('progressCurrent')}: <span class="font-mono">{prog.step}</span>{#if prog.target} · {t('progressTarget')}: <span class="font-mono">{prog.target}</span>{/if}
+				{t('progressCurrent')}: {t(stepLabel(prog.step))}{#if prog.target} · {t('progressTarget')}: <span class="font-mono">{prog.target}</span>{/if}
 				{#if prog.attempts > 0 || prog.polls > 0} · {t('progressAttempts', { attempts: prog.attempts, polls: prog.polls })}{/if}
 			</p>
 		{/if}
@@ -157,10 +158,10 @@
 	{#if confirmAbort}
 		<Alert.Root id="abort-confirm-{op.id}" variant="destructive" role="group" aria-label={t('abortOp')} aria-describedby="abort-body-{op.id}">
 			<Alert.Description class="space-y-2">
-				<p id="abort-body-{op.id}">{t('abortConfirmBody', { kind: op.kind })}</p>
+				<p id="abort-body-{op.id}">{t('abortConfirmBody', { kind: kindName })}</p>
 				<div class="flex gap-2">
 					<Button size="sm" variant="destructive" disabled={busy} onclick={() => run(() => api.abortOperation(op.id), 'requested')}>{t('abortConfirm')}</Button>
-					<Button ref={cancelAbort} size="sm" variant="ghost" onclick={hideAbort}>{t('cancel')}</Button>
+					<Button ref={cancelAbort} size="sm" variant="ghost" onclick={hideAbort}>{t('abortKeep')}</Button>
 				</div>
 			</Alert.Description>
 		</Alert.Root>

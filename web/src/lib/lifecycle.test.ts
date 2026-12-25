@@ -66,11 +66,11 @@ describe('operation phase and progress', () => {
 		expect(planSteps('galera/full-outage-recovery')?.length).toBe(7);
 		expect(planSteps('dbbackup/restore-cluster')).toEqual(['copyRestorePlan2', 'copyRestorePlan3', 'copyRestorePlan4']);
 		expect(planKept('dbbackup/restore-cluster')).toBe('copyRestoreKept');
-		expect(planSteps('galera/replace')).toBeUndefined();
+		expect(planSteps('galera/unheard-of')).toBeUndefined();
 	});
 	it('names the copy restore in plain language and keeps unknown kinds as reported', () => {
 		expect(kindLabel('dbbackup/restore-cluster')).toBe('opKindCopyRestore');
-		expect(kindLabel('galera/replace')).toBeUndefined();
+		expect(kindLabel('galera/unheard-of')).toBe('opOther');
 	});
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stepLabel } from '../../names';
 	import { api, asApiError, clusterOperationKinds, type ApiError, type ClusterNode, type ClusterOperationKind, type ClusterOperationPlan } from '../../api';
 	import { clusterOperationInput, clusterOperationLabel, needsImage, needsSlot, planInputProblem, scaleInBelowThree } from '../../clusterplan';
 	import type { MessageKey } from '../../i18n';
@@ -96,9 +97,7 @@
 						<ol class="list-decimal space-y-1 pl-5">
 							{#each planned.plan.steps as s (s.id)}
 								<li>
-									<span class="font-mono text-xs">{s.kind}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
-									{#if s.note}<span class="text-muted-foreground"> — {s.note}</span>{/if}
-									{#if s.conditions?.length}<ul class="list-disc pl-5 text-xs text-muted-foreground">{#each s.conditions as c (c)}<li>{c}</li>{/each}</ul>{/if}
+									<span>{t(stepLabel(s.kind))}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
 								</li>
 							{/each}
 						</ol>

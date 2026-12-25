@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stepLabel } from '../../names';
 	import PlanBlock from './PlanBlock.svelte';
 	import type { ServicePlan } from '../../api';
 	import { downloadPlan, planView } from '../../services';
@@ -30,7 +31,7 @@
  <section class="space-y-2 rounded border p-3">
   <h4 class="font-medium">{t('svcConfigs')}</h4><p class="text-muted-foreground">{t('svcConfigsHint')}</p>
   {#each plan.steps.filter(s => s.config) as step (step.id)}
-   <div class="break-all text-xs"><p class="font-mono">{step.kind} · {step.config}</p>
+   <div class="break-all text-xs"><p>{t(stepLabel(step.kind))} · <span class="font-mono">{step.config}</span></p>
     {#if step.artifact}<p>{t('svcConfigArtifact')}: {step.artifact}</p>{/if}
     {#if step.after?.length}<p>{t('svcConfigAfter')}: {step.after.join(', ')}</p>{/if}
    </div>
@@ -42,7 +43,7 @@
 		<ol class="list-decimal space-y-1 pl-5">
 			{#each plan.steps as s (s.id)}
 				<li>
-					<span class="font-mono text-xs">{s.kind}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
+					<span>{t(stepLabel(s.kind))}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
 					{#if s.note}<span class="text-muted-foreground"> — {s.note}</span>{/if}
 					{#if s.conditions?.length}
 						<ul class="list-disc pl-5 text-xs text-muted-foreground">{#each s.conditions as c (c)}<li>{c}</li>{/each}</ul>
