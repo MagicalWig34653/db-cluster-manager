@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Help from '../../../lib/components/app/Help.svelte';
 	import { onDestroy } from 'svelte';
 	import { api, asApiError, type ApiError } from '../../../lib/api';
 	import {
@@ -85,9 +86,12 @@
 	const canRun = $derived(!!view && (view.status === 'approved' || view.status === 'paused' || (view.status === 'main-complete' && view.lockdownApproved)));
 </script>
 
-<PageHeader title={t('bootTitle')} intro={t('bootIntro')} />
+<PageHeader title={t('bootTitle')} intro={t('bootShort')} more={t('bootIntro')} />
 <div class="space-y-6">
-	<p class="text-sm text-muted-foreground">{t('bootSafety')}</p>
+	<div>
+		<p class="text-sm text-muted-foreground">{t('bootSafetyShort')}</p>
+		<Help><p>{t('bootSafety')}</p></Help>
+	</div>
 
 	{#if !view}
 		<Card.Root>

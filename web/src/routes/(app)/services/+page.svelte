@@ -26,11 +26,10 @@
 
 	import ServiceDetails from '../../../lib/components/app/ServiceDetails.svelte';
 	import ServiceUpdate from '../../../lib/components/app/ServiceUpdate.svelte';
-	import { Badge } from '../../../lib/components/ui/badge/index.js';
+	import Status from '../../../lib/components/app/Status.svelte';
 	let updating = $state<ServiceInfo>();
  let healthNow = $state(Date.now());
  onMount(() => { const timer = setInterval(() => { healthNow = Date.now(); services.refresh(); }, 15000); return () => clearInterval(timer); });
-	const healthLabels = { healthy: 'svcHealthy', degraded: 'svcDegraded', unhealthy: 'svcUnhealthy', unknown: 'svcUnknown' } as const;
 	const services = load(api.services);
 	const swarms = load(api.swarms);
 	const hosts = load(api.hosts);
@@ -184,7 +183,7 @@
 							<Table.Cell class="font-mono text-xs">{imageOf(s) ?? t('notReported')}</Table.Cell>
 							<Table.Cell>
          {@const health = serviceHealth(s.health, healthNow)}
-         <Badge variant={health === 'unhealthy' ? 'destructive' : health === 'healthy' ? 'default' : 'secondary'}>{t(healthLabels[health])}</Badge>
+         <Status kind="service" value={health} />
          {#if s.health}<p class="text-xs">{s.health.running}/{s.health.desired}{s.health.updateState ? ` · ${t(updateStateLabel(s.health.updateState))}` : ''}</p><Freshness at={s.health.observedAt} />{#each s.health.reasons ?? [] as reason}<p class="text-xs text-muted-foreground">{reason}</p>{/each}{/if}
         </Table.Cell><Table.Cell><Freshness plain at={s.createdAt} /></Table.Cell>
 							<Table.Cell>

@@ -8,6 +8,9 @@
 	import { Label } from '../ui/label/index.js';
 	import { checkClass, selectClass } from './fieldClass';
 	import ApiGate from './ApiGate.svelte';
+	import ScheduleField from './ScheduleField.svelte';
+	import TimezoneSelect from './TimezoneSelect.svelte';
+	import { presetOf, scheduleText } from '../../schedule';
 	import FollowOperation from './FollowOperation.svelte';
 
 	// Start a backup now and edit the schedule of one cluster. The manager
@@ -84,10 +87,10 @@
 	<h3 class="font-medium">{name}</h3>
 	<p class="text-muted-foreground">
 		{t('backupPolicy')}:
-		{#if p}{p.enabled ? p.schedule : t('policyOff')}{#if p.timezone} ({p.timezone}){/if}{#if p.enabled}, {t('policyMethodShown', { method: t(p.method === 'logical' ? 'methodLogical' : 'methodPhysical') })}{/if}{:else}{summary?.policy ?? t('notReported')}{/if}
+		{#if p}{p.enabled ? scheduleText(p.schedule, t) : t('policyOff')}{#if p.timezone}{' '}({p.timezone}){/if}{#if p.enabled}, {t('policyMethodShown', { method: t(p.method === 'logical' ? 'methodLogical' : 'methodPhysical') })}{/if}{:else}{summary?.policy ?? t('notReported')}{/if}
 	</p>
 	<div class="flex flex-wrap gap-2">
-		<Button size="sm" disabled={starting} onclick={start}>{t('backupStart')}</Button>
+		<Button size="sm" variant="outline" disabled={starting} onclick={start}>{t('backupStart')}</Button>
 		<Button size="sm" variant="outline" disabled={archiving} onclick={archive} aria-describedby="bp-arch-hint-{cluster}">{t('binlogArchive')}</Button>
 		{#if !editing}<Button size="sm" variant="outline" onclick={edit}>{t('policyEdit')}</Button>{/if}
 	</div>
@@ -112,14 +115,14 @@
 			<label class="flex items-center gap-2"><input type="checkbox" class={checkClass} bind:checked={form.enabled} />{t('policyEnabled')}</label>
 			<div class="space-y-1.5">
 				<Label for="bp-sched-{cluster}">{t('policySchedule')}</Label>
-				<Input id="bp-sched-{cluster}" class="font-mono" bind:value={form.schedule} autocomplete="off" aria-invalid={invalid.includes('schedule')} aria-describedby="bp-sched-hint-{cluster}" />
+				<ScheduleField id="bp-sched-{cluster}" bind:value={form.schedule} invalid={invalid.includes('schedule')} describedby="bp-sched-hint-{cluster}" />
 				<p id="bp-sched-hint-{cluster}" class="text-xs {invalid.includes('schedule') ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}">
-					{invalid.includes('schedule') ? t('valCron') : t('policyScheduleHint')}
+					{invalid.includes('schedule') ? t('valCron') : presetOf(form.schedule) ? '' : t('policyScheduleHint')}
 				</p>
 			</div>
 			<div class="space-y-1.5">
 				<Label for="bp-tz-{cluster}">{t('policyTimezone')}</Label>
-				<Input id="bp-tz-{cluster}" bind:value={form.timezone} autocomplete="off" aria-invalid={invalid.includes('timezone')} />
+				<TimezoneSelect id="bp-tz-{cluster}" bind:value={form.timezone} invalid={invalid.includes('timezone')} />
 				{#if invalid.includes('timezone')}<p class="text-xs text-red-700 dark:text-red-400">{t('valTimezone')}</p>{/if}
 			</div>
 			<div class="space-y-1.5">
@@ -172,7 +175,7 @@
 				{#if form.archiveEnabled}
 					<div class="space-y-1.5">
 						<Label for="bp-arch-{cluster}">{t('policyArchiveSchedule')}</Label>
-						<Input id="bp-arch-{cluster}" class="font-mono" bind:value={form.archiveSchedule} autocomplete="off" aria-invalid={invalid.includes('archiveSchedule')} />
+						<ScheduleField id="bp-arch-{cluster}" bind:value={form.archiveSchedule} invalid={invalid.includes('archiveSchedule')} />
 						{#if invalid.includes('archiveSchedule')}<p class="text-xs text-red-700 dark:text-red-400">{t('valCron')}</p>{/if}
 					</div>
 				{/if}

@@ -333,6 +333,11 @@ Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers 
 - Done: B1 and H-1 to H-6, checked against the mock backend (`web/e2e/hig.spec.ts`), including the acceptance follow-up (operation names, approval and event wording, state words).
 - Next: the medium findings of the audit; translate manager messages that the UI shows verbatim.
 
+## HIG medium and minor findings (2026-12-25, card 07FA146E)
+
+- Done: M3 to M12, N1, N2 against the mock backend (see [status](STATUS.md)); decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
+- Next: owner decision on the M1/M2 picture proposal; message codes instead of sentence matching when the manager API is next changed.
+
 ## Inventory and doc correction (2026-12-24, card 4AB13AEF, step 1)
 
 Done: README feature table and STATUS summary now separate real-manager evidence, fake/mock-only and missing features, and record that v0.1.0 is published. Documentation only; no code, VM or manager run.

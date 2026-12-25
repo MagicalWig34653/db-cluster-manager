@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { managerText } from '../../../lib/manager-text';
 	import { plainKinds } from '../../../lib/names';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
@@ -23,7 +24,7 @@
 {:else if events.state.status === 'error'}
 	<ErrorNotice error={events.state.error} retry={events.reload} />
 {:else if sorted.length === 0}
-	<StateView kind="empty" message="eventsEmpty" />
+	<StateView kind="empty" message="eventsEmpty" hint="eventsEmptyNext" action={{ href: '/clusters', label: 'toClusters' }} />
 {:else}
 	<div class="rounded-lg border">
 		<Table.Root>
@@ -47,7 +48,7 @@
 							{#if e.swarm}<span class="font-mono text-muted-foreground">{e.swarm}</span>{/if}
 							{#if !e.cluster && !e.swarm}<span class="text-muted-foreground">{t('managerLevel')}</span>{/if}
 						</Table.Cell>
-						<Table.Cell class="whitespace-normal">{plainKinds(e.message, t)}</Table.Cell>
+						<Table.Cell class="whitespace-normal">{plainKinds(managerText(e.message, t), t)}</Table.Cell>
 					</Table.Row>
 				{/each}
 			</Table.Body>

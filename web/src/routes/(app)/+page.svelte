@@ -54,7 +54,7 @@
 				<Card.Title><h2>{t('inventory')}</h2></Card.Title>
 			</Card.Header>
 			<Card.Content class="space-y-4">
-				{#each [{ label: t('countSwarms'), href: '/swarms', l: swarms }, { label: t('countClusters'), href: '/clusters', l: clusters }] as row (row.href)}
+				{#each [{ label: t('countSwarms'), href: '/swarms', l: swarms, next: { href: '/swarms', label: 'emptyConnectSwarm' as const } }, { label: t('countClusters'), href: '/clusters', l: clusters, next: { href: '/clusters/new', label: 'emptyNewCluster' as const } }] as row (row.href)}
 					<div>
 						<h3 class="mb-1 text-sm font-medium"><a class="underline-offset-4 hover:underline" href={row.href}>{row.label}</a></h3>
 						{#if row.l.state.status === 'loading'}
@@ -62,7 +62,7 @@
 						{:else if row.l.state.status === 'error'}
 							<ErrorNotice error={row.l.state.error} retry={row.l.reload} />
 						{:else if row.l.state.value.length === 0}
-							<p class="text-sm text-muted-foreground">0</p>
+							<p class="text-sm text-muted-foreground">0 · <a class="underline underline-offset-4" href={row.next.href}>{t(row.next.label)}</a></p>
 						{:else}
 							<p class="text-sm"><span class="text-2xl font-semibold">{row.l.state.value.length}</span></p>
 							<ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t('byState')}>

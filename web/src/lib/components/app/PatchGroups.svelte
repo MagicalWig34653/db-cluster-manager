@@ -96,7 +96,7 @@
 		{:else if defaults.state.status === 'error'}<ApiGate error={defaults.state.error} retry={defaults.reload} />
 		{:else}
 			<PatchPolicyFields bind:policy={defaultDraft} {errors} prefix="pp-default" />
-			<Button type="submit" disabled={busy !== ''}>{t('patchPolicySave')}</Button>
+			<Button type="submit" variant="outline" disabled={busy !== ''}>{t('patchPolicySave')}</Button>
 		{/if}
 	</form>
 
@@ -143,7 +143,7 @@
 			<label class="flex items-center gap-2 text-sm"><input type="checkbox" class={checkClass} bind:checked={groupOwn} />{t('patchGroupOwnPolicy')}</label>
 			{#if groupOwn}<PatchPolicyFields bind:policy={groupDraft} {errors} prefix="pp-group" />{/if}
 			<div class="flex gap-2">
-				<Button type="submit" disabled={busy !== ''}>{t('patchGroupSave')}</Button>
+				<Button type="submit" variant="outline" disabled={busy !== ''}>{t('patchGroupSave')}</Button>
 				{#if groupEditing}<Button type="button" variant="outline" onclick={newGroup}>{t('patchGroupNew')}</Button>{/if}
 			</div>
 		</form>
@@ -169,6 +169,6 @@
 		</div>
 		<label class="flex items-center gap-2 text-sm"><input type="checkbox" class={checkClass} bind:checked={hostOwn} disabled={!hostId} />{t('patchHostOverride')}</label>
 		{#if hostOwn}<PatchPolicyFields bind:policy={hostDraft} {errors} prefix="pp-host" />{/if}
-		<Button type="submit" disabled={!hostId || busy !== ''}>{t('patchHostSave')}</Button>
+		<Button type="submit" variant="outline" disabled={!hostId || busy !== ''}>{t('patchHostSave')}</Button>
 	</form>
 </section>

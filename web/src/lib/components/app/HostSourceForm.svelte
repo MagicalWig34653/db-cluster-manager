@@ -6,6 +6,7 @@
 	import { textareaClass, selectClass } from './fieldClass';
 	import { focusFirstInvalid } from './form-focus';
 	import ErrorNotice from './ErrorNotice.svelte';
+	import ScheduleField from './ScheduleField.svelte';
 	import FormErrors from './FormErrors.svelte';
 	import { Button } from '../ui/button/index.js';
 	import { Input } from '../ui/input/index.js';
@@ -54,7 +55,7 @@
 		</div>
 		<div class="space-y-1.5">
 			<Label for="{id}-sched">{t('hostBackupsSchedule')}</Label>
-			<Input id="{id}-sched" class="font-mono text-xs" placeholder="30 2 * * *" bind:value={draft.schedule} aria-invalid={errors.includes('hostBackupsErrSchedule')} />
+			<ScheduleField id="{id}-sched" manual bind:value={draft.schedule} invalid={errors.includes('hostBackupsErrSchedule')} />
 		</div>
 		<div class="space-y-1.5">
 			<Label for="{id}-subset">{t('hostBackupsCheckSubset')}</Label>

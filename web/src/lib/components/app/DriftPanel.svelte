@@ -4,6 +4,7 @@
 	import { api } from '../../api';
 	import { dateTime } from '../../format';
 	import { load } from '../../load.svelte';
+	import { managerText } from '../../manager-text';
 	import { driftLabel, driftOrdered, driftSummary } from '../../platform';
 	import { locale, t } from '../../locale.svelte';
 	import * as Card from '../ui/card/index.js';
@@ -44,8 +45,8 @@
 					{#each driftOrdered(r.findings) as f, i (i)}
 						<li class="rounded-md border p-3">
 							<p class="font-medium">{t(driftLabel[f.kind])}{#if f.slot} <span class="font-mono text-xs text-muted-foreground">({f.slot})</span>{/if}{#if f.service} <span class="font-mono text-xs text-muted-foreground">{f.service}</span>{/if}</p>
-							<p class="mt-1">{f.detail}</p>
-							<p class="mt-1 text-muted-foreground"><span class="font-medium">{t('driftAction')}:</span> {f.action}</p>
+							<p class="mt-1">{managerText(f.detail, t)}</p>
+							<p class="mt-1 text-muted-foreground"><span class="font-medium">{t('driftAction')}:</span> {managerText(f.action, t)}</p>
 						</li>
 					{/each}
 				</ul>

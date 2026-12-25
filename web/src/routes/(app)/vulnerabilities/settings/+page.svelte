@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Help from '../../../../lib/components/app/Help.svelte';
 	import { api, asApiError, vulnModes, vulnProviderKinds, type ApiError, type VulnProvider } from '../../../../lib/api';
 	import {
 		autoKinds,
@@ -289,7 +290,10 @@
 
 	<section class="space-y-4" aria-labelledby="vs-providers">
 		<h2 id="vs-providers" class="text-lg font-semibold">{t('vulnProvidersTitle')}</h2>
-		<p class="text-sm text-muted-foreground">{t('vulnProvidersIntro')}</p>
+		<div>
+			<p class="text-sm text-muted-foreground">{t('vulnProvidersShort')}</p>
+			<Help><p>{t('vulnProvidersIntro')}</p></Help>
+		</div>
 		{#if providers.state.status === 'loading'}
 			<Loading />
 		{:else if providers.state.status === 'error'}
@@ -378,7 +382,7 @@
 				<div class="space-y-1.5"><Label for="vp-tok">{t('vulnPTokens')}</Label><Input id="vp-tok" inputmode="numeric" bind:value={pform.tokensPerDay} /></div>
 			</div>
 			{#if pInvalid.includes('limits')}<p class="text-sm text-destructive" role="alert">{t('vulnValPLimits')}</p>{/if}
-			<div><Button type="submit" disabled={pBusy}>{t('vulnCreateProvider')}</Button></div>
+			<div><Button type="submit" variant="outline" disabled={pBusy}>{t('vulnCreateProvider')}</Button></div>
 			{#if pErr}<p class="text-sm text-destructive" role="alert">{pErr}</p>{/if}
 			{#if pMsg}<p class="text-sm" role="status">{pMsg}</p>{/if}
 		</form>

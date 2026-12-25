@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { managerText } from '../../manager-text';
 	import type { PatchPlan } from '../../api';
 	import type { MessageKey } from '../../i18n';
 	import { t } from '../../locale.svelte';
@@ -23,7 +24,7 @@
 	</div>
 	{#if guard}
 		<p class="text-xs text-muted-foreground">{t('patchGuardVersion')}: <span class="font-mono">{guard.version ?? '—'}</span>{#if plan.engineVersionBefore && plan.engineVersionAfter}{' · '}{t('patchGuardChange')}: <span class="font-mono">{plan.engineVersionBefore} → {plan.engineVersionAfter}</span>{/if}</p>
-		<p>{guard.restartNote}</p>
+		<p>{managerText(guard.restartNote, t)}</p>
 		<ul class="space-y-1">
 			{#each guard.checks as c (c.name)}
 				<li class="flex items-start gap-2">

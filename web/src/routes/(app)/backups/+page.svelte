@@ -6,6 +6,7 @@
 	import { copyChoices } from '../../../lib/copies';
 	import { formatUtc, pitrReady, utcInputToRfc3339 } from '../../../lib/pitr';
 	import { Input } from '../../../lib/components/ui/input/index.js';
+	import { scheduleText } from '../../../lib/schedule';
 	import { load } from '../../../lib/load.svelte';
 	import { t } from '../../../lib/locale.svelte';
 	import { checkClass, selectClass } from '../../../lib/components/app/fieldClass';
@@ -142,7 +143,7 @@
 	{:else if clusters.state.status === 'error'}
 		<ErrorNotice error={clusters.state.error} retry={clusters.reload} />
 	{:else if clusters.state.value.length === 0}
-		<StateView kind="empty" message="clustersEmpty" />
+		<StateView kind="empty" message="clustersEmpty" hint="clustersEmptyNext" action={{ href: '/clusters/new', label: 'emptyNewCluster' }} />
 	{:else}
 		{#if backups.state.status === 'error'}<ApiGate error={backups.state.error} retry={backups.reload} />{/if}
 		<div class="rounded-lg border">
@@ -161,7 +162,7 @@
 						{@const b = summary(c.id)}
 						<Table.Row>
 							<Table.Cell class="font-medium">{c.name}</Table.Cell>
-							<Table.Cell>{b?.policy ?? (b ? t('policyNoSchedule') : t('notReported'))}</Table.Cell>
+							<Table.Cell>{b?.policy ? scheduleText(b.policy, t) : b ? t('policyNoSchedule') : t('notReported')}</Table.Cell>
 							<Table.Cell>{#if b?.lastBackupAt ?? c.lastBackupAt}<Freshness plain at={b?.lastBackupAt ?? c.lastBackupAt} />{:else}{t('stateUnknown')}{/if}</Table.Cell>
 							<Table.Cell>
 								{#if b?.lastVerifiedRestoreAt ?? c.lastVerifiedRestoreAt}<Freshness plain at={b?.lastVerifiedRestoreAt ?? c.lastVerifiedRestoreAt} />{:else}{t('neverVerifiedUnknown')}{/if}
@@ -182,6 +183,7 @@
 		</Card.Root>
 	{/if}
 
+	{#if clusters.state.status === 'ok' && clusters.state.value.length > 0}
 	<Card.Root>
 		<Card.Header>
 			<Card.Title><h2>{t('restoreWizard')}</h2></Card.Title>
@@ -330,5 +332,6 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
+	{/if}
 
 </div>

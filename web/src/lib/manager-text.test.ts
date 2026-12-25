@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { managerText } from './manager-text';
+import { translate, type MessageKey, type Params } from './i18n';
+
+const de = (k: MessageKey, p?: Params) => translate('de', k, p);
+const en = (k: MessageKey, p?: Params) => translate('en', k, p);
+
+// Sentences as the manager writes them (internal/manager/drift.go,
+// internal/vuln/remediation.go, internal/imagecompose, internal/patch/engine.go).
+const sentences = [
+	'no service of this node exists in the Swarm',
+	'find out why the service disappeared; replace the node on the cluster page only after checking its storage',
+	'service ID abc, recorded def',
+	'the service was recreated outside the manager; inspect it, and replace the node through the manager instead of editing services by hand',
+	'the service is not marked as belonging to this installation',
+	'the agents refuse such services; restore the marking or replace the node',
+	'the service is no longer pinned to its server',
+	'restore the pinned placement; a node must not move away from its local volume',
+	'scaled to 0 replicas outside maintenance or an operation',
+	'if this was not intended, start the node again by a maintenance end on its host or check the last operation',
+	'no running task',
+	"check the node's health and task errors; replace it if it failed",
+	"service carries this cluster's label but is not one of its nodes",
+	'review it; the manager neither adopts nor removes it',
+	'cluster Shop no longer matches what was set up (services: n1); open the cluster page for details, nothing is changed automatically',
+	'cluster Shop matches its Swarm services again',
+	'The advisory states 3.1.5 as fixed version of traefik.',
+	'The advisory states no fixed version newer than the installed one. Review mitigations manually or request an AI analysis.',
+	'Update the image',
+	'The manager did not build traefik:v3.1.2; update it to a release containing traefik v3.1.5 (manual).',
+	'Verify',
+	'The finding closes when the inventory no longer matches the advisory.',
+	'Verify the fix',
+	'Rescan the built image; the finding closes when openssl is at 3.0.1 or newer. Rollout is not automated yet.',
+	'Record the decision',
+	'No change is made. The finding stays open and is re-evaluated on every poll.',
+	'Major version upgrade: never applied automatically.',
+	'The rebuild takes package versions from the distribution repository at build time; whether it reaches the fixed version is verified only by rescanning, which is not implemented yet.',
+	'If the vulnerable component comes from the base image, a new base image digest is needed; plan that build manually.',
+	'Mitigation expires at 2027-01-01T00:00:00Z and re-alerts before then; it is proposed for removal when a patch lands.',
+	"must be 1-63 characters of letters, digits, space, '.', '_' or '-'",
+	'distribution "debian" release "9" is not in the catalog',
+	'the base image must be pinned by digest (sha256:<64 hex>); floating tags are not built',
+	'unknown component',
+	'selected more than once',
+	'version "9" is not in the catalog (available: 1, 2)',
+	'nginx 1.2 is not available on Debian 13; versions available there: 1.3',
+	'"x" is not an allowed option of nginx',
+	'"x" is not available on Debian 13',
+	'"x" is not available for nginx 1.2 on Debian 13',
+	'setting is not in the allow-list of nginx',
+	'only applies when php is selected',
+	'select at least one component',
+	'php requires nginx',
+	'nginx cannot be combined with apache',
+	'single-process rule: only one main process per image (nginx, apache selected)',
+	'select a main process: a web server, an application runtime, SFTP, the job runner or PHP',
+	'PHP can only accompany a web server (nginx, apache or caddy), not node',
+	'"linux/x" is not supported (linux/amd64 or linux/arm64)',
+	'linux/arm64 is not offered by the Debian 13 base image',
+	'nginx 1.2 is not available for linux/arm64 on Debian 13',
+	'must not be smaller than upload_max_filesize',
+	'must not be smaller than post_max_size',
+	'must not exceed pm.max_spare_servers',
+	'must lie between pm.min_spare_servers and pm.max_spare_servers',
+	'must not exceed pm.max_children',
+	'must be between 1 and 5',
+	'must be at most 80 characters',
+	'A daemon restart affects all containers on this host.',
+	'A daemon restart affects the engine on this host; live-restore is enabled, so running containers should keep running, which is not guaranteed for every change.',
+	'A daemon restart affects all containers on this host: they stop and restart (live-restore is false).'
+];
+
+describe('manager sentences in the reader\'s language', () => {
+	it.each(sentences)('%s', (s) => {
+		expect(managerText(s, de)).not.toBe(s);
+		expect(managerText(s, en)).toBeTruthy();
+	});
+	it('keeps names and values', () => {
+		expect(managerText('php requires nginx', de)).toBe('php braucht nginx.');
+	});
+	it('never hides a sentence it does not know', () => {
+		expect(managerText('something new', de)).toBe('something new');
+	});
+});

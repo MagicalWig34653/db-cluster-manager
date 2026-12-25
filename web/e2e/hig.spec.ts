@@ -174,7 +174,7 @@ test.describe('H-5 red on red reaches 4.5 : 1', () => {
 	for (const theme of themes) {
 		test(theme, async ({ page }) => {
 			await open(page, '/services', 'desktop', theme);
-			const badge = page.locator('[data-slot="badge"]').filter({ hasText: 'Ungesund' }).first();
+			const badge = page.locator('[data-slot="status"]').filter({ hasText: 'Ungesund' }).first();
 			expect(await contrast(badge)).toBeGreaterThanOrEqual(4.5);
 			await badge.scrollIntoViewIfNeeded();
 			await shot(page, `h5-badge-${theme}`);

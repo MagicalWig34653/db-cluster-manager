@@ -22,7 +22,7 @@
 {:else if clusters.state.status === 'error'}
 	<ErrorNotice error={clusters.state.error} retry={clusters.reload} />
 {:else if clusters.state.value.length === 0}
-	<StateView kind="empty" message="clustersEmpty" />
+	<StateView kind="empty" message="clustersEmpty" hint="clustersEmptyNext" action={{ href: '/clusters/new', label: 'emptyNewCluster' }} />
 {:else}
 	<div class="rounded-lg border">
 		<Table.Root>

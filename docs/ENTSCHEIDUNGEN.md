@@ -115,3 +115,11 @@ Ask one focused question at a time and wait for the user's response. Do not ask 
 ## Release job and an existing release (2026-12-25)
 
 If a release or draft already exists for the tag, the release job uploads the assets (`--clobber`) and keeps title, notes and draft state; generated notes are filled in only when the notes are empty. `gh release create` failed on a release made by hand and left it without assets. A draft is not published automatically. Test: `scripts/test-release-step.sh`.
+
+## HIG medium and minor findings (2026-12-25, card 07FA146E)
+
+- **Menu grouping (M1) and overview order (M2) are not built.** Both change the look of the app; the rule is picture first, build after the owner's yes, and design card ADC0A84B redraws this navigation at the end. Only a picture proposal exists.
+- **Image base digest stays a typed field (part of M9).** Choosing it needs a registry lookup, which is a new function.
+- **Manager texts are translated in the UI** by known sentence (`web/src/lib/manager-text.ts`); unknown text is shown unchanged. Alternative: message codes from the manager API, which changes the API and every producer; do that when the API is touched anyway.
+- **Schedules are chosen from presets**, a cron expression is only for the unusual case, so no stored schedule is rewritten.
+- **One solid primary button per view.** Repeated row actions and secondary forms use the outline style; a selected option (`aria-pressed`) does not count as an action.

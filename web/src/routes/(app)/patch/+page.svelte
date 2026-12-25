@@ -67,7 +67,7 @@
 						{#if error}<ApiGate {error} retry={() => show(h.host.id)} />{/if}
 						{#if view}
 							<div class="space-y-3 py-2">
-								<Button size="sm" disabled={busy} onclick={() => poll(h.host.id)}>{busy ? t('patchPolling') : t('patchPoll')}</Button>
+								<Button size="sm" variant="outline" disabled={busy} onclick={() => poll(h.host.id)}>{busy ? t('patchPolling') : t('patchPoll')}</Button>
 								{#each view.warnings as w (w)}<p class="text-sm text-amber-700 dark:text-amber-400">{w}</p>{/each}
 								{#if !view.summary.securityKnown}<p class="text-sm text-amber-700 dark:text-amber-400">{t('patchSecurityUnknown')}</p>{/if}
 								{#if view.rebootReasons.length}<p class="text-sm">{t('patchRebootReasons')}: {view.rebootReasons.join(', ')}</p>{/if}

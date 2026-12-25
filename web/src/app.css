@@ -183,3 +183,22 @@
 		scroll-behavior: auto !important;
 	}
 }
+
+/* Targets for fingers: check and radio rows, links that stand on their own.
+   Links inside running text are read, not aimed at. */
+@layer base {
+	@media (max-width: 820px), (pointer: coarse) {
+		label:has(input:is([type='checkbox'], [type='radio'])) {
+			display: flex;
+			align-items: center;
+			min-height: 2.75rem;
+		}
+		a:not(p a, [data-slot='button']),
+		p > a:only-child,
+		summary {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2rem;
+		}
+	}
+}
