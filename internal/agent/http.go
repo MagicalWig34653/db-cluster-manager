@@ -108,6 +108,23 @@ func NewCommandHandler(h Handler, peer func(*http.Request) string) http.Handler 
 	return newCommandHandler(h, peer)
 }
 
+type peerCheckKey struct{}
+
+func withPeerCheck(ctx context.Context, check func() string) context.Context {
+	return context.WithValue(ctx, peerCheckKey{}, check)
+}
+
+// peerStillAllowed repeats the transport's peer check, if the command came
+// with one.
+func peerStillAllowed(ctx context.Context) error {
+	if check, ok := ctx.Value(peerCheckKey{}).(func() string); ok {
+		if reason := check(); reason != "" {
+			return fmt.Errorf("%w: %s", ErrPeerIdentity, reason)
+		}
+	}
+	return nil
+}
+
 // newCommandHandler serves POST LabCommandPath. peer returns a non-empty
 // reason to refuse the request with 403 before anything is decoded.
 func newCommandHandler(h Handler, peer func(*http.Request) string) http.Handler {
@@ -143,7 +160,13 @@ func newCommandHandler(h Handler, peer func(*http.Request) string) http.Handler 
 			writeLab(w, http.StatusBadRequest, labResponse{Error: &labError{httpCodeInvalid, "trailing data after command"}})
 			return
 		}
-		res, err := h.Handle(r.Context(), cmd)
+		// The body may arrive long after the first check, and the command may
+		// wait for the executor: judge the peer again at both points.
+		if reason := peer(r); reason != "" {
+			writeLab(w, http.StatusForbidden, labResponse{Error: &labError{httpCodeForbidden, reason}})
+			return
+		}
+		res, err := h.Handle(withPeerCheck(r.Context(), func() string { return peer(r) }), cmd)
 		if err == nil {
 			writeLab(w, http.StatusOK, labResponse{Result: &res})
 			return
@@ -151,6 +174,8 @@ func newCommandHandler(h Handler, peer func(*http.Request) string) http.Handler 
 		status, code := http.StatusInternalServerError, httpCodeInternal
 		var resp labResponse
 		switch {
+		case errors.Is(err, ErrPeerIdentity):
+			status, code = http.StatusForbidden, httpCodeForbidden
 		case errors.Is(err, ErrInvalidCommand):
 			status, code = http.StatusBadRequest, httpCodeInvalid
 		case errors.Is(err, fencing.ErrStaleTerm):

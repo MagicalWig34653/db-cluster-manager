@@ -91,7 +91,10 @@ func TestMTLSRevocationAppliesToQueuedCommand(t *testing.T) {
 		t.Fatal("test setup: the first command did not block:", err)
 	}
 	c2, serial2, _ := env.keepAliveClient(t)
-	go func() { _, err := c2.Handle(context.Background(), createVolumeCmd(t, f, "s2", "shop-n2")); second <- err }()
+	go func() {
+		_, err := c2.Handle(context.Background(), createVolumeCmd(t, f, "s2", "shop-n2"))
+		second <- err
+	}()
 	// Give the second command time to pass the handler and queue.
 	time.Sleep(300 * time.Millisecond)
 	env.revoke(serial)
