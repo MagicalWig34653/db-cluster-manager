@@ -151,10 +151,10 @@ func (o *Operations) startPrepare(ctx context.Context, c ClusterRecord, by strin
 	}
 	how := "waits for approval"
 	if auto {
-		how = "approved by the autoRecover policy"
+		how = "approved by automatic recovery"
 	}
-	msg := fmt.Sprintf("%s started the zero-UUID recovery of %s (phase 1: stop all nodes, snapshot the data directories as %s), operation %s %s",
-		by, c.Name, snapshot, opID, how)
+	msg := fmt.Sprintf("%s started the repair of the damaged cluster state of %s (step 1 of 2: stop all nodes and copy their data as %s), operation %s %s",
+		requesterName(by), c.Name, snapshot, opID, how)
 	o.Svc.recordEvent(c.Swarm, c.ID, api.SeverityCritical, msg)
 	kind, sev := KindRecoveryNeedsHand, notify.SeverityCritical
 	if auto {
@@ -208,8 +208,8 @@ func (o *Operations) planRecovery(ctx context.Context, prep OperationRecord) err
 		return err
 	}
 	if d.Candidate == "" || d.Kind != galera.PlanZeroUUIDRecovery {
-		msg := fmt.Sprintf("zero-UUID recovery of %s stopped after phase 1: no safe candidate (%v). The nodes stay stopped and snapshot %s is kept; collect the evidence and decide manually",
-			c.Name, d.Reasons, prep.Snapshot)
+		msg := fmt.Sprintf("repair of %s stopped after step 1: no node can safely be chosen as the starting point. The nodes stay stopped and the data copy %s is kept; open the outage diagnosis of the cluster and decide yourself",
+			c.Name, prep.Snapshot)
 		o.Svc.recordEvent(c.Swarm, c.ID, api.SeverityCritical, msg)
 		o.notify(ctx, notify.SeverityCritical, KindRecoveryNeedsHand, c.Swarm, c.ID, msg, map[string]string{"operation": prep.ID, "phase": "diagnosis"})
 		return setFollowUp("none")
@@ -280,12 +280,12 @@ func (o *Operations) planRecovery(ctx context.Context, prep OperationRecord) err
 	how := "waits for approval"
 	kind := KindRecoveryNeedsHand
 	if auto {
-		how, kind = "approved by the autoRecover policy (all positions readable, unique highest seqno)", KindRecoveryPlanned
+		how, kind = "approved by automatic recovery (every node could be read and one clearly has the newest data)", KindRecoveryPlanned
 	} else if c.AutoRecover {
-		how += " (the autoRecover policy does not apply: " + fmt.Sprint(d.Risks) + ")"
+		how += " (automatic recovery does not apply because the newest data cannot be determined for certain)"
 	}
-	msg := fmt.Sprintf("zero-UUID recovery of %s (phase 2): bootstrap %s (local seqno %d) with a new state UUID, the other nodes rejoin by SST; snapshot %s; operation %s %s",
-		c.Name, d.Candidate, seqnoOf(d, d.Candidate), prep.Snapshot, opID, how)
+	msg := fmt.Sprintf("repair of %s (step 2 of 2): start the cluster again from %s, which has the newest data; the other nodes copy it from there; data copy %s; operation %s %s",
+		c.Name, d.Candidate, prep.Snapshot, opID, how)
 	o.Svc.recordEvent(c.Swarm, c.ID, api.SeverityCritical, msg)
 	o.notify(ctx, notify.SeverityCritical, kind, c.Swarm, c.ID, msg,
 		map[string]string{"operation": opID, "phase": "recovery", "candidate": d.Candidate, "auto": fmt.Sprint(auto)})
@@ -293,13 +293,12 @@ func (o *Operations) planRecovery(ctx context.Context, prep OperationRecord) err
 	return nil
 }
 
-func seqnoOf(d galera.Diagnosis, slot string) int64 {
-	for _, p := range d.Positions {
-		if p.Slot == slot {
-			return p.Seqno
-		}
+// requesterName is the requester as named in events.
+func requesterName(by string) string {
+	if by == AutoApprover {
+		return "automatic recovery"
 	}
-	return -1
+	return by
 }
 
 // collectSystem is the internal subject of trusted evidence collection.
@@ -327,8 +326,15 @@ func (o *Operations) SetAutoRecover(actor authz.Subject, clusterID string, enabl
 	}); err != nil {
 		return false, err
 	}
-	o.Svc.recordEvent(cur.Value.Swarm, clusterID, api.SeverityWarning, fmt.Sprintf("%s set autoRecover of %s to %v", actor.ID, cur.Value.Name, enabled))
+	o.Svc.recordEvent(cur.Value.Swarm, clusterID, api.SeverityWarning, fmt.Sprintf("%s turned automatic recovery of %s %s", actor.ID, cur.Value.Name, onOff(enabled)))
 	return enabled, nil
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 // ZeroUUIDStatus describes the newest recovery run of a cluster.
@@ -495,12 +501,12 @@ func (r ZeroUUIDReconciler) notifyEnd(ctx context.Context, v OperationRecord) er
 	if status != runner.StatusSucceeded {
 		sev = notify.SeverityCritical
 	}
-	msg := fmt.Sprintf("zero-UUID recovery operation %s (%s) %s; snapshot %s", v.ID, v.Kind, status, v.Snapshot)
+	msg := fmt.Sprintf("cluster repair operation %s (%s) %s; data copy %s", v.ID, v.Kind, status, v.Snapshot)
 	if v.Kind == api.OperationKindZeroUUIDRecovery && status == runner.StatusSucceeded {
-		msg += "; all nodes Synced with a new state UUID"
+		msg += "; all nodes are in sync again"
 	}
 	if v.Kind == api.OperationKindZeroUUIDPrepare && status == runner.StatusSucceeded && v.FollowUp == "none" {
-		msg += "; no recovery was planned"
+		msg += "; the second step was not planned"
 	}
 	o.notify(ctx, sev, KindRecoveryEnded, v.Swarm, v.Cluster, msg, map[string]string{"operation": v.ID, "status": string(status)})
 	_, _, err := Update(o.Svc.store, CollOperations, v.ID, func(r OperationRecord, ex bool) (OperationRecord, error) {

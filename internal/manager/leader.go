@@ -179,7 +179,7 @@ func (s *Service) becomeLeader(parent context.Context) error {
 	s.mu.Unlock()
 
 	s.log.Info("manager: leadership started", "term", term, "adopted", len(adopted))
-	s.recordEvent("", "", api.SeverityInfo, fmt.Sprintf("manager %s leads term %d; %d unfinished operation(s) taken over", s.cfg.NodeID, term, len(adopted)))
+	s.recordEvent("", "", api.SeverityInfo, fmt.Sprintf("manager %s is now in charge; %d unfinished operation(s) taken over", s.cfg.NodeID, len(adopted)))
 	s.reconcileGaleraSuccesses()
 	for _, id := range adopted {
 		if v, err := r.Snapshot(id); err == nil {

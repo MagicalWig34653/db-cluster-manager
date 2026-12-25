@@ -108,7 +108,7 @@ func (o *Operations) RecoverOutage(ctx context.Context, actor authz.Subject, clu
 	if err := o.commit(rec, nil); err != nil {
 		return OperationRecord{}, d, err
 	}
-	o.Svc.recordEvent(c.Swarm, c.ID, api.SeverityCritical, fmt.Sprintf("%s requested guided full-outage recovery of %s bootstrapping %s, operation %s (waits for approval)",
+	o.Svc.recordEvent(c.Swarm, c.ID, api.SeverityCritical, fmt.Sprintf("%s requested guided recovery of %s after a full outage, starting from %s, operation %s (waits for approval)",
 		actor.ID, c.Name, d.Candidate, opID))
 	o.start(l, op, nil)
 	return rec, d, nil

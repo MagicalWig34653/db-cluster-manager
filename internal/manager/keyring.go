@@ -334,7 +334,7 @@ func (k *Keyring) ensureLeader(s *Service) error {
 		if _, err := Put(s.store, CollKeys, KeyringKey, rec, IfVersion(0)); err != nil {
 			return err
 		}
-		s.recordEvent("", "", api.SeverityInfo, fmt.Sprintf("manager %s bootstrapped the data keyring (key %s)", k.ReplicaID, id))
+		s.recordEvent("", "", api.SeverityInfo, fmt.Sprintf("manager %s set up the data keyring (key %s)", k.ReplicaID, id))
 		k.warnWithoutRecovery(s, rec)
 		return nil
 	}

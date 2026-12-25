@@ -43,6 +43,7 @@ const fixtures: Record<string, unknown> = {
 	'/api/v1/events': {
 		items: [
 			{ id: 'mock-ev-3', time: ago(2), swarm: 'mock-swarm-a', cluster: 'mock-galera', severity: 'warning', message: 'Mock: node lag above threshold' },
+			{ id: 'mock-ev-repair', time: ago(30), swarm: 'mock-swarm-a', cluster: 'mock-galera', severity: 'warning', message: 'mock-admin turned automatic recovery of Mock Galera on' },
 			{ id: 'mock-ev-2', time: ago(60), severity: 'info', message: 'Mock: manager started' },
 			{ id: 'mock-ev-1', time: ago(300), swarm: 'mock-swarm-b', severity: 'critical', message: 'Mock: swarm unreachable' },
 			{ id: 'mock-ev-0', time: ago(400), severity: 'unknown', message: 'Mock: unclassified event' }

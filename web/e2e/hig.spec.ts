@@ -200,3 +200,50 @@ test.describe('H-6 provision buttons fit on the phone', () => {
 		});
 	}
 });
+
+// Follow-up of the acceptance of card F9FA128A: the screenshot is taken before
+// the check, so a failing run still shows the state it failed on.
+test.describe('states, choices and events in plain words', () => {
+	for (const locale of ['de', 'en']) {
+		const de = locale === 'de';
+		for (const theme of themes) {
+			test(`cluster operation choices ${locale} ${theme}`, async ({ page }) => {
+				await open(page, '/clusters/mock-galera', 'desktop', theme, locale);
+				const select = page.locator('#cp-kind');
+				// A closed native list is invisible in a screenshot, so show its rows.
+				await select.evaluate((el: HTMLSelectElement) => { el.size = 4; el.style.height = 'auto'; });
+				// The innermost card holds only the planning form.
+				const card = page.locator('[data-slot="card"]').filter({ has: select }).last();
+				await card.screenshot({ path: `e2e-results/shots/hig/f1-choices-${locale}-${theme}.png` });
+				await expect(select.locator('option').nth(2)).toHaveText(de ? 'Knoten nacheinander neu starten' : 'Restart the nodes one after another');
+				await expect(card).not.toContainText(/Rolling|Scale-|Digest|digest/);
+			});
+		}
+		for (const size of ['phone', 'desktop'] as const) {
+			test(`service states ${locale} ${size}`, async ({ page }) => {
+				await open(page, '/services', size, 'light', locale);
+				const row = page.getByRole('row', { name: /shop-db-files/ });
+				await row.scrollIntoViewIfNeeded();
+				await shot(page, `f4-services-${locale}-${size}`);
+				await expect(row).toContainText(de ? 'Voriger Stand wiederhergestellt' : 'Previous version restored');
+				await expect(page.locator('main')).not.toContainText('rollback_completed');
+			});
+			test(`host backup states ${locale} ${size}`, async ({ page }) => {
+				await open(page, '/host-backups', size, 'light', locale);
+				const table = page.getByRole('table').first();
+				await expect(table).toBeVisible();
+				await shot(page, `f4-host-backups-${locale}-${size}`);
+				await expect(table).toContainText(de ? 'Erfolgreich' : 'Succeeded');
+				await expect(table).not.toContainText(/\bsucceeded\b|\bfailed\b/);
+			});
+		}
+	}
+	for (const theme of themes) {
+		test(`events ${theme}`, async ({ page }) => {
+			await open(page, '/events', 'desktop', theme);
+			await shot(page, `f2-events-${theme}`);
+			await expect(page.locator('main')).toContainText('turned automatic recovery of Mock Galera on');
+			await expect(page.locator('main')).not.toContainText('autoRecover');
+		});
+	}
+});

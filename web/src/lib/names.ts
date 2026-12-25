@@ -146,3 +146,20 @@ export function plainKinds(message: string, name: (key: MessageKey) => string): 
 		operation(kind) ? name(kindLabel(kind)) : kind
 	);
 }
+
+const updateStates: Record<string, MessageKey> = {
+	updating: 'svcUpdRunning',
+	paused: 'svcUpdPaused',
+	completed: 'svcUpdDone',
+	rollback_started: 'svcUpdRollingBack',
+	rollback_paused: 'svcUpdRollbackPaused',
+	rollback_completed: 'svcUpdRolledBack'
+};
+
+/** Everyday name of the Swarm update state of a service. */
+export const updateStateLabel = (state: string): MessageKey => updateStates[state] ?? 'svcUpdUnknown';
+
+const runStates: Record<string, MessageKey> = { started: 'opRunning', succeeded: 'opSucceeded', failed: 'opFailed' };
+
+/** Everyday name of the last run of a host backup. */
+export const runStatusLabel = (state: string): MessageKey => runStates[state] ?? 'stateUnknown';

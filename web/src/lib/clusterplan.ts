@@ -9,10 +9,10 @@ const slotRE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const imageRE = /^[a-z0-9][a-z0-9._\/-]*:\d+\.\d+\.\d+(?:-[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$/;
 
 export const clusterOperationLabel: Record<ClusterOperationKind, MessageKey> = {
-	'scale-out': 'cpKindScaleOut',
-	'scale-in': 'cpKindScaleIn',
-	'rolling-restart': 'cpKindRolling',
-	'minor-upgrade': 'cpKindMinor'
+	'scale-out': 'opScaleOut',
+	'scale-in': 'opScaleIn',
+	'rolling-restart': 'opRollingRestart',
+	'minor-upgrade': 'opMinorUpgrade'
 };
 
 export const needsSlot = (k: ClusterOperationKind): boolean => k === 'scale-out' || k === 'scale-in';
