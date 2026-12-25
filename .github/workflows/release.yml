@@ -148,9 +148,17 @@ jobs:
         working-directory: release
         run: |
           set -eu
-          gh release create "$TAG" --title "$TAG" --verify-tag \
-            --notes-file RELEASE_NOTES.md \
-            ./*.tar.gz ./*.bom.json SHA256SUMS
+          assets=(./*.tar.gz ./*.bom.json SHA256SUMS)
+          # A release or draft made by hand for this tag: keep its title, notes and draft state, add the files.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber "${assets[@]}"
+            body=$(gh release view "$TAG" --json body --jq .body)
+            [ -n "$body" ] || gh release edit "$TAG" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$TAG" --title "$TAG" --verify-tag \
+              --notes-file RELEASE_NOTES.md \
+              "${assets[@]}"
+          fi
 
   image:
     needs: tag
