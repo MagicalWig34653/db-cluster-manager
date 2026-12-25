@@ -96,6 +96,15 @@ jobs:
         if: matrix.arch == 'amd64'
         working-directory: web
         run: npm run test:e2e
+      # Screenshots of the mock-backed views (invented data), for review.
+      - name: Keep browser test screenshots
+        if: matrix.arch == 'amd64' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-screenshots
+          path: web/e2e-results/shots
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       # OCI outputs retain attestations without registry access or a push.
       - name: Build manager and agent image
