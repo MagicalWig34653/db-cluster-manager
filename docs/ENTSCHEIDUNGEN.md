@@ -19,6 +19,8 @@ Backup inspection pins and retention reservations now contend through the same b
 - Operation and step kinds are translated in `web/src/lib/names.ts`; a unit test reads the Go sources and fails for a kind without a name.
 - Raw step notes and conditions from the manager are no longer shown; they are technical English with configuration keys. API and audit data are unchanged.
 - Drift, risk and event texts carry no API calls or configuration keys.
+- 2026-12-25 (after acceptance): event and notification texts of the cluster repair, automatic recovery, leader change and backup schedule also carry no database internals (positions, state UUID, SST); `internal/manager/plain_texts_test.go` checks the repair and policy events. The exact positions stay in the outage diagnosis. Events already stored keep their old wording; rewriting them was rejected because events are a record.
+- 2026-12-25: the choice on the cluster page uses the same names as the operations list (one name per operation); Swarm update states and backup run states are shown as words.
 
 ## Confirmed direction
 

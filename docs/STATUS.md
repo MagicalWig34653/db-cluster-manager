@@ -6,7 +6,7 @@ Start of a new session: read the summary below, then [the hand-off](handoffs/NEX
 
 ## HIG blocker and high findings (2026-12-25; mock backend, no VM or manager run)
 
-The audit's blocker B1 and high findings H-1 to H-6 are fixed in the web UI: tables wrap or stack, operations and steps have everyday names, UI and drift texts carry no API calls or configuration keys, the abort confirmation has two distinct buttons, destructive text reaches 4.5:1 and the provision button fits 390 px. `web/e2e/hig.spec.ts` checks this in Chromium. Not checked: Safari or a real phone, screen readers, a real manager. Open: the audit's medium findings, and many manager messages (step notes, drift details, errors) remain English in the German UI.
+The audit's blocker B1 and high findings H-1 to H-6 are fixed in the web UI: tables wrap or stack, operations and steps have everyday names, UI and drift texts carry no API calls or configuration keys, the abort confirmation has two distinct buttons, destructive text reaches 4.5:1 and the provision button fits 390 px. `web/e2e/hig.spec.ts` checks this in Chromium. After the acceptance the same day: the cluster page names operations like the operations list, texts read before approval and the repair, recovery and leader events use plain words, and service update and host backup states are words (`plain-language.test.ts`, `plain_texts_test.go`, `hig.spec.ts`). Not checked: Safari or a real phone, screen readers, a real manager. Open: the audit's medium findings, and many manager messages (step notes, drift details, errors) remain English in the German UI.
 
 ## Where the project stands (2026-12-24; inventory of records and code, no VM or manager run)
 

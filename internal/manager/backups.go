@@ -385,7 +385,7 @@ func (b *Backups) setBackupPolicy(_ context.Context, actor authz.Subject, cluste
 	if err != nil {
 		return api.BackupSummary{}, err
 	}
-	b.Ops.Svc.recordEvent(c.Swarm, c.ID, api.SeverityInfo, fmt.Sprintf("%s set the backup policy of %s (enabled=%v, schedule %q)", actor.ID, c.Name, p.Enabled, p.Schedule))
+	b.Ops.Svc.recordEvent(c.Swarm, c.ID, api.SeverityInfo, fmt.Sprintf("%s turned scheduled backups of %s %s (schedule %q)", actor.ID, c.Name, onOff(p.Enabled), p.Schedule))
 	idx, err := loadBackupIndex(b.store())
 	if err != nil {
 		return api.BackupSummary{}, err

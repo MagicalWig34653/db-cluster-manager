@@ -2,6 +2,7 @@
 	import { api, asApiError, type ApiError, type HostSource } from '../../../lib/api';
 	import { load } from '../../../lib/load.svelte';
 	import { locale, t } from '../../../lib/locale.svelte';
+	import { runStatusLabel } from '../../../lib/names';
 	import { dateTime } from '../../../lib/format';
 	import PageHeader from '../../../lib/components/app/PageHeader.svelte';
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
@@ -53,7 +54,7 @@
 					<Table.Cell class="font-mono text-xs">{s.paths.join(', ')}</Table.Cell>
 					<Table.Cell><div>{s.backend}</div><div class="font-mono text-xs text-muted-foreground">{repo(s.repository)}</div></Table.Cell>
 					<Table.Cell class="font-mono text-xs">{s.schedule ?? t('hostBackupsManual')}</Table.Cell>
-					<Table.Cell>{#if s.lastRunAt}{dateTime(s.lastRunAt, locale.value)}<div class="text-xs {s.lastRunStatus === 'failed' ? 'text-destructive' : 'text-muted-foreground'}">{s.lastRunStatus}</div>{:else}—{/if}</Table.Cell>
+					<Table.Cell>{#if s.lastRunAt}{dateTime(s.lastRunAt, locale.value)}<div class="text-xs {s.lastRunStatus === 'failed' ? 'text-destructive' : 'text-muted-foreground'}">{s.lastRunStatus ? t(runStatusLabel(s.lastRunStatus)) : ''}</div>{:else}—{/if}</Table.Cell>
 					<Table.Cell><div class="flex flex-wrap justify-end gap-2">
 						{#if s.transport === 'agent'}<Button size="sm" disabled={busy !== '' || !s.runtime} onclick={() => start(s)}>{t('hostBackupsStart')}</Button>
 							<Button size="sm" variant="outline" disabled={!s.runtime} aria-expanded={panel?.id === s.id && panel.mode === 'restore'} onclick={() => toggle(s, 'restore')}>{t('hostBackupsRestore')}</Button>{/if}

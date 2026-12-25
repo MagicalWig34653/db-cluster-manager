@@ -330,7 +330,7 @@ Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers 
 
 ## HIG blocker and high findings (2026-12-25, card F9FA128A)
 
-- Done: B1 and H-1 to H-6, checked against the mock backend (`web/e2e/hig.spec.ts`).
+- Done: B1 and H-1 to H-6, checked against the mock backend (`web/e2e/hig.spec.ts`), including the acceptance follow-up (operation names, approval and event wording, state words).
 - Next: the medium findings of the audit; translate manager messages that the UI shows verbatim.
 
 ## Inventory and doc correction (2026-12-24, card 4AB13AEF, step 1)
