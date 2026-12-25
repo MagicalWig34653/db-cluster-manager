@@ -107,6 +107,9 @@ func (b *Backups) pitrChoice(ctx context.Context, clusterID string, at time.Time
 			if c.archives, err = dbbackup.ListBinlogArchives(ctx, b.Backend, m.ClusterID, m.BackupID); err != nil {
 				return pitrChoice{}, err
 			}
+			if err := b.checkOrigin(c.archives...); err != nil {
+				return pitrChoice{}, err
+			}
 			if c.coverage, c.err = dbbackup.CoverageOf(m, c.archives); c.err == nil {
 				var segs []dbbackup.Manifest
 				segs, c.err = dbbackup.ResolvePITR(m, c.archives, at)

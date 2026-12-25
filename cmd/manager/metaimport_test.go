@@ -85,7 +85,11 @@ func TestMetastoreImportCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := exp.Seal(pub, "metastore-lab-test.dbcms")
+	origin, err := recovery.OriginKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := exp.Seal(pub, origin, "metastore-lab-test.dbcms")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/dbbackup"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/manager"
 )
 
@@ -36,6 +38,7 @@ func runMetastoreImport(args []string, stdout, stderr io.Writer) error {
 	configPath := fs.String("config", "", "manager JSON configuration (required)")
 	in := fs.String("in", "", "sealed metastore backup object (metastore-*.dbcms, required)")
 	keyFile := fs.String("recovery-key-file", "", "file with the backup recovery key (required; never pass the key itself)")
+	backendFile := fs.String("backend-config", "", "backend config file of the target (required for an export from a target with client-side encryption); -in must keep the object name")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -70,6 +73,23 @@ func runMetastoreImport(args []string, stdout, stderr io.Writer) error {
 	data, err := os.ReadFile(*in)
 	if err != nil {
 		return err
+	}
+	if backup.IsEncryptedObject(data) {
+		if *backendFile == "" {
+			return fmt.Errorf("%s carries the target's client-side encryption: pass -backend-config with the backend config of that target", *in)
+		}
+		raw, err := os.ReadFile(*backendFile)
+		if err != nil {
+			return fmt.Errorf("backend config: %w", err)
+		}
+		backend, err := dbbackup.ParseBackendConfig(raw)
+		if err != nil {
+			return fmt.Errorf("backend config: %w", err)
+		}
+		// The object name is authenticated, so the file must keep it.
+		if data, err = backend.DecryptObject(context.Background(), filepath.Base(*in), data); err != nil {
+			return fmt.Errorf("cannot remove the target encryption of %s (key in the backend config, file named like the object): %w", *in, err)
+		}
 	}
 	exp, err := manager.OpenMetaExport(data, recovery)
 	if err != nil {

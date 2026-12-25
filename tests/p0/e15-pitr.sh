@@ -163,6 +163,7 @@ step_prepare() {
 	rec "go build dbcm-job linux/arm64" sh -c "cd '$REPO_ROOT' && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o '$WORK/dbcm-job' ./cmd/dbcm-job"
 	rec "go build pitrlab (host)" sh -c "cd '$REPO_ROOT' && go build -o '$WORK/pitrlab' ./cmd/pitrlab"
 	PUBKEY=$("$WORK/pitrlab" keygen "$WORK/recovery.key")
+	ORIGIN_KEY=$("$WORK/pitrlab" origin-key "$WORK/recovery.key")
 	say "recovery key generated (public half $PUBKEY)"
 	INSPECT_PW=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 	REPLAY_PW=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -190,7 +191,7 @@ step_stage() {
 		sudo install -d -m 0755 $E15/secrets
 		sudo install -m 0755 /tmp/dbcm-job $E15/dbcm-job
 		sudo install -m 0644 /tmp/recovery.key $E15/secrets/restore-key
-		printf '%s' '{\"type\":\"dir\",\"dir\":\"/backup\"}' | sudo tee $E15/secrets/backend-cfg >/dev/null
+		printf '%s' '{\"type\":\"dir\",\"dir\":\"/backup\",\"origin_key\":\"$ORIGIN_KEY\"}' | sudo tee $E15/secrets/backend-cfg >/dev/null
 		printf '[client]\nuser=dbcm_backup\npassword=$BACKUP_PW\n' | sudo tee $E15/secrets/db-cred >/dev/null
 		rm -f /tmp/recovery.key /tmp/dbcm-job
 		ls -la $E15 $E15/secrets"

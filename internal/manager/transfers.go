@@ -214,7 +214,7 @@ func (b *Backups) runCopy(ctx context.Context, rec BackupCopyRecord, c ClusterRe
 	var errs []error
 	for _, obj := range rec.Objects {
 		tr, err := dbbackup.CopyBackup(ctx, src, dst, dbbackup.TransferRequest{Object: obj, SourceSwarm: c.Swarm,
-			SourceInstallation: b.installation(), By: rec.By, Keys: b.Keys, Now: b.now})
+			SourceInstallation: b.installation(), By: rec.By, Keys: b.Keys, Origin: b.Origin, Now: b.now})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", obj, err))
 			break
@@ -321,9 +321,12 @@ func (b *Backups) copyProposal(ctx context.Context, actor authz.Subject, copyID 
 	if slices.Contains(inv.ClusterNames, in.TargetCluster) {
 		return cp, none, nil, fmt.Errorf("%w: a cluster named %q exists; a restore always creates a new one", ErrClusterExists, in.TargetCluster)
 	}
-	p, err := dbbackup.ProposeTransferRestore(ctx, dst, b.Keys, cp.Objects[0], in.TargetSwarm, in.TargetCluster)
+	if err := b.checkOrigin(); err != nil {
+		return cp, none, nil, err
+	}
+	p, err := dbbackup.ProposeTransferRestore(ctx, dst, b.Keys, b.Origin, cp.Objects[0], in.TargetSwarm, in.TargetCluster)
 	if err != nil {
-		if errors.Is(err, dbbackup.ErrNotTransferred) || errors.Is(err, dbbackup.ErrTransferMismatch) {
+		if errors.Is(err, dbbackup.ErrNotTransferred) || errors.Is(err, dbbackup.ErrTransferMismatch) || errors.Is(err, backup.ErrOrigin) {
 			return cp, none, nil, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
 		return cp, none, nil, err
@@ -376,6 +379,9 @@ func (b *Backups) copyBase(ctx context.Context, clusterID string, in api.Inspect
 		return BackupRecord{}, dbbackup.Manifest{}, "", fmt.Errorf("%w: %v", ErrConflict, err)
 	}
 	if err != nil {
+		return BackupRecord{}, dbbackup.Manifest{}, "", err
+	}
+	if err := b.checkOrigin(m); err != nil {
 		return BackupRecord{}, dbbackup.Manifest{}, "", err
 	}
 	return BackupRecord{ID: cp.Backup, Cluster: cp.Cluster, Swarm: cp.Swarm, Objects: cp.Objects}, m, cp.Target, nil

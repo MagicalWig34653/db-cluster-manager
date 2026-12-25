@@ -25,10 +25,14 @@ func pitrFixture(t *testing.T) (InspectionRequest, []Manifest, *backup.MemBacken
 	be := backup.NewMemBackend()
 	key := testKey(t)
 	pub, _ := key.StreamPublicKey()
+	var err error
+	if req.Source.Manifest, err = req.Source.Manifest.Attest(originOf(t, key)); err != nil {
+		t.Fatal(err)
+	}
 	var logs []Manifest
 	for i := 1; i <= 2; i++ {
 		r := BinlogRange{BaseBackupID: req.Source.Manifest.BackupID, HistoryID: "history-1", Sequence: uint64(i), Start: BinlogPosition{File: fmt.Sprintf("mariadb-bin.%06d", i), Offset: 4}, End: BinlogPosition{File: fmt.Sprintf("mariadb-bin.%06d", i), Offset: 128}, From: t0.Add(time.Duration(i-1) * time.Hour), Until: t0.Add(time.Duration(i) * time.Hour)}
-		m, err := ArchiveBinlog(context.Background(), be, pub, req.Source.Manifest, BinlogArchiveID(req.Source.Manifest.BackupID, uint64(i)), r, bytes.NewReader(bytes.Repeat([]byte{byte(i)}, 128)), t0.Add(3*time.Hour))
+		m, err := ArchiveBinlog(context.Background(), be, pub, originOf(t, key), req.Source.Manifest, BinlogArchiveID(req.Source.Manifest.BackupID, uint64(i)), r, bytes.NewReader(bytes.Repeat([]byte{byte(i)}, 128)), t0.Add(3*time.Hour))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -6,9 +6,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agent"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
@@ -97,5 +99,43 @@ func TestLogicalRestoreFeedsNoByteOfASwappedStream(t *testing.T) {
 	}
 	if got := tools.stdin["mariadb"]; bytes.Contains(got, []byte(foreignSQL)) {
 		t.Fatalf("%d foreign bytes reached the database client", len(got))
+	}
+}
+
+func TestBackupJobNeedsTheOriginKeyOfTheRecipient(t *testing.T) {
+	key := testKey(t)
+	for name, cfg := range map[string]string{
+		"none":           `{"type":"dir","dir":"/unused"}`,
+		"other recovery": `{"type":"dir","dir":"/unused","origin_key":"` + originOf(t, testKey(t)).String() + `"}`,
+	} {
+		be := backup.NewMemBackend()
+		files := fstest.MapFS{}
+		env, _ := jobEnv(t, be, key, newFakeTools(files, payload(t, 100)), files)
+		files["run/secrets/backend-cfg"] = &fstest.MapFile{Data: []byte(cfg)}
+		if err := RunJob(context.Background(), physicalJobArgs(t, key), env); err == nil {
+			t.Fatalf("%s: backup written that could never be restored", name)
+		}
+		if _, err := be.Get(context.Background(), "prod-b1.xbs.dbcms"); err == nil {
+			t.Fatalf("%s: object stored", name)
+		}
+	}
+}
+
+func TestReplayJobRefusesAPlantedSegment(t *testing.T) {
+	r := newReplayRig(t)
+	ctx := context.Background()
+	segments := r.objects(t)
+	m, err := readManifest(ctx, r.be, segments[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Origin = ""
+	raw, _ := json.Marshal(m)
+	if err := r.be.Put(ctx, ManifestName(m.Object), bytes.NewReader(raw)); err != nil {
+		t.Fatal(err)
+	}
+	err = RunJob(ctx, r.args(segments, ReplayStopDatetime(t0.Add(10*time.Minute))), r.env)
+	if !errors.Is(err, backup.ErrOrigin) || r.tools.called("mariadb-binlog") {
+		t.Fatalf("planted segment: %v", err)
 	}
 }

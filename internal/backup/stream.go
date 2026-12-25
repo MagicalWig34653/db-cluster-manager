@@ -433,6 +433,31 @@ type StreamReader struct {
 	plainN   int64
 	chunks   []ChunkDigest
 	keyID    string
+	want     *StreamSummary
+}
+
+// Expect makes every chunk match want (from an authenticated manifest)
+// before any of its bytes are released, so a consumer that acts on what it
+// reads never sees foreign content. CompareSummary still checks the totals
+// at the end.
+func (s *StreamReader) Expect(want StreamSummary) { s.want = &want }
+
+func (s *StreamReader) matches(got ChunkDigest, final bool) bool {
+	i := int(got.Index)
+	if s.want == nil {
+		return true
+	}
+	if s.keyID != s.want.KeyID || i >= len(s.want.Chunks) || final != (i == len(s.want.Chunks)-1) {
+		return false
+	}
+	w := s.want.Chunks[i]
+	if got.Index != w.Index || got.Size != w.Size {
+		return false
+	}
+	if s.want.Keyed() {
+		return w.MAC != "" && hmac.Equal([]byte(got.MAC), []byte(w.MAC))
+	}
+	return w.SHA256 != "" && got.SHA256 == w.SHA256
 }
 
 type hashOnly struct{}
@@ -608,8 +633,12 @@ func (s *StreamReader) next() {
 		return
 	}
 	d := sha256.Sum256(pt)
-	s.chunks = append(s.chunks, ChunkDigest{Index: s.index, Size: len(pt), SHA256: hex.EncodeToString(d[:]),
-		MAC: chunkMAC(s.macKey, s.index, pt)})
+	digest := ChunkDigest{Index: s.index, Size: len(pt), SHA256: hex.EncodeToString(d[:]), MAC: chunkMAC(s.macKey, s.index, pt)}
+	if !s.matches(digest, flags&chunkFinal != 0) {
+		s.err = fmt.Errorf("%w: chunk %d", ErrIntegrity, s.index)
+		return
+	}
+	s.chunks = append(s.chunks, digest)
 	s.plain.Write(pt)
 	s.plainMAC.Write(pt)
 	s.plainN += int64(len(pt))

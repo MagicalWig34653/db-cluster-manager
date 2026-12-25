@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
@@ -68,6 +69,24 @@ func run(args []string) error {
 		}
 		fmt.Println(pub.String())
 		return f.Close()
+	case "origin-key":
+		if err := need(1); err != nil {
+			return err
+		}
+		text, err := os.ReadFile(a[0])
+		if err != nil {
+			return err
+		}
+		k, err := backup.ParseRecoveryKey(strings.TrimSpace(string(text)))
+		if err != nil {
+			return err
+		}
+		o, err := k.OriginKey()
+		if err != nil {
+			return err
+		}
+		fmt.Println(o.String())
+		return nil
 	case "init-sql":
 		if err := need(2); err != nil {
 			return err

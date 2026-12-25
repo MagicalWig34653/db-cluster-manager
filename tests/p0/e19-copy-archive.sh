@@ -142,11 +142,12 @@ json.dump(cfg(sys.argv[1], u2, p2, "e19-"), open("backend.json", "w"))
 json.dump(cfg(sys.argv[2], u3, p3, "e19c-"), open("backend-copy.json", "w"))
 PY
 		rm -f env.tmp; chmod 0600 backend.json backend-copy.json
+		[ -f recipient.pub ] || /usr/local/bin/dbcm-e4-client -state "$1/client.json" keygen "$1/recovery.key" >recipient.pub
+		/usr/local/bin/dbcm-e4-client -state "$1/client.json" origin-key "$1/recovery.key" | python3 -c "import json,sys; c=json.load(open(\"backend.json\")); c[\"origin_key\"]=sys.stdin.read().strip(); json.dump(c,open(\"backend.json\",\"w\"))"
 		for x in dbcm-e19-backend:backend.json dbcm-e19-backend-copy:backend-copy.json; do
 			n=${x%%:*}; f=${x#*:}
 			if docker secret inspect "$n" >/dev/null 2>&1; then echo "secret $n exists"; else docker secret create --label "dbcm.installation=$5" "$n" "$f" >/dev/null && echo "secret $n created"; fi
 		done
-		[ -f recipient.pub ] || /usr/local/bin/dbcm-e4-client -state "$1/client.json" keygen "$1/recovery.key" >recipient.pub
 		cat recipient.pub
 		n=dbcm-e19-recovery-key
 		if docker secret inspect "$n" >/dev/null 2>&1; then echo "secret $n exists"; else docker secret create --label "dbcm.installation=$5" "$n" "$1/recovery.key" >/dev/null && echo "secret $n created"; fi' "$STATE" "$a2" "$a3" "$MINIO_PORT" "$INST" 2>&1 | tee -a "$LOG"

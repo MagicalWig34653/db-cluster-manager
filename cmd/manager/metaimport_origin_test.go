@@ -43,9 +43,27 @@ func TestMetastoreImportRefusesPlantedExport(t *testing.T) {
 	pub, _ := recovery.StreamPublicKey()
 	planted := manager.MetaExport{Format: manager.MetaExportFormat, Created: time.Now().UTC(), Installation: "lab",
 		Docs: []manager.MetaDoc{{Collection: "notes", Key: "n1", Value: json.RawMessage(`{"text":"planted"}`)}}}
-	sealed, err := planted.Seal(pub, "metastore-lab-planted.dbcms")
-	if err != nil {
-		t.Fatal(err)
+	doc, _ := json.Marshal(planted)
+	// The attacker's best: the right format, signed with a key of their own.
+	other, _ := backup.GenerateRecoveryKey()
+	otherOrigin, _ := other.OriginKey()
+	forged, _ := backup.Sign(otherOrigin, "metastore-export", doc)
+	forgedDoc, _ := backup.EncodeSigned(forged)
+	var sealed []byte
+	for _, plain := range [][]byte{doc, forgedDoc} {
+		var buf bytes.Buffer
+		w, err := backup.NewSealWriter(&buf, backup.StreamMeta{Kind: "manager-metastore", BackupID: "metastore-lab-planted.dbcms", ClusterID: "lab", Created: planted.Created}, pub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(plain)
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		sealed = buf.Bytes()
+		if _, err := manager.OpenMetaExport(sealed, recovery); err == nil {
+			t.Fatal("foreign export opened")
+		}
 	}
 	work, cfgPath, keyPath, dataDir := importFiles(t, recovery)
 	obj := filepath.Join(work, "metastore-lab-planted.dbcms")
@@ -72,7 +90,8 @@ func TestMetastoreImportFromEncryptedTarget(t *testing.T) {
 	exp := manager.MetaExport{Format: manager.MetaExportFormat, Created: time.Now().UTC(), Installation: "lab",
 		Docs: []manager.MetaDoc{{Collection: "notes", Key: "n1", Value: json.RawMessage(`{"text":"restored-ok"}`)}}}
 	name := "metastore-lab-enc.dbcms"
-	sealed, err := exp.Seal(pub, name)
+	origin, _ := recovery.OriginKey()
+	sealed, err := exp.Seal(pub, origin, name)
 	if err != nil {
 		t.Fatal(err)
 	}

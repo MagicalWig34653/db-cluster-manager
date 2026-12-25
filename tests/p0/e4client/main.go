@@ -13,6 +13,7 @@
 //	e4client -state F ... login
 //	e4client -state F ... req METHOD PATH [JSON-BODY]
 //	e4client -state F keygen OUT   (synthetic backup recovery key)
+//	e4client -state F origin-key FILE
 //
 // req prints "HTTP <status>" and the body; the exit status is 0 for 2xx and
 // 3 otherwise.
@@ -97,6 +98,26 @@ func main() {
 			fail(kerr)
 		}
 		fmt.Println(pub.String())
+		return
+	case "origin-key":
+		// origin-key FILE: the backend config origin_key of the synthetic
+		// recovery key in FILE (printed; lab use only).
+		if len(args) != 2 {
+			fail(errors.New("origin-key FILE"))
+		}
+		text, kerr := os.ReadFile(args[1])
+		if kerr != nil {
+			fail(kerr)
+		}
+		k, kerr := backup.ParseRecoveryKey(strings.TrimSpace(string(text)))
+		if kerr != nil {
+			fail(kerr)
+		}
+		o, kerr := k.OriginKey()
+		if kerr != nil {
+			fail(kerr)
+		}
+		fmt.Println(o.String())
 		return
 	case "req":
 		if len(args) < 3 {

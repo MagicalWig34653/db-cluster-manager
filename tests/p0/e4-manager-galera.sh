@@ -265,6 +265,7 @@ phase_backend() {
 		sudo python3 -c "import json,sys; c=json.load(open(sys.argv[1])); c[\"sftp\"][\"private_key_pem\"]=\"<redacted>\"; print(json.dumps(c))" "$1/backend.json"
 		[ -f "$1/recipient.pub" ] || /usr/local/bin/dbcm-e4-client -state "$1/client.json" keygen "$1/recovery.key" >"$1/recipient.pub"
 		cat "$1/recipient.pub"
+		/usr/local/bin/dbcm-e4-client -state "$1/client.json" origin-key "$1/recovery.key" | sudo python3 -c "import json,sys; c=json.load(open(sys.argv[1])); c[\"origin_key\"]=sys.stdin.read().strip(); json.dump(c,open(sys.argv[1],\"w\"))" "$1/backend.json"
 		for x in "$5:backend.json" "$6:recovery.key"; do
 			n=${x%%:*}; f=${x#*:}
 			if docker secret inspect "$n" >/dev/null 2>&1; then echo "secret $n exists"; else docker secret create --label "dbcm.installation=$4" "$n" "$1/$f" >/dev/null && echo "secret $n"; fi

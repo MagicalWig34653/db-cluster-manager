@@ -339,3 +339,7 @@ Done: README feature table and STATUS summary now separate real-manager evidence
 
 Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the outdated "no release" statements in `docs/index.md`, `INSTALL.md`, `RELEASE-CANDIDATE.md` and the hand-off.
 
+## Backup origin and certificate revocation (2026-12-25, card 0FFA725D)
+
+Done with fakes: see [status](STATUS.md#backup-origin-encrypted-import-and-certificate-revocation-2026-12-25-fakes-only).
+Next: GitHub CI on the pull request; owner decision on older backups; a lab run of backup, restore and metadata import with `origin_key`.

@@ -13,7 +13,7 @@ Alles in diesem Handbuch ist nur mit Fakes geprüft [Fakes]: In-Memory-Speicher,
 | Objekt | Warum |
 | --- | --- |
 | Der **Backup-Wiederherstellungsschlüssel** (private Hälfte; der Manager kennt nur die öffentliche Hälfte in `settings.backup.recipientKey`) | Öffnet Cluster-Backups, Metastore-Backups und die Wiederherstellungs-Umschläge der Datenschlüssel. Ohne ihn sind alle unlesbar. |
-| Die **Backend-Konfigurationsdateien** (S3/SFTP-Zugangsdaten, optionaler `encryption`-Schlüssel) | Erreichen die Ziele und entschlüsseln clientseitig verschlüsselte Objekte. |
+| Die **Backend-Konfigurationsdateien** (S3/SFTP-Zugangsdaten, optionaler `encryption`-Schlüssel, `origin_key`) | Erreichen die Ziele und entschlüsseln clientseitig verschlüsselte Objekte. `metastore-import` braucht die Datei des Ziels, wenn dieses Ziel verschlüsselt ist. |
 | Die Manager-Konfiguration (`manager.json`) und die Liste der von Ihnen angelegten Swarm-Secrets und Netze | Namen, keine Werte. |
 
 ## Backup-Ziele
@@ -27,6 +27,16 @@ Alles in diesem Handbuch ist nur mit Fakes geprüft [Fakes]: In-Memory-Speicher,
 ```
 
 Mit `encryption` wird jedes Objekt (Manifeste, Statusdateien, Transfer- und Metastore-Records) verschlüsselt, bevor es den Prozess verlässt; das Ziel sieht nur Chiffrat und Namen. Nach einem Schlüsselwechsel behalten Sie den alten Schlüssel unter `previous`, damit ältere Objekte lesbar bleiben. Cluster-Datenströme sind immer für den Wiederherstellungsschlüssel verschlüsselt. Ein `local`-Ziel taugt nicht für Backup-Jobs, die aus ihrem eigenen Container schreiben (siehe [Backups und Wiederherstellung](05-backup-restore.md)).
+
+## Herkunftsnachweis
+
+Verschlüsselung allein zeigt nicht, wer ein Objekt geschrieben hat. Jedes Backup trägt deshalb einen Nachweis mit dem **Herkunftsschlüssel** (origin key). Er wird aus dem Wiederherstellungsschlüssel abgeleitet und kann nichts entschlüsseln:
+
+```
+manager backup-origin-key -recovery-key-file /sicher/recovery.key
+```
+
+Tragen Sie den ausgegebenen Wert als `"origin_key"` in die Backend-Konfiguration des Managers und in jedes Backend-Secret der Backup-Jobs ein. Er ist geheim. Ohne ihn oder mit dem Schlüssel eines anderen Wiederherstellungsschlüssels wird kein Backup geschrieben. Wiederherstellungen, Kopien und `metastore-import` lehnen Objekte ohne gültigen Nachweis ab; das gilt auch für Backups von vor dieser Funktion, erstellen Sie also nach einem Upgrade neue. [Fakes] ([ADR 0033](../../decisions/0033-backup-origin.md))
 
 ## Ein Backup in einen anderen Cluster, Swarm oder Standort kopieren
 
@@ -74,13 +84,15 @@ Nach diesem Zeitplan stellt der Leader das neueste abgeschlossene physische Back
 
 1. **Entscheiden, ob nötig.** Fällt nur ein Replikat von mehreren aus, stellen Sie nicht wieder her: ersetzen Sie es über die Mitgliedschaft. Wiederherstellen nur, wenn kein Replikat mit den Daten mehr existiert. [Ungetestet]
 2. **Host vorbereiten**, der den Manager betreiben kann (Swarm-Manager-Knoten mit Docker-Socket, gleiches Image). Konfigurationsdatei ablegen. Ein altes Datenverzeichnis zur Seite legen; der Import verweigert ein nicht leeres `metastore`-Verzeichnis.
-3. **Holen** Sie das neueste `metastore-<Installation>-<Zeit>.dbcms` und seine `.record.json` vom Ziel. Legen Sie den Wiederherstellungsschlüssel in eine nur für Sie lesbare Datei.
+3. **Holen** Sie das neueste `metastore-<Installation>-<Zeit>.dbcms` und seine `.record.json` vom Ziel. Behalten Sie den Dateinamen des Objekts: er wird beim Lesen eines verschlüsselten Ziels geprüft. Legen Sie den Wiederherstellungsschlüssel in eine nur für Sie lesbare Datei.
 4. **Importieren** Sie bei gestopptem Manager, als der Benutzer, der ihn betreibt:
 
    ```
    manager metastore-import -config /etc/dbcm/manager.json \
      -in metastore-inst-20261026t020000.dbcms -recovery-key-file /sicher/recovery.key
    ```
+
+   Nutzt das Ziel `encryption`, ergänzen Sie `-backend-config <Backend-Datei dieses Ziels>`. Ein Export, den keine Installation mit diesem Wiederherstellungsschlüssel geschrieben hat, wird abgelehnt und nichts importiert.
 
    Es öffnet den Export, startet ein Ein-Stimmen-Metastore auf `manager.bind`, schreibt die Dokumente (Schlüsselring zuerst, Datenschlüssel für die Identität `replica.key` dieses Replikats neu verpackt, bei Fehlen angelegt), gibt aus, was es tat, und stoppt. Löschen Sie danach die Schlüsseldatei.
 5. **Manager starten.** Mit Passkey oder Wiederherstellungscode anmelden (Sitzungen wurden nicht wiederhergestellt). Das einzelne Replikat ist durch den Import registriert. Weitere Replikate kommen über das normale Mitgliedschaftsverfahren hinzu.

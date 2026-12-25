@@ -25,14 +25,25 @@ func transferKeys(t *testing.T) backup.StaticKeys {
 
 const xferObject = "prod-b1.xbs.dbcms"
 
+// xferKey is the recovery key of the source installation of copy tests.
+var xferKey = backup.RecoveryKey{1, 2, 3}
+
+func xferOrigin() backup.OriginKey {
+	o, err := xferKey.OriginKey()
+	if err != nil {
+		panic(err)
+	}
+	return o
+}
+
 func copyReq(keys backup.KeySource) TransferRequest {
-	return TransferRequest{Object: xferObject, SourceSwarm: "swarm-a", SourceInstallation: testInst, By: "alice", Keys: keys,
+	return TransferRequest{Object: xferObject, SourceSwarm: "swarm-a", SourceInstallation: testInst, By: "alice", Keys: keys, Origin: xferOrigin(),
 		Now: func() time.Time { return t0 }}
 }
 
 func TestCopyBackupAcrossBackendsAndVerify(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	keys := transferKeys(t)
 	dir, err := backup.NewDirBackend(filepath.Join(t.TempDir(), "other-cluster"))
 	if err != nil {
@@ -69,7 +80,7 @@ func TestCopyBackupAcrossBackendsAndVerify(t *testing.T) {
 // with a flipped byte).
 func TestCopyBackupRepairsCorruptExistingCopy(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	keys := transferKeys(t)
 	dst := backup.NewMemBackend()
 	if _, err := CopyBackup(ctx, src, dst, copyReq(keys)); err != nil {
@@ -101,7 +112,7 @@ func readAllBackend(t *testing.T, be backup.Backend, name string) ([]byte, error
 
 func TestCopyBackupRefusals(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	keys := transferKeys(t)
 
 	// A backup without manifest is incomplete and is not copied.
@@ -117,7 +128,7 @@ func TestCopyBackupRefusals(t *testing.T) {
 	}
 
 	// A corrupted source stream is detected against the manifest and removed again.
-	src2, _, _ := runPhysicalBackup(t, testKey(t))
+	src2, _, _ := runPhysicalBackup(t, xferKey)
 	raw, _ := readAllBackend(t, src2, xferObject)
 	raw[len(raw)/2] ^= 0xff
 	if err := src2.Put(ctx, xferObject, bytes.NewReader(raw)); err != nil {
@@ -131,7 +142,7 @@ func TestCopyBackupRefusals(t *testing.T) {
 		t.Fatalf("mismatching copy left behind: %+v", objs)
 	}
 
-	for _, bad := range []TransferRequest{{Object: xferObject, By: "a"}, {Object: xferObject, Keys: keys}, {By: "a", Keys: keys}} {
+	for _, bad := range []TransferRequest{{Object: xferObject, By: "a", Origin: xferOrigin()}, {Object: xferObject, Keys: keys, Origin: xferOrigin()}, {By: "a", Keys: keys, Origin: xferOrigin()}, {Object: xferObject, Keys: keys, By: "a"}} {
 		if _, err := CopyBackup(ctx, src2, dst2, bad); !errors.Is(err, ErrInvalidRequest) {
 			t.Errorf("request %+v: %v", bad, err)
 		}
@@ -140,7 +151,7 @@ func TestCopyBackupRefusals(t *testing.T) {
 
 func TestVerifyTransferDetectsTampering(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	keys := transferKeys(t)
 	dst := backup.NewMemBackend()
 	if _, err := CopyBackup(ctx, src, dst, copyReq(keys)); err != nil {
@@ -199,13 +210,13 @@ func TestVerifyTransferDetectsTampering(t *testing.T) {
 
 func TestTransferRestoreNeedsExplicitApprovalAndNewIdentity(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	keys := transferKeys(t)
 	dst := backup.NewMemBackend()
 	if _, err := CopyBackup(ctx, src, dst, copyReq(keys)); err != nil {
 		t.Fatal(err)
 	}
-	p, err := ProposeTransferRestore(ctx, dst, keys, xferObject, "swarm-b", "restored")
+	p, err := ProposeTransferRestore(ctx, dst, keys, xferOrigin(), xferObject, "swarm-b", "restored")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,8 +224,8 @@ func TestTransferRestoreNeedsExplicitApprovalAndNewIdentity(t *testing.T) {
 		t.Fatalf("proposal %+v", p)
 	}
 	// The same input gives the same digest; another target another one.
-	p2, _ := ProposeTransferRestore(ctx, dst, keys, xferObject, "swarm-b", "restored")
-	p3, _ := ProposeTransferRestore(ctx, dst, keys, xferObject, "swarm-b", "other")
+	p2, _ := ProposeTransferRestore(ctx, dst, keys, xferOrigin(), xferObject, "swarm-b", "restored")
+	p3, _ := ProposeTransferRestore(ctx, dst, keys, xferOrigin(), xferObject, "swarm-b", "other")
 	if p.Digest != p2.Digest || p.Digest == p3.Digest {
 		t.Fatal("digest does not bind the proposal")
 	}

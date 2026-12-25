@@ -4,6 +4,7 @@ package backup
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/cipher"
 	"crypto/hkdf"
@@ -43,6 +44,18 @@ const (
 	encSaltSize = 16
 	encTagSize  = 16
 )
+
+// ListsPlainSizes reports that the sizes b lists are those of the content.
+// Behind client-side encryption they are those of the ciphertext and cannot be
+// compared with a manifest or record.
+func ListsPlainSizes(b Backend) bool {
+	_, encrypted := b.(*EncryptedBackend)
+	return !encrypted
+}
+
+// IsEncryptedObject reports that stored starts like an object written by
+// EncryptedBackend.
+func IsEncryptedObject(stored []byte) bool { return bytes.HasPrefix(stored, []byte(encMagic)) }
 
 // ErrEncryptedObject: the object is not a valid encrypted object (wrong
 // magic, truncated, reordered or tampered).

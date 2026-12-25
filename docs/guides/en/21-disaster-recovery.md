@@ -13,7 +13,7 @@ Most of this guide is verified with fakes only [Fakes]: in-memory stores, an `ht
 | Item | Why |
 | --- | --- |
 | The **backup recovery key** (private half; the manager only has the public half in `settings.backup.recipientKey`) | Opens cluster backups, metastore backups and the data-key recovery envelopes. Without it all of them are unreadable. |
-| The **backend configuration files** (S3/SFTP credentials, optional `encryption` key) | Reach the targets and decrypt client-side encrypted objects. |
+| The **backend configuration files** (S3/SFTP credentials, optional `encryption` key, `origin_key`) | Reach the targets and decrypt client-side encrypted objects. `metastore-import` needs the file of the target when that target is encrypted. |
 | The manager configuration file (`manager.json`) and the list of Swarm secrets and networks you created | Names, not values. |
 
 ## Backup targets
@@ -27,6 +27,16 @@ Most of this guide is verified with fakes only [Fakes]: in-memory stores, an `ht
 ```
 
 With `encryption`, every object (manifests, status files, transfer and metastore records) is encrypted before it leaves the process; the target sees only ciphertext and names. After a key change keep the old key under `previous` so older objects stay readable. Cluster data streams are always encrypted for the recovery key. A `local` target does not work for backup jobs, which write from inside their own container (see [Backups and restore](05-backup-restore.md)).
+
+## Proof of origin
+
+Encryption alone does not show who wrote an object. Every backup therefore carries a proof made with the **origin key**, which is derived from the recovery key and cannot decrypt anything:
+
+```
+manager backup-origin-key -recovery-key-file /safe/recovery.key
+```
+
+Put the printed value as `"origin_key"` into the manager's backend configuration and into every backend secret used by backup jobs. It is a secret. Without it, or with the key of another recovery key, no backup is written. Restores, copies and `metastore-import` refuse objects without a valid proof; this includes backups written before this feature, so take new backups after an upgrade. [Fakes] ([ADR 0033](../../decisions/0033-backup-origin.md))
 
 ## Copy a backup to another cluster, Swarm or site
 
@@ -74,13 +84,15 @@ On that schedule the leader restores the newest completed physical backup into a
 
 1. **Decide that you need it.** If one replica of several is lost, do not restore: use membership to replace it. Restore only when no replica with the data remains. [Untested]
 2. **Prepare a host** that can run the manager (a Swarm manager node with the Docker socket, same image). Put the configuration file in place. Keep the old data directory aside if any exists; the import refuses a non-empty `metastore` directory.
-3. **Fetch** the newest `metastore-<installation>-<time>.dbcms` from the target and its `.record.json`. Put the recovery key into a file readable only by you.
+3. **Fetch** the newest `metastore-<installation>-<time>.dbcms` from the target and its `.record.json`. Keep the file name of the object: it is checked when an encrypted target is read. Put the recovery key into a file readable only by you.
 4. **Import** with the manager stopped, as the user that runs it:
 
    ```
    manager metastore-import -config /etc/dbcm/manager.json \
      -in metastore-inst-20261026t020000.dbcms -recovery-key-file /safe/recovery.key
    ```
+
+   If the target uses `encryption`, add `-backend-config <backend file of that target>`. An export that was not written by an installation with this recovery key is refused and nothing is imported.
 
    It opens the export, starts a single-voter metastore on `manager.bind`, writes the documents (keyring first, data keys re-wrapped for this replica's identity `replica.key`, created if missing), prints what it did and stops. Delete the key file afterwards.
 5. **Start the manager.** Log in with a passkey or recovery code (sessions were not restored). Re-register nothing else: the single replica is registered by the import. Add further replicas through the normal membership procedure.

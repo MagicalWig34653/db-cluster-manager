@@ -115,3 +115,9 @@ Ask one focused question at a time and wait for the user's response. Do not ask 
 ## Release job and an existing release (2026-12-25)
 
 If a release or draft already exists for the tag, the release job uploads the assets (`--clobber`) and keeps title, notes and draft state; generated notes are filled in only when the notes are empty. `gh release create` failed on a release made by hand and left it without assets. A draft is not published automatically. Test: `scripts/test-release-step.sh`.
+
+## Proof of origin for backups and certificate revocation (2026-12-25)
+
+- Backups and metadata exports must prove that this installation wrote them; the proof uses a key derived from the recovery key ([ADR 0033](decisions/0033-backup-origin.md)). Reason: encryption for a public key alone says nothing about the writer, and recovery must not need a further secret. Objects without the proof are refused.
+- Certificate revocation is checked for every agent command, not only when the connection is opened. Reason: a revocation must take effect immediately, also for long-lived connections.
+- Open (owner): whether backups made before this change need a deliberate, logged way to be restored.

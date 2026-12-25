@@ -18,7 +18,7 @@ Procedures for whoever runs the manager. Each step states what is verified. Wher
 2. Stop the manager for a consistent copy (the state is a Raft log plus snapshots in bbolt; do not copy a running instance).
 3. Copy `dataDir` and the configuration file to storage outside the host. **`data.key` decrypts accounts, sessions, passkeys and notification secrets: store the copy encrypted and separate from the database backups.**
 4. Start the manager and check `GET /api/v1/health`.
-5. Also keep: the recovery key secret used for cluster backups, the backend configuration file (S3/SFTP credentials), your recovery codes, and the list of Swarm secrets and networks you created (their names, not the values).
+5. Also keep: the recovery key secret used for cluster backups, the backend configuration file (S3/SFTP credentials, `origin_key`), your recovery codes, and the list of Swarm secrets and networks you created (their names, not the values).
 
 Test the restore on a scratch machine before you need it: copy `dataDir` back with the same `nodeId`, start the manager, log in with a passkey.
 
