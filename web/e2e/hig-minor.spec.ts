@@ -198,6 +198,16 @@ test('N2 the finding keeps its heading while loading and on errors', async ({ pa
 	await expect(page.locator('#page-title')).toBeVisible();
 });
 
+test('M9 labels and texts carry no technical shorthand', async ({ page }) => {
+	await open(page, '/backups');
+	await expect(main(page)).toContainText('02:00 (Europe/Berlin)');
+	await page.getByRole('button', { name: 'Zeitplan bearbeiten' }).first().click();
+	await expect(main(page)).not.toContainText(/IANA|Cron, fünf Felder/);
+	await open(page, '/vulnerabilities/f-traefik');
+	await page.getByRole('button', { name: /^Behebung vorschlagen/ }).first().click();
+	await expect(main(page).getByRole('region', { name: 'Prüfprotokoll' })).toContainText('Deterministische Regeln');
+});
+
 test.describe('pictures for review', () => {
 	for (const theme of ['light', 'dark']) {
 		for (const size of ['phone', 'desktop'] as const) {
@@ -213,6 +223,7 @@ test.describe('pictures for review', () => {
 					['hosts', '/hosts', {}],
 					['cluster', '/clusters/mock-galera', {}],
 					['dashboards', '/dashboards', {}],
+					['patch', '/patch', {}],
 					['vulnerabilities', '/vulnerabilities', {}],
 					['composer', '/image-composer', {}]
 				];
@@ -220,6 +231,8 @@ test.describe('pictures for review', () => {
 					const page = await browser.newPage({ baseURL: 'http://127.0.0.1:4179' });
 					await open(page, path, size, overrides, theme);
 					if (name === 'cluster') await main(page).getByRole('heading', { name: /Abweich|Swarm-Abgleich/ }).first().scrollIntoViewIfNeeded().catch(() => {});
+					if (name === 'dashboards') await main(page).getByRole('button', { name: /Mock/ }).first().click();
+					if (name === 'hosts') await main(page).getByText('Mehr dazu').last().scrollIntoViewIfNeeded().catch(() => main(page).locator('p').last().scrollIntoViewIfNeeded());
 					await shot(page, name);
 					await page.close();
 				}

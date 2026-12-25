@@ -271,7 +271,7 @@
 			{:else}
 				<ul class="space-y-1 text-xs">
 					{#each trail as r (r.id)}
-						<li><span class="text-muted-foreground">{dateTime(r.at, locale.value)}</span> · {r.actor} · {t(`ev_${r.event}` as MessageKey)} · {t(`res_${r.result}` as MessageKey)}{#if r.detail} · {statusLabel[r.detail as keyof typeof statusLabel] ? t(statusLabel[r.detail as keyof typeof statusLabel]) : r.detail}{/if}</li>
+						<li><span class="text-muted-foreground">{dateTime(r.at, locale.value)}</span> · {r.actor} · {t(`ev_${r.event}` as MessageKey)} · {t(`res_${r.result}` as MessageKey)}{#if r.detail} · {statusLabel[r.detail as keyof typeof statusLabel] ? t(statusLabel[r.detail as keyof typeof statusLabel]) : r.detail === 'deterministic' ? t('vulnOriginDeterministic') : r.detail}{/if}</li>
 					{/each}
 				</ul>
 			{/if}

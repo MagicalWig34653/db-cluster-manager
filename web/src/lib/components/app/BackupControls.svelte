@@ -87,7 +87,7 @@
 	<h3 class="font-medium">{name}</h3>
 	<p class="text-muted-foreground">
 		{t('backupPolicy')}:
-		{#if p}{p.enabled ? scheduleText(p.schedule, t) : t('policyOff')}{#if p.timezone} ({p.timezone}){/if}{#if p.enabled}, {t('policyMethodShown', { method: t(p.method === 'logical' ? 'methodLogical' : 'methodPhysical') })}{/if}{:else}{summary?.policy ?? t('notReported')}{/if}
+		{#if p}{p.enabled ? scheduleText(p.schedule, t) : t('policyOff')}{#if p.timezone}{' '}({p.timezone}){/if}{#if p.enabled}, {t('policyMethodShown', { method: t(p.method === 'logical' ? 'methodLogical' : 'methodPhysical') })}{/if}{:else}{summary?.policy ?? t('notReported')}{/if}
 	</p>
 	<div class="flex flex-wrap gap-2">
 		<Button size="sm" variant="outline" disabled={starting} onclick={start}>{t('backupStart')}</Button>
