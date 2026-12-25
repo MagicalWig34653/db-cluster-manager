@@ -8,7 +8,7 @@ Start of a new session: read the summary below, then [the hand-off](handoffs/NEX
 
 - Backups and metadata exports carry a proof of origin and are refused without it ([ADR 0033](decisions/0033-backup-origin.md)); `metastore-import` reads exports from encrypted targets; a metadata backup counts as verified only when size and SHA-256 match; agent certificate revocation applies to every command.
 - **Upgrade impact:** `origin_key` must be added to the backend configuration and job secrets before backups run again; older backups are refused.
-- Tests first red (commits `0893de7`, `0094b3a`); `go test -race -count=1 -p 4 ./...` passed locally. No VM, Swarm or GitHub CI run; the lab scripts that now set `origin_key` (E4, E15, E19) were only syntax-checked. Web unchanged, its tests not run.
+- Tests first red (commits `0893de7`, `0ae6bd6`); `go test -race -count=1 -p 4 ./...` passed locally. No VM, Swarm or GitHub CI run; the lab scripts that now set `origin_key` (E4, E15, E19) were only syntax-checked. Web unchanged, its tests not run.
 - Open: owner decision on restoring older backups. Scope limits: [ADR 0033](decisions/0033-backup-origin.md).
 
 ## HIG blocker and high findings (2026-12-25; mock backend, no VM or manager run)
