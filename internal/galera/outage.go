@@ -210,15 +210,15 @@ func evaluate(n NodeInfo) (NodePosition, []Risk) {
 	var risks []Risk
 	g := n.Grastate
 	if g == nil && n.Recovered == nil {
-		return p, []Risk{{Kind: RiskMissingNode, Slot: n.Slot, Detail: "no grastate.dat or wsrep-recover result"}}
+		return p, []Risk{{Kind: RiskMissingNode, Slot: n.Slot, Detail: "no saved or recovered data state was read"}}
 	}
 	if g != nil {
 		p.UUID, p.SafeToBootstrap = g.UUID, g.SafeToBootstrap
 		if g.Empty() {
 			p.Empty = true
-			d := "zero cluster UUID: the node holds no Galera state"
+			d := "the node holds no cluster data"
 			if g.SafeToBootstrap {
-				d += "; its safe_to_bootstrap: 1 is meaningless and ignored"
+				d += "; its start-first mark is meaningless and ignored"
 			}
 			return p, []Risk{{Kind: RiskNoData, Slot: n.Slot, Detail: d}}
 		}
@@ -226,25 +226,25 @@ func evaluate(n NodeInfo) (NodePosition, []Risk) {
 			p.Seqno, p.Source = g.Seqno, SourceGrastate
 			return p, nil
 		}
-		risks = append(risks, Risk{Kind: RiskUncleanShutdown, Slot: n.Slot, Detail: "grastate seqno -1: the node did not shut down cleanly"})
+		risks = append(risks, Risk{Kind: RiskUncleanShutdown, Slot: n.Slot, Detail: "the node did not shut down cleanly"})
 	}
 	r := n.Recovered
 	switch {
 	case r == nil:
-		risks = append(risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "seqno unknown; run mariadbd --wsrep-recover on this node"})
+		risks = append(risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "data state unknown; recover the position of this node first"})
 	case r.UUID == ZeroUUID:
 		p.Empty = true
-		risks = append(risks, Risk{Kind: RiskNoData, Slot: n.Slot, Detail: "wsrep-recover found no Galera state"})
+		risks = append(risks, Risk{Kind: RiskNoData, Slot: n.Slot, Detail: "recovering the data state found no cluster data"})
 	case g != nil && r.UUID != g.UUID:
 		risks = append(risks, Risk{Kind: RiskRecoveredUUIDMismatch, Slot: n.Slot,
-			Detail: fmt.Sprintf("wsrep-recover UUID %s differs from grastate UUID %s", r.UUID, g.UUID)})
+			Detail: fmt.Sprintf("the recovered history %s differs from the saved history %s", r.UUID, g.UUID)})
 	case r.Seqno < 0:
-		risks = append(risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "wsrep-recover returned seqno -1"})
+		risks = append(risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "recovering the data state found no position"})
 	default:
 		p.UUID, p.Seqno, p.Source = r.UUID, r.Seqno, SourceWsrepRecover
 	}
 	if p.SafeToBootstrap && p.Source != SourceGrastate {
-		risks = append(risks, Risk{Kind: RiskSafeFlagMismatch, Slot: n.Slot, Detail: "safe_to_bootstrap: 1 without a saved seqno"})
+		risks = append(risks, Risk{Kind: RiskSafeFlagMismatch, Slot: n.Slot, Detail: "marked to start first, but no data state is saved"})
 	}
 	return p, risks
 }
@@ -309,7 +309,7 @@ func DiagnoseFullOutage(nodes []NodeInfo) (Diagnosis, error) {
 		return d, nil
 	}
 	if len(known) < majority {
-		d.Reasons = append(d.Reasons, fmt.Sprintf("no candidate: positions known for %d of %d nodes, need %d; collect grastate.dat and wsrep-recover results first", len(known), len(nodes), majority))
+		d.Reasons = append(d.Reasons, fmt.Sprintf("no candidate: positions known for %d of %d nodes, need %d; read the data state of the stopped nodes first", len(known), len(nodes), majority))
 		return d, nil
 	}
 	slices.SortStableFunc(known, func(a, b NodePosition) int {
@@ -329,12 +329,12 @@ func DiagnoseFullOutage(nodes []NodeInfo) (Diagnosis, error) {
 		}
 		if p.SafeToBootstrap && p.Seqno < c.Seqno {
 			d.Risks = append(d.Risks, Risk{Kind: RiskSafeFlagMismatch, Slot: p.Slot,
-				Detail: fmt.Sprintf("safe_to_bootstrap: 1 but seqno %d is behind %s (%d)", p.Seqno, c.Slot, c.Seqno)})
+				Detail: fmt.Sprintf("marked to start first, but position %d is behind %s (%d)", p.Seqno, c.Slot, c.Seqno)})
 		}
 	}
 	if len(tied) > 0 {
 		if c.SafeToBootstrap {
-			d.Reasons = append(d.Reasons, "tie at seqno "+strconv.FormatInt(c.Seqno, 10)+" broken by safe_to_bootstrap: 1")
+			d.Reasons = append(d.Reasons, "tie at seqno "+strconv.FormatInt(c.Seqno, 10)+" broken by the start-first mark")
 		} else {
 			d.Risks = append(d.Risks, Risk{Kind: RiskTie, Detail: fmt.Sprintf("%s ties with %s at seqno %d; lowest slot chosen", c.Slot, strings.Join(tied, ","), c.Seqno)})
 		}
@@ -343,7 +343,7 @@ func DiagnoseFullOutage(nodes []NodeInfo) (Diagnosis, error) {
 		d.Reasons = append(d.Reasons, fmt.Sprintf("positions of %d node(s) are unknown; the candidate may not hold the latest commit", len(nodes)-len(known)))
 	}
 	if !c.SafeToBootstrap {
-		d.Reasons = append(d.Reasons, c.Slot+" has safe_to_bootstrap: 0 (normal after a crash of all nodes); the plan sets it after approval")
+		d.Reasons = append(d.Reasons, c.Slot+" is not yet marked to start first (normal after a crash of all nodes); the plan marks it after approval")
 	}
 	d.Plan = recoverySteps(nodes, c, false)
 	return d, nil

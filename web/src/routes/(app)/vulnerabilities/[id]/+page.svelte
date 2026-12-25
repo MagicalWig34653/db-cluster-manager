@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { MessageKey } from '../../../../lib/i18n';
 	import { page } from '$app/state';
 	import { api, asApiError, type ApiError, type VulnProposal, type VulnStatus } from '../../../../lib/api';
 	import {
@@ -264,7 +265,7 @@
 			{:else}
 				<ul class="space-y-1 text-xs">
 					{#each trail as r (r.id)}
-						<li><span class="text-muted-foreground">{dateTime(r.at, locale.value)}</span> · {r.actor} · <span class="font-mono">{r.event}</span> · {r.result}{#if r.detail} · {r.detail}{/if}</li>
+						<li><span class="text-muted-foreground">{dateTime(r.at, locale.value)}</span> · {r.actor} · {t(`ev_${r.event}` as MessageKey)} · {t(`res_${r.result}` as MessageKey)}{#if r.detail} · {statusLabel[r.detail as keyof typeof statusLabel] ? t(statusLabel[r.detail as keyof typeof statusLabel]) : r.detail}{/if}</li>
 					{/each}
 				</ul>
 			{/if}

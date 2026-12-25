@@ -23,7 +23,7 @@ for (const theme of themes) {
 		await panel.getByLabel('Canary tasks').fill('1');
 		await panel.getByLabel('Canary hold (seconds)').fill('120');
 		await panel.getByRole('button', { name: 'Show plan' }).click();
-		for (const kind of ['create-service', 'hold-healthy', 'remove-cluster-service', 'update-service']) {
+		for (const kind of ['Start the service', 'Watch that it keeps running', 'Remove the service', 'Update the service']) {
 			await expect(panel.getByText(kind, { exact: true }).locator('visible=true').first()).toBeVisible();
 		}
 		await expect(panel.getByRole('button', { name: 'Request update for approval' })).toBeEnabled();

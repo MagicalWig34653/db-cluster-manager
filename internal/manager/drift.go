@@ -67,7 +67,7 @@ func CompareDrift(c ClusterRecord, services []agent.Object, installation string,
 		}
 		if !ok {
 			add(DriftMissingService, "no service of this node exists in the Swarm",
-				"find out why the service disappeared; replace the node through the manager (POST /clusters/{id}/nodes/{slot}/replace) only after checking its volume")
+				"find out why the service disappeared; replace the node on the cluster page only after checking its storage")
 			continue
 		}
 		if want := c.ServiceID[n.Slot]; want != "" && s.ID != want {
@@ -75,11 +75,11 @@ func CompareDrift(c ClusterRecord, services []agent.Object, installation string,
 				"the service was recreated outside the manager; inspect it, and replace the node through the manager instead of editing services by hand")
 		}
 		if installation != "" && s.Labels[agent.LabelInstallation] != installation {
-			add(DriftForeignLabels, fmt.Sprintf("label %s=%q", agent.LabelInstallation, s.Labels[agent.LabelInstallation]),
-				"the agents refuse services without this installation's label; restore the label or replace the node")
+			add(DriftForeignLabels, "the service is not marked as belonging to this installation",
+				"the agents refuse such services; restore the marking or replace the node")
 		}
 		if want := "node.id==" + n.HostID; !slices.Contains(s.Constraints, want) {
-			add(DriftPlacementChanged, fmt.Sprintf("constraints %v, want %s", s.Constraints, want),
+			add(DriftPlacementChanged, "the service is no longer pinned to its server",
 				"restore the pinned placement; a node must not move away from its local volume")
 		}
 		expectedDown := busy || slices.Contains(inMaintenance, n.HostID)
@@ -242,13 +242,13 @@ func (d DriftDetector) CheckOnce(ctx context.Context, l *Leadership) error {
 			l.svc.recordEvent(c.Value.Swarm, c.Value.ID, api.SeverityInfo, fmt.Sprintf("cluster %s matches its Swarm services again", c.Value.Name))
 			continue
 		}
-		kinds := make([]string, 0, len(rep.Findings))
+		names := make([]string, 0, len(rep.Findings))
 		for _, f := range rep.Findings {
-			kinds = append(kinds, f.Kind+" "+f.Service)
+			names = append(names, f.Service)
 		}
 		l.svc.recordEvent(c.Value.Swarm, c.Value.ID, api.SeverityWarning,
-			fmt.Sprintf("cluster %s drifted from its desired state: %s (see GET /clusters/%s/drift; nothing is changed automatically)",
-				c.Value.Name, strings.Join(kinds, ", "), c.Value.ID))
+			fmt.Sprintf("cluster %s no longer matches what was set up (services: %s); open the cluster page for details, nothing is changed automatically",
+				c.Value.Name, strings.Join(slices.Compact(names), ", ")))
 	}
 	return firstErr
 }

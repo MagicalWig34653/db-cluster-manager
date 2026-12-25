@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { MessageKey } from '../../i18n';
+	import { plainKinds } from '../../names';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { api, asApiError, type ApiError, type Diagnosis, type OutageRecoveryStarted } from '../../api';
 	import { canRequestRecovery, deleteConfirmed, eventsForCluster, highestSeqno, unknownPositions } from '../../lifecycle';
@@ -248,7 +250,7 @@
 					{#if d.risks && d.risks.length > 0}
 						<div>
 							<h3 class="text-sm font-medium">{t('risks')}</h3>
-							<ul class="list-disc pl-5 text-sm">{#each d.risks as r, i (i)}<li><span class="font-mono text-xs">{r.kind}{r.slot ? ' / ' + r.slot : ''}</span>: {r.detail}</li>{/each}</ul>
+							<ul class="list-disc pl-5 text-sm">{#each d.risks as r, i (i)}<li><span class="font-medium">{t(`risk_${r.kind.replaceAll('-', '_')}` as MessageKey)}{r.slot ? ' (' + r.slot + ')' : ''}</span>: {r.detail}</li>{/each}</ul>
 						</div>
 					{/if}
 					{#if d.reasons.length > 0}
@@ -308,7 +310,7 @@
 								<li class="flex flex-wrap items-baseline gap-x-3 py-2">
 									<Status kind="severity" value={e.severity} />
 									<time class="text-xs text-muted-foreground" datetime={e.time} title={dateTime(e.time, locale.value)}>{relativeAge(e.time, locale.value)}</time>
-									<span class="min-w-0 flex-1">{e.message}</span>
+									<span class="min-w-0 flex-1">{plainKinds(e.message, t)}</span>
 								</li>
 							{/each}
 						</ul>

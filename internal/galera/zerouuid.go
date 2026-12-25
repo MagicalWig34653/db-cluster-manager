@@ -54,19 +54,19 @@ func diagnoseZeroUUID(nodes []NodeInfo) Diagnosis {
 			p.Seqno, p.Source = r.Seqno, SourceWsrepRecover
 			known = append(known, p)
 		case n.Grastate == nil && r == nil:
-			d.Risks = append(d.Risks, Risk{Kind: RiskMissingNode, Slot: n.Slot, Detail: "no grastate.dat or wsrep-recover result"})
+			d.Risks = append(d.Risks, Risk{Kind: RiskMissingNode, Slot: n.Slot, Detail: "no saved or recovered data state was read"})
 		case r != nil:
-			d.Risks = append(d.Risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "wsrep-recover returned seqno -1"})
+			d.Risks = append(d.Risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot, Detail: "recovering the data state found no position"})
 		default:
 			d.Risks = append(d.Risks, Risk{Kind: RiskPositionUnknown, Slot: n.Slot,
-				Detail: "zero-state grastate.dat has no seqno; run mariadbd --wsrep-recover on this node"})
+				Detail: "no position is saved; recover the position of this node first"})
 		}
 		d.Positions = append(d.Positions, p)
 	}
 	majority := len(nodes)/2 + 1
 	if len(known) < majority {
 		d.Reasons = append(d.Reasons, fmt.Sprintf(
-			"zero cluster UUID state: the zero-UUID recovery is offered, but positions are readable for %d of %d nodes, need %d; run mariadbd --wsrep-recover (POST outage-diagnosis) on the stopped nodes first",
+			"zero cluster UUID state: the zero-UUID recovery is offered, but positions are readable for %d of %d nodes, need %d; recover the positions of the stopped nodes first",
 			len(known), len(nodes), majority))
 		return d
 	}

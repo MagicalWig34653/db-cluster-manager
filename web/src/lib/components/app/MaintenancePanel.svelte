@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stepLabel } from '../../names';
 	import { api, asApiError, type ApiError, type Host, type MaintenancePreview, type MaintenanceStarted } from '../../api';
 	import { dateTime } from '../../format';
 	import { maintenanceState, maintenanceView } from '../../platform';
@@ -76,9 +77,7 @@
 								<ol class="mt-1 list-decimal space-y-0.5 pl-5">
 									{#each c.steps as s (s.id)}
 										<li>
-											<span class="font-mono text-xs">{s.kind}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
-											{#if s.note}<span class="text-muted-foreground"> — {s.note}</span>{/if}
-											{#if s.conditions?.length}<ul class="list-disc pl-5 text-xs text-muted-foreground">{#each s.conditions as cond (cond)}<li>{cond}</li>{/each}</ul>{/if}
+											<span>{t(stepLabel(s.kind))}</span>{#if s.slot} <span class="text-muted-foreground">({s.slot})</span>{/if}
 										</li>
 									{/each}
 								</ol>

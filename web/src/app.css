@@ -18,7 +18,7 @@
 	--muted-foreground: oklch(0.45 0.014 285.8);
 	--accent: oklch(0.967 0.001 286.375);
 	--accent-foreground: oklch(0.21 0.006 285.885);
-	--destructive: oklch(0.577 0.245 27.325);
+	--destructive: oklch(0.505 0.213 27.518);
 	--border: oklch(0.64 0.004 286.32);
 	--input: oklch(0.64 0.004 286.32);
 	--ring: oklch(0.62 0.015 286.067);
@@ -39,7 +39,7 @@
 	--muted-foreground: oklch(0.75 0.015 286.067);
 	--accent: oklch(0.274 0.006 286.033);
 	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
+	--destructive: oklch(0.79 0.14 22.216);
 	--border: oklch(0.55 0.01 286.067);
 	--input: oklch(0.55 0.01 286.067);
 	--ring: oklch(0.552 0.016 285.938);
@@ -109,6 +109,57 @@
 	}
 	body {
 		@apply bg-background text-foreground;
+	}
+}
+
+/* Tables that do not fit (see lib/stack-table.ts). */
+[data-slot='table-container'] td [data-slot='alert'] {
+	min-width: min(18rem, 100%);
+	white-space: normal;
+}
+[data-slot='table-container'][data-wrap] :is(th, td) {
+	white-space: normal;
+}
+[data-slot='table-container'][data-stacked] {
+	:is(table, tbody) {
+		display: block;
+	}
+	thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	tbody tr {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+		gap: 0.25rem 0.75rem;
+		padding: 0.75rem;
+	}
+	tbody td {
+		display: block;
+		min-width: 0;
+		padding: 0;
+		overflow-wrap: anywhere;
+	}
+	tbody td[data-label]::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 0.75rem;
+		color: var(--muted-foreground);
+	}
+	tbody td:first-child,
+	tbody td[colspan],
+	tbody td:has(button, [data-slot='button']) {
+		grid-column: 1 / -1;
+	}
+	tbody td:first-child {
+		font-weight: 600;
+	}
+	tbody td code {
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 }
 

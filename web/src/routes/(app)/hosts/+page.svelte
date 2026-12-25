@@ -114,8 +114,14 @@
 									<Button size="sm" variant="outline" disabled={busy !== undefined} onclick={() => (revoking = h.nodeId)}>{t('revokeAction')}</Button>
 								{/if}
 							</div>
-							{#if revoking === h.nodeId}
-								<Alert.Root variant="destructive" class="mt-2">
+							{#if error?.node === h.nodeId}<div class="mt-2" aria-live="polite"><ErrorNotice error={error.error} /></div>{/if}
+						</Table.Cell>
+					</Table.Row>
+					<!-- A row of its own: the confirmation never widens a column and re-lays out the table. -->
+					{#if revoking === h.nodeId}
+						<Table.Row>
+							<Table.Cell colspan={11}>
+								<Alert.Root variant="destructive">
 									<Alert.Description class="space-y-2">
 										<p>{t('revokeConfirm', { host: h.hostname ?? h.nodeId })}</p>
 										<div class="flex gap-2">
@@ -124,10 +130,9 @@
 										</div>
 									</Alert.Description>
 								</Alert.Root>
-							{/if}
-							{#if error?.node === h.nodeId}<div class="mt-2" aria-live="polite"><ErrorNotice error={error.error} /></div>{/if}
-						</Table.Cell>
-					</Table.Row>
+							</Table.Cell>
+						</Table.Row>
+					{/if}
 				{/each}
 			</Table.Body>
 		</Table.Root>

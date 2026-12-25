@@ -1,6 +1,7 @@
 <script lang="ts">
  import { api } from '../../../../lib/api';
  import { auditRecords } from '../../../../lib/vuln';
+ import type { MessageKey } from '../../../../lib/i18n';
  import { load } from '../../../../lib/load.svelte';
  import { locale, t } from '../../../../lib/locale.svelte';
  import { dateTime } from '../../../../lib/format';
@@ -29,7 +30,7 @@
    <Table.Header><Table.Row><Table.Head>{t('colTime')}</Table.Head><Table.Head>{t('auditActor')}</Table.Head><Table.Head>{t('auditEvent')}</Table.Head><Table.Head>{t('auditResult')}</Table.Head><Table.Head>{t('vulnAuditReferences')}</Table.Head></Table.Row></Table.Header>
    <Table.Body>{#each rows as r (r.id)}<Table.Row>
     <Table.Cell class="whitespace-nowrap">{dateTime(r.at, locale.value)}</Table.Cell><Table.Cell>{r.actor}</Table.Cell>
-    <Table.Cell><span class="font-mono text-xs">{r.event}</span>{#if r.detail}<p class="max-w-lg break-words text-xs text-muted-foreground">{r.detail}</p>{/if}</Table.Cell><Table.Cell>{r.result}</Table.Cell>
+    <Table.Cell><span class="font-medium">{t(`ev_${r.event}` as MessageKey)}</span>{#if r.detail}<p class="max-w-lg break-words text-xs text-muted-foreground">{r.detail}</p>{/if}</Table.Cell><Table.Cell>{t(`res_${r.result}` as MessageKey)}</Table.Cell>
     <Table.Cell class="break-all text-xs">{#if r.findingId}<a class="underline" href={'/vulnerabilities/' + encodeURIComponent(r.findingId)}>{r.findingId}</a>{/if}
      {#each [r.proposalId, r.provider, r.model, r.planDigest].filter(Boolean) as reference}<p class="font-mono">{reference}</p>{/each}
     </Table.Cell>

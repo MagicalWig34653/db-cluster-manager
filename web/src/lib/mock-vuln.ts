@@ -56,7 +56,7 @@ const proposals: any[] = [
 		component: { ecosystem: 'docker', name: 'traefik', version: 'v3.1.2' }, targetVersion: 'v3.1.5', rating: { benefit: 'high', risk: 'low', basis: 'Fixed version known, same major version' },
 		rationale: 'Update the image to a release containing traefik v3.1.5 (manual).',
 		plan: { digest: digest('a'), manual: true, steps: [{ order: 1, title: 'Update the image', detail: 'The manager did not build traefik:v3.1.2; update it to a release containing traefik v3.1.5 (manual).' }, { order: 2, title: 'Verify', detail: 'The finding closes when the inventory no longer matches the advisory.' }], warnings: [] },
-		validation: { ok: true }, decision: { mode: 'notify_only', action: 'notify', reasons: ['notify_only: approval is refused'] }, status: 'proposed', createdBy: 'mock-admin', createdAt: ago(120)
+		validation: { ok: true }, decision: { mode: 'notify_only', action: 'notify', reasons: [] }, status: 'proposed', createdBy: 'mock-admin', createdAt: ago(120)
 	}
 ];
 
@@ -115,7 +115,7 @@ function makeProposal(f: any, useAi: boolean): any {
 			validation: { ok: true } };
 	}
 	const action = policy.mode === 'notify_only' ? 'notify' : policy.mode === 'auto_for_policy' && !p.plan.manual ? 'auto_approve' : 'await_approval';
-	p.decision = { mode: policy.mode, action, reasons: policy.mode === 'notify_only' ? ['notify_only: approval is refused'] : [] };
+	p.decision = { mode: policy.mode, action, reasons: [] };
 	p.status = !p.validation.ok ? 'invalid' : action === 'await_approval' ? 'awaiting_approval' : 'proposed';
 	if (!level.includes(p.rating.benefit)) p.rating.benefit = 'none';
 	return p;

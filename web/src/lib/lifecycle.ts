@@ -87,26 +87,9 @@ export function progressView(p: OperationProgress | undefined): ProgressView | u
 }
 
 // ---------------------------------------------------------------------------
-// Plan descriptions (shown before an approval)
+// Plan descriptions (shown before an approval), see names.ts
 
-/**
- * The step list the manager documents for an operation kind (api/openapi.yaml).
- * The API exposes no per-step plan, so only kinds whose steps are documented
- * get a list; everything else shows the digest only.
- */
-/** Plain-language name of an operation kind; unknown kinds are shown as reported. */
-export function kindLabel(kind: string): MessageKey | undefined {
-	return kind === 'dbbackup/restore-cluster' ? 'opKindCopyRestore' : undefined;
-}
-
-export function planSteps(kind: string): MessageKey[] | undefined {
-	if (kind === 'cluster/delete') return ['planDelete1', 'planDelete2', 'planDelete3', 'planDelete4', 'planDelete5'];
-	if (kind === 'galera/full-outage-recovery')
-		return ['planOutage1', 'planOutage2', 'planOutage3', 'planOutage4', 'planOutage5', 'planOutage6', 'planOutage7'];
-	if (kind === 'dbbackup/restore-cluster') return ['copyRestorePlan2', 'copyRestorePlan3', 'copyRestorePlan4'];
-	if (kind.startsWith('inspection') || kind.startsWith('restore')) return ['planInspect1', 'planInspect2', 'planInspect3', 'planInspect4'];
-	return undefined;
-}
+export { kindLabel, planSteps } from './names';
 
 /** What survives the operation; shown next to the destructive plan. */
 export function planKept(kind: string): MessageKey | undefined {
