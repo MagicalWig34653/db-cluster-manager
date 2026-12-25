@@ -155,7 +155,7 @@ function metrics(body: { selector: string; start: number; end: number; stepSecon
 // A new operation that waits for approval (outage recovery, cluster deletion).
 function pendingOp(kind: string, cluster: string, digestChar: string, stepsTotal: number) {
 	const op = {
-		id: `mock-op-${kind}-${operations.length}`,
+		id: `mock-op-${kind.replace('/', '-')}-${operations.length}`,
 		kind,
 		swarm: 'mock-swarm-a',
 		cluster,
@@ -240,9 +240,9 @@ const driftReports: Record<string, unknown> = {
 	'mock-galera': {
 		cluster: 'mock-galera', checkedAt: ago(1), inSync: false,
 		findings: [
-			{ kind: 'foreign-labels', service: 'mock-galera-n2', detail: 'Service mock-galera-n2 carries a label the manager did not set (com.example.owner=ops).', action: 'Check whether the label is intended; remove it in Docker if not.' },
-			{ kind: 'not-running', slot: 'mock-node-3', service: 'mock-galera-n3', detail: 'Node service has no running task and the cluster is not in maintenance.', action: 'Look at the task errors of the service; replace the node from the cluster page if the host is lost.' },
-			{ kind: 'placement-changed', slot: 'mock-node-1', service: 'mock-galera-n1', detail: 'Placement constraint differs from the cluster record (node.hostname == mock-host-9 instead of mock-host-1).', action: 'Restore the constraint, or record the move by replacing the node.' }
+			{ kind: 'foreign-labels', service: 'mock-galera-n2', detail: 'the service is not marked as belonging to this installation', action: 'the agents refuse such services; restore the marking or replace the node' },
+			{ kind: 'not-running', slot: 'mock-node-3', service: 'mock-galera-n3', detail: 'no running task', action: "check the node's health and task errors; replace it if it failed" },
+			{ kind: 'placement-changed', slot: 'mock-node-1', service: 'mock-galera-n1', detail: 'the service is no longer pinned to its server', action: 'restore the pinned placement; a node must not move away from its local volume' }
 		]
 	},
 	'mock-empty': { cluster: 'mock-empty', checkedAt: ago(1), inSync: true, findings: [] }

@@ -126,7 +126,13 @@
 								<Table.Cell>
 									{#if revoking !== r.id}
 										<Button size="sm" variant="outline" onclick={() => (revoking = r.id)}>{t('keyRevoke')}</Button>
-									{:else}
+									{/if}
+								</Table.Cell>
+							</Table.Row>
+							<!-- A row of its own: the confirmation never widens a column and re-lays out the table. -->
+							{#if revoking === r.id}
+								<Table.Row>
+									<Table.Cell colspan={6}>
 										<Alert.Root variant="destructive">
 											<Alert.Description class="space-y-2">
 												<p>{t('keyRevokeConfirm', { id: r.id })}</p>
@@ -136,9 +142,9 @@
 												</div>
 											</Alert.Description>
 										</Alert.Root>
-									{/if}
-								</Table.Cell>
-							</Table.Row>
+									</Table.Cell>
+								</Table.Row>
+							{/if}
 						{/each}
 					</Table.Body>
 				</Table.Root>

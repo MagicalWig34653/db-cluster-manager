@@ -87,12 +87,15 @@ test.describe('B1 revoke confirmation shows name, whole warning and both buttons
 				await open(page, '/hosts', size, theme);
 				const row = page.getByRole('row', { name: /mock-host-1/ }).first();
 				await row.getByRole('button', { name: 'Widerrufen', exact: true }).click();
-				const warning = row.getByText(/Agent von mock-host-1 widerrufen/);
-				await expectWhole(warning);
-				await expectWhole(row.getByRole('button', { name: 'Ja, widerrufen' }));
-				await expectWhole(row.getByRole('button', { name: 'Abbrechen' }));
+				// The confirmation is a row of its own below the host.
+				const confirm = page.getByRole('row').filter({ hasText: /widerrufen\?/ });
+				await expectWhole(confirm.getByText(/Agent von mock-host-1 widerrufen/));
+				await expectWhole(confirm.getByRole('button', { name: 'Ja, widerrufen' }));
+				await expectWhole(confirm.getByRole('button', { name: 'Abbrechen' }));
+				// Asking must not re-lay out the table under the pointer.
+				if (size === 'desktop') await expect(page.locator('[data-slot="table-container"]').first()).not.toHaveAttribute('data-stacked', '');
 				await expectWhole(row.getByRole('cell').first());
-				await row.getByRole('button', { name: 'Ja, widerrufen' }).scrollIntoViewIfNeeded();
+				await confirm.getByRole('button', { name: 'Ja, widerrufen' }).scrollIntoViewIfNeeded();
 				await shot(page, `b1-hosts-${size}-${theme}`);
 			});
 		}
@@ -101,11 +104,12 @@ test.describe('B1 revoke confirmation shows name, whole warning and both buttons
 			const row = page.getByRole('table').getByRole('row').nth(1);
 			const id = (await row.getByRole('cell').first().innerText()).split(/\s/)[0];
 			await row.getByRole('button', { name: /widerrufen/i }).click();
-			await expectWhole(row.getByText(/widerrufen\?/));
-			await expectWhole(row.getByRole('button', { name: /^Ja,/ }));
-			await expectWhole(row.getByRole('button', { name: 'Abbrechen' }));
+			const confirm = page.getByRole('row').filter({ hasText: /widerrufen\?/ });
+			await expectWhole(confirm.getByText(/widerrufen\?/));
+			await expectWhole(confirm.getByRole('button', { name: /^Ja,/ }));
+			await expectWhole(confirm.getByRole('button', { name: 'Abbrechen' }));
 			await expect(row.getByRole('cell').first()).toContainText(id);
-			await row.getByRole('button', { name: /^Ja,/ }).scrollIntoViewIfNeeded();
+			await confirm.getByRole('button', { name: /^Ja,/ }).scrollIntoViewIfNeeded();
 			await shot(page, `b1-replicas-phone-${theme}`);
 		});
 	}
