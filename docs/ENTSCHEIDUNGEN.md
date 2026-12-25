@@ -12,6 +12,14 @@ Backup inspection pins and retention reservations now contend through the same b
 
 - `internal/docstore` holds the metastore adapter (`KV`, `KVPut`, `MetastoreKV`, `MemoryKV`, `ErrConflict`) and the plan store helpers of `patch` and `imageupdate`; `vuln`, `patch` and `imageupdate` use it. Reason: the helpers were verbatim copies and `imageupdate` imported `vuln` only for the adapter (card 5F370444). Each service keeps its own `ErrConflict`; collection names and stored JSON are unchanged, so no migration.
 
+## Tables, operation names and confirmations in the web UI (2026-12-25, card F9FA128A)
+
+- A table that does not fit never scrolls sideways: cells wrap first, then every row becomes a block with the column heading above each value (`web/src/lib/stack-table.ts`). Reason: the HIG audit found names and actions hidden behind sideways scrolling.
+- A revoke confirmation is a row of its own below the record, so asking does not re-lay out the table.
+- Operation and step kinds are translated in `web/src/lib/names.ts`; a unit test reads the Go sources and fails for a kind without a name.
+- Raw step notes and conditions from the manager are no longer shown; they are technical English with configuration keys. API and audit data are unchanged.
+- Drift, risk and event texts carry no API calls or configuration keys.
+
 ## Confirmed direction
 
 **Native host backups (X14, 2026-10-27):** The owner requested restic for individual managed hosts and external hosts without cluster membership. [ADR 0022](decisions/0022-native-restic-host-backups.md) records the CLI JSON, secret handling, host transport and restore mechanisms, plus the fake-only implementation limits. External SSH has a fake-tested adapter; real SSH/restic evidence, external agent enrollment, managed-agent secret delivery and UI remain open, not a support claim.

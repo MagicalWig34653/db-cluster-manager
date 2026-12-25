@@ -328,6 +328,11 @@ Next: wire execution of a restore from an approved proposal; UI for copies/verif
 
 Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers in `patch` and `imageupdate`; see [status](STATUS.md). Next: none for this package.
 
+## HIG blocker and high findings (2026-12-25, card F9FA128A)
+
+- Done: B1 and H-1 to H-6, checked against the mock backend (`web/e2e/hig.spec.ts`).
+- Next: the medium findings of the audit; translate manager messages that the UI shows verbatim.
+
 ## Inventory and doc correction (2026-12-24, card 4AB13AEF, step 1)
 
 Done: README feature table and STATUS summary now separate real-manager evidence, fake/mock-only and missing features, and record that v0.1.0 is published. Documentation only; no code, VM or manager run.
