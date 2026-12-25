@@ -4,6 +4,10 @@ Updated: 2026-12-24.
 
 Start of a new session: read the summary below, then [the hand-off](handoffs/NEXT-SESSION.md) (lab rules, open owner decisions).
 
+## HIG medium and minor findings (2026-12-25; mock backend, no VM or manager run)
+
+Fixed: M3 to M8, M10 to M12, N1, N2 and, except the image base digest, M9 (content-shaped loading placeholders, next step on empty views and errors, German manager texts that the UI knows, touch targets, one primary button per view, schedule and time zone lists, short explanations with "Mehr dazu", digest wrapping, one state style). `web/e2e/hig-minor.spec.ts` checks this in Chromium at 390 px and desktop. Open: M1 (menu groups) and M2 (overview order), which wait for the owner's yes to a picture; the digest field; unknown manager messages still appear in English. Not checked: Safari or a real phone, screen readers, a real manager.
+
 ## HIG blocker and high findings (2026-12-25; mock backend, no VM or manager run)
 
 The audit's blocker B1 and high findings H-1 to H-6 are fixed in the web UI: tables wrap or stack, operations and steps have everyday names, UI and drift texts carry no API calls or configuration keys, the abort confirmation has two distinct buttons, destructive text reaches 4.5:1 and the provision button fits 390 px. `web/e2e/hig.spec.ts` checks this in Chromium. After the acceptance the same day: the cluster page names operations like the operations list, texts read before approval and the repair, recovery and leader events use plain words, and service update and host backup states are words (`plain-language.test.ts`, `plain_texts_test.go`, `hig.spec.ts`). Not checked: Safari or a real phone, screen readers, a real manager. Open: the audit's medium findings, and many manager messages (step notes, drift details, errors) remain English in the German UI.
