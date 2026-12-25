@@ -152,7 +152,7 @@ test('M10 explanations are short, the rest is behind "Mehr dazu"', async ({ page
 	for (const route of ['/hosts', '/bootstrap', '/image-composer', '/vulnerabilities', '/vulnerabilities/settings', '/settings/modules']) {
 		await visit(page, route);
 		const long = await main(page).locator('p:visible, [data-slot="card-description"]:visible, [data-slot="alert"]:visible').evaluateAll((els) =>
-			els.filter((e) => !e.closest('details')).map((e) => e.textContent!.trim()).filter((t) => t.length > 200)
+			els.filter((e) => !e.closest('details')).map((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll('details').forEach((d) => d.remove()); return c.textContent!.trim(); }).filter((t) => t.length > 200)
 		);
 		problems.push(...long.map((s) => `${route}: ${s.length} ${s.slice(0, 50)}`));
 	}
