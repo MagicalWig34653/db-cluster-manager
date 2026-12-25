@@ -212,7 +212,8 @@ test.describe('states, choices and events in plain words', () => {
 				const select = page.locator('#cp-kind');
 				// A closed native list is invisible in a screenshot, so show its rows.
 				await select.evaluate((el: HTMLSelectElement) => { el.size = 4; el.style.height = 'auto'; });
-				const card = page.locator('[data-slot="card"]').filter({ has: select });
+				// The innermost card holds only the planning form.
+				const card = page.locator('[data-slot="card"]').filter({ has: select }).last();
 				await card.screenshot({ path: `e2e-results/shots/hig/f1-choices-${locale}-${theme}.png` });
 				await expect(select.locator('option').nth(2)).toHaveText(de ? 'Knoten nacheinander neu starten' : 'Restart the nodes one after another');
 				await expect(card).not.toContainText(/Rolling|Scale-|Digest|digest/);
