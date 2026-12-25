@@ -170,6 +170,7 @@ func TestZeroUUIDRecoveryManualApprovalFlow(t *testing.T) {
 	if n := countOf(notes.kinds(), KindRecoveryEnded); n != 2 {
 		t.Fatalf("end notified %d times", n)
 	}
+	assertPlainTexts(t, s, notes)
 	st, err := ops.ZeroUUIDStatus(adminSubject, "clu-1")
 	if err != nil || st.Prepare == nil || st.Recovery == nil || st.Recovery.State != "succeeded" || st.Recovery.Candidate != "n2" || st.Recovery.AwaitingApproval {
 		t.Fatalf("status %+v, %v", st, err)
@@ -246,6 +247,7 @@ func TestZeroUUIDAutoRecoverRunsWithoutApprovalWhenUnambiguous(t *testing.T) {
 	if k[0] != KindRecoveryPlanned || slices.Contains(k, KindRecoveryNeedsHand) {
 		t.Fatalf("notifications %v", k)
 	}
+	assertPlainTexts(t, s, notes)
 	notes.mu.Lock()
 	for _, e := range notes.ev {
 		if strings.Contains(e.Message, "password") {
@@ -266,7 +268,7 @@ func TestZeroUUIDAutoRecoverNeverCoversAmbiguity(t *testing.T) {
 	}
 	for name, seq := range cases {
 		t.Run(name, func(t *testing.T) {
-			s, ops, ha, _ := zeroSetup(t, seq, true)
+			s, ops, ha, notes := zeroSetup(t, seq, true)
 			rz := ZeroUUIDReconciler{Ops: ops}
 			_ = rz.ReconcileOnce(context.Background())
 			var prepID string
@@ -288,6 +290,7 @@ func TestZeroUUIDAutoRecoverNeverCoversAmbiguity(t *testing.T) {
 			if _, ok := (StoreApprovals{Store: s.Store()}).Approval(rec.Value.ApprovalID); ok {
 				t.Fatal("ambiguous recovery approved automatically")
 			}
+			assertPlainTexts(t, s, notes)
 			time.Sleep(50 * time.Millisecond)
 			for _, k := range kindsSent(ha) {
 				if k == agent.KindMarkSafeToBootstrap {
@@ -299,7 +302,7 @@ func TestZeroUUIDAutoRecoverNeverCoversAmbiguity(t *testing.T) {
 }
 
 func TestZeroUUIDPolicyOffStartsNothingAndIsAdminOnly(t *testing.T) {
-	s, ops, ha, _ := zeroSetup(t, map[string]int64{"h1": 1, "h2": 2, "h3": 3}, false)
+	s, ops, ha, notes := zeroSetup(t, map[string]int64{"h1": 1, "h2": 2, "h3": 3}, false)
 	rz := ZeroUUIDReconciler{Ops: ops}
 	_ = rz.ReconcileOnce(context.Background())
 	time.Sleep(30 * time.Millisecond)
@@ -319,6 +322,7 @@ func TestZeroUUIDPolicyOffStartsNothingAndIsAdminOnly(t *testing.T) {
 	if !cr.Value.AutoRecover {
 		t.Fatal("policy not stored")
 	}
+	assertPlainTexts(t, s, notes)
 }
 
 func TestZeroUUIDRefusedWhileARealPrimaryExists(t *testing.T) {
