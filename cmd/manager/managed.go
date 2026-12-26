@@ -290,6 +290,30 @@ func (b *backupConfig) openTargets() (map[string]backup.Backend, error) {
 	return out, nil
 }
 
+// originKey reads the origin key of the configured backend, or of the
+// metastore target when there is no main backend; zero without origin_key.
+func (b *backupConfig) originKey() (backup.OriginKey, error) {
+	if b == nil {
+		return backup.OriginKey{}, nil
+	}
+	file := b.BackendConfigFile
+	if file == "" {
+		file, _ = b.targetFile(b.MetastoreTarget)
+	}
+	if file == "" {
+		return backup.OriginKey{}, nil
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return backup.OriginKey{}, fmt.Errorf("manager.backup: %w", err)
+	}
+	c, err := dbbackup.ParseBackendConfig(raw)
+	if err != nil {
+		return backup.OriginKey{}, fmt.Errorf("manager.backup: %w", err)
+	}
+	return c.Origin()
+}
+
 // openBackend reads and opens the configured backend (no network I/O).
 func (b *backupConfig) openBackend() (backup.Backend, error) {
 	if b == nil || b.BackendConfigFile == "" {
@@ -521,6 +545,7 @@ type managedRuntime struct {
 	swarms      *manager.Swarms
 	monitoring  *manager.Monitoring
 	backend     backup.Backend
+	origin      backup.OriginKey // from the backend config (ADR 0033)
 	targets     map[string]backup.Backend
 	backupCfg   *backupConfig
 	backups     atomic.Pointer[manager.Backups]
@@ -613,6 +638,13 @@ func newManagedRuntime(cfg fileConfig, log *slog.Logger, tokenOut io.Writer) (*m
 	if err != nil {
 		return nil, err
 	}
+	origin, err := mc.Backup.originKey()
+	if err != nil {
+		return nil, err
+	}
+	if mc.Backup != nil && origin.IsZero() {
+		log.Warn("manager: the backend config has no origin_key; backups cannot be written or restored until it is set (`manager backup-origin-key`)")
+	}
 	if mc.Vuln != nil && !cfg.Auth.Enabled {
 		return nil, errors.New("manager.vuln needs auth.enabled")
 	}
@@ -632,7 +664,7 @@ func newManagedRuntime(cfg fileConfig, log *slog.Logger, tokenOut io.Writer) (*m
 	// module registry (internal/modules) decides whether it runs. The
 	// sections only supply the default of a module nobody switched yet.
 	patchCfg, iuCfg, bootCfg := orDefault(mc.Patch), orDefault(mc.ImageUpdate), orDefault(mc.ServerBootstrap)
-	rt := &managedRuntime{bootstrapCfg: bootCfg, moduleDefaults: mc.moduleDefaults(), agentTransport: mc.AgentTransport, patchCfg: patchCfg, imageUpdateCfg: iuCfg, proto: api.NewHandler(), keys: keys, backend: backend, targets: targets, backupCfg: mc.Backup, imageCfg: mc.ImageBuild, imageRunner: newImageRunner(), vulnCfg: mc.Vuln,
+	rt := &managedRuntime{bootstrapCfg: bootCfg, moduleDefaults: mc.moduleDefaults(), agentTransport: mc.AgentTransport, patchCfg: patchCfg, imageUpdateCfg: iuCfg, proto: api.NewHandler(), keys: keys, backend: backend, origin: origin, targets: targets, backupCfg: mc.Backup, imageCfg: mc.ImageBuild, imageRunner: newImageRunner(), vulnCfg: mc.Vuln,
 		proxyWriters: map[string]proxyWriterConfig{},
 		forwardTLS:   scfg.PeerTLS, forwardPeers: map[string]peerConfig{}}
 	for _, w := range mc.ProxyWriters {
@@ -1099,7 +1131,7 @@ type commandSet struct {
 // newBackups builds the backup service with copy targets, the metastore
 // backup settings and the monitoring notification hook.
 func (rt *managedRuntime) newBackups(ops *manager.Operations, sw *manager.Swarms) *manager.Backups {
-	b := &manager.Backups{Ops: ops, Swarms: sw, Backend: rt.backend, Targets: rt.targets, Keys: rt.keys,
+	b := &manager.Backups{Ops: ops, Swarms: sw, Backend: rt.backend, Origin: rt.origin, Targets: rt.targets, Keys: rt.keys,
 		Notify: func(ctx context.Context, e notify.Event) bool {
 			if rt.monitoring == nil {
 				return false

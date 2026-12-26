@@ -4,9 +4,11 @@ package dbbackup
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
 )
@@ -24,6 +26,44 @@ type BackendConfig struct {
 	// for the recovery key; this additionally protects manifests, status
 	// files and transfer records and hides their content from the target.
 	Encryption *EncSection `json:"encryption,omitempty"`
+	// OriginKey proves who wrote a backup (backup.OriginKey, printed by
+	// `manager backup-origin-key`). The manager and the backup jobs need it;
+	// restores derive it from the recovery key.
+	OriginKey string `json:"origin_key,omitempty"`
+}
+
+// Origin parses OriginKey; the zero key when none is configured.
+func (c BackendConfig) Origin() (backup.OriginKey, error) {
+	if c.OriginKey == "" {
+		return backup.OriginKey{}, nil
+	}
+	k, err := backup.ParseOriginKey(c.OriginKey)
+	if err != nil {
+		return k, fmt.Errorf("%w: origin_key: %v", ErrInvalidRequest, err)
+	}
+	return k, nil
+}
+
+// DecryptObject removes the client-side encryption of this config from the
+// stored bytes of the object name, as fetched from the target by hand.
+func (c BackendConfig) DecryptObject(ctx context.Context, name string, stored []byte) ([]byte, error) {
+	if c.Encryption == nil {
+		return nil, fmt.Errorf("%w: the backend config has no encryption section", ErrInvalidRequest)
+	}
+	ks, err := c.Encryption.keys()
+	if err != nil {
+		return nil, err
+	}
+	mem := backup.NewMemBackend()
+	if err := mem.Put(ctx, name, bytes.NewReader(stored)); err != nil {
+		return nil, err
+	}
+	rc, err := (&backup.EncryptedBackend{Inner: mem, Keys: ks}).Get(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(rc)
 }
 
 // EncSection names the data key of client-side target encryption. KeyID is
@@ -108,6 +148,9 @@ func ParseBackendConfig(data []byte) (BackendConfig, error) {
 		if _, err := c.Encryption.keys(); err != nil {
 			return c, err
 		}
+	}
+	if _, err := c.Origin(); err != nil {
+		return c, err
 	}
 	return c, nil
 }

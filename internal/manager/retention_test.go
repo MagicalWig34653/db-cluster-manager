@@ -46,7 +46,7 @@ func fakeJobs(t *testing.T, env *backupEnv) func(string, agent.Command) (agent.R
 		if a.Tool == agent.ToolMariadbDump {
 			m.Method, m.Database, m.Checkpoints = dbbackup.MethodLogical, a.Database, nil
 		}
-		raw, _ := json.Marshal(m)
+		raw := attest(m)
 		if err := env.be.Put(ctx, dbbackup.ManifestName(a.Object), bytes.NewReader(raw)); err != nil {
 			t.Error(err)
 		}

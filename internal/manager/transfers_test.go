@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -36,7 +35,7 @@ func (env *backupEnv) completedBackupWithData(t *testing.T, id string, ended tim
 		Stream: backup.StreamSummary{KeyID: "k", PlainSize: 10, PlainMAC: "mm", CipherSize: int64(len(data)), CipherSHA256: hexSum,
 			Chunks: []backup.ChunkDigest{{Index: 0, Size: 10, MAC: "bb"}}},
 		Stored: backup.PutResult{Size: int64(len(data)), SHA256: hexSum}, Checkpoints: &dbbackup.Checkpoints{BackupType: "full-backuped", ToLSN: 5}}
-	raw, _ := json.Marshal(m)
+	raw := attest(m)
 	ctx := context.Background()
 	if err := env.be.Put(ctx, obj, bytes.NewReader(data)); err != nil {
 		t.Fatal(err)

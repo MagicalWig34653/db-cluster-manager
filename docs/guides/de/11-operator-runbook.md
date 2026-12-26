@@ -18,7 +18,7 @@ Abläufe für die Person, die den Manager betreibt. Jeder Schritt nennt den Prü
 2. Manager für eine konsistente Kopie stoppen (der Zustand ist ein Raft-Log mit Snapshots in bbolt; keine laufende Instanz kopieren).
 3. `dataDir` und Konfigurationsdatei auf Speicher außerhalb des Hosts kopieren. **`data.key` entschlüsselt Konten, Sitzungen, Passkeys und Benachrichtigungs-Secrets: Kopie verschlüsselt und getrennt von den Datenbank-Backups aufbewahren.**
 4. Manager starten und `GET /api/v1/health` prüfen.
-5. Außerdem aufbewahren: das Recovery-Key-Secret der Cluster-Backups, die Ziel-Konfigurationsdatei (S3/SFTP-Zugangsdaten), Ihre Wiederherstellungscodes sowie die Liste der von Ihnen angelegten Swarm-Secrets und Netzwerke (Namen, nicht Werte).
+5. Außerdem aufbewahren: das Recovery-Key-Secret der Cluster-Backups, die Ziel-Konfigurationsdatei (S3/SFTP-Zugangsdaten, `origin_key`), Ihre Wiederherstellungscodes sowie die Liste der von Ihnen angelegten Swarm-Secrets und Netzwerke (Namen, nicht Werte).
 
 Testen Sie die Wiederherstellung auf einem Übungsrechner, bevor Sie sie brauchen: `dataDir` mit derselben `nodeId` zurückkopieren, Manager starten, mit Passkey anmelden.
 

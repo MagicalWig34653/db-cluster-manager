@@ -263,6 +263,13 @@ func (s *AgentService) Handler(peer func(*http.Request) string) http.Handler {
 			http.Error(w, "bad command", http.StatusBadRequest)
 			return
 		}
+		// The body may arrive long after the first check.
+		if peer != nil {
+			if why := peer(r); why != "" {
+				http.Error(w, why, http.StatusForbidden)
+				return
+			}
+		}
 		res, err := s.Handle(r.Context(), c)
 		w.Header().Set("Content-Type", "application/json")
 		code := http.StatusOK

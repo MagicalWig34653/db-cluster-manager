@@ -28,12 +28,15 @@ func (env *backupEnv) binlogBackup(t *testing.T, id string, ended time.Time, n i
 	env.completedBackup(t, id, ended)
 	ctx := context.Background()
 	obj := dbbackup.ObjectName("clu-1", id, dbbackup.MethodPhysical, "")
-	m, err := (&Backups{Backend: env.be}).manifest(ctx, obj)
+	m, err := (&Backups{Backend: env.be, Origin: testOrigin()}).manifest(ctx, obj)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.BinlogBase = &dbbackup.BinlogPosition{File: "dbcm-bin.000001", Offset: 64}
-	raw, _ := json.Marshal(m)
+	if m, err = m.Attest(testOrigin()); err != nil {
+		t.Fatal(err)
+	}
+	raw := attest(m)
 	if err := env.be.Put(ctx, dbbackup.ManifestName(obj), bytes.NewReader(raw)); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +50,7 @@ func (env *backupEnv) binlogBackup(t *testing.T, id string, ended time.Time, n i
 		r := dbbackup.BinlogRange{BaseBackupID: id, HistoryID: m.SourceNodeUUID, Sequence: uint64(i),
 			Start: dbbackup.BinlogPosition{File: file, Offset: 4}, End: dbbackup.BinlogPosition{File: file, Offset: 128},
 			From: ended.Add(time.Duration(i-1) * 30 * time.Minute), Until: ended.Add(time.Duration(i) * 30 * time.Minute)}
-		if _, err := dbbackup.ArchiveBinlog(ctx, env.be, pub, m, dbbackup.BinlogArchiveID(id, uint64(i)), r, bytes.NewReader(make([]byte, 128)), ended); err != nil {
+		if _, err := dbbackup.ArchiveBinlog(ctx, env.be, pub, testOrigin(), m, dbbackup.BinlogArchiveID(id, uint64(i)), r, bytes.NewReader(make([]byte, 128)), ended); err != nil {
 			t.Fatal(err)
 		}
 	}

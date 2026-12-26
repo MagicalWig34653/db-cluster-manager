@@ -43,6 +43,11 @@ import (
 // of each data key, so the recovery key alone also yields those keys
 // (RecoverDataKeys).
 //
+// Encrypting for a public key does not say who wrote the export, so inside
+// the sealed stream the export is signed with the origin key derived from the
+// recovery key (backup.OriginKey, ADR 0033). OpenMetaExport refuses anything
+// else: an import takes over the whole installation.
+//
 // Import (ImportMetastore) writes into an EMPTY store only. It re-wraps the
 // data keys for the importing replica's identity, registers only that
 // replica and clears an unfinished key rotation. Everything about the other
@@ -57,6 +62,7 @@ const (
 	metaObjectSuffix    = ".dbcms"
 	metaRecordSuffix    = ".record.json"
 	metaSignPurpose     = "metastore-backup"
+	metaOriginPurpose   = "metastore-export"
 	metaImportBatchSize = 100
 	// DefaultMetaKeep is the number of metastore backups retention keeps.
 	DefaultMetaKeep = 14
@@ -125,9 +131,21 @@ func ExportMetastore(s *Store, now time.Time, installation string) (MetaExport, 
 	return e, nil
 }
 
-// Seal encrypts the export for the recovery key's public half.
-func (e MetaExport) Seal(recipient backup.StreamPublicKey, name string) ([]byte, error) {
-	plain, err := json.Marshal(e)
+// Seal signs the export with the origin key and encrypts it for the recovery
+// key's public half. Both must come from the same recovery key.
+func (e MetaExport) Seal(recipient backup.StreamPublicKey, origin backup.OriginKey, name string) ([]byte, error) {
+	if !origin.Matches(recipient) {
+		return nil, fmt.Errorf("%w: the origin key and the recipient key come from different recovery keys", ErrBadExport)
+	}
+	doc, err := json.Marshal(e)
+	if err != nil {
+		return nil, err
+	}
+	signed, err := backup.Sign(origin, metaOriginPurpose, doc)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := backup.EncodeSigned(signed)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +163,7 @@ func (e MetaExport) Seal(recipient backup.StreamPublicKey, name string) ([]byte,
 	return buf.Bytes(), nil
 }
 
-// OpenMetaExport decrypts and validates a sealed export.
+// OpenMetaExport decrypts a sealed export, checks its origin and validates it.
 func OpenMetaExport(data []byte, recovery backup.RecoveryKey) (MetaExport, error) {
 	r, err := backup.OpenStream(bytes.NewReader(data), recovery)
 	if err != nil {
@@ -154,9 +172,21 @@ func OpenMetaExport(data []byte, recovery backup.RecoveryKey) (MetaExport, error
 	if r.Meta().Kind != metaStreamKind {
 		return MetaExport{}, fmt.Errorf("%w: stream kind %q", ErrBadExport, r.Meta().Kind)
 	}
-	plain, err := io.ReadAll(io.LimitReader(r, 1<<30))
+	sealed, err := io.ReadAll(io.LimitReader(r, 1<<30))
 	if err != nil {
 		return MetaExport{}, err
+	}
+	origin, err := recovery.OriginKey()
+	if err != nil {
+		return MetaExport{}, err
+	}
+	signed, err := backup.DecodeSigned(sealed)
+	if err != nil {
+		return MetaExport{}, backup.ErrOrigin
+	}
+	plain, err := signed.Verify(origin, metaOriginPurpose)
+	if err != nil {
+		return MetaExport{}, fmt.Errorf("%w: %w", backup.ErrOrigin, err)
 	}
 	var e MetaExport
 	if err := json.Unmarshal(plain, &e); err != nil || e.Format != MetaExportFormat {
@@ -295,9 +325,18 @@ func (b *Backups) metaBackend() backup.Backend {
 	return b.Backend
 }
 
-func (b *Backups) metaVerified(ctx context.Context, be backup.Backend, rec MetaRecord, infos map[string]int64) bool {
-	size, ok := infos[rec.Name]
-	return ok && size == rec.Size && b.Keys != nil && be != nil
+// metaVerified reads the stored export and compares its content with the
+// digest of the signed record. Sizes of a listing say nothing about content
+// (and are those of the ciphertext on an encrypted target).
+func (b *Backups) metaVerified(ctx context.Context, be backup.Backend, rec MetaRecord) bool {
+	rc, err := be.Get(ctx, rec.Name)
+	if err != nil {
+		return false
+	}
+	defer rc.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(rc, rec.Size+1))
+	return err == nil && n == rec.Size && hex.EncodeToString(h.Sum(nil)) == rec.SHA256
 }
 
 // readMetaRecord reads and verifies one signed record.
@@ -326,23 +365,18 @@ func (b *Backups) readMetaRecord(ctx context.Context, be backup.Backend, name st
 	return rec, nil
 }
 
-// MetastoreBackups implements api.MetastoreBackups: the backups on the
-// target with a record that verifies; others are not listed.
-func (b *Backups) MetastoreBackups(ctx context.Context) ([]api.MetastoreBackup, error) {
+// metaRecords returns the records on the target that verify, newest first.
+func (b *Backups) metaRecords(ctx context.Context) (backup.Backend, []MetaRecord, error) {
 	be := b.metaBackend()
 	if be == nil || b.Keys == nil {
-		return nil, MapCommandError(fmt.Errorf("%w: a backup backend and the data keyring are required", ErrSettingsIncomplete))
+		return nil, nil, fmt.Errorf("%w: a backup backend and the data keyring are required", ErrSettingsIncomplete)
 	}
-	recs, err := be.List(ctx, metaObjectPrefix)
+	objs, err := be.List(ctx, metaObjectPrefix)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	sizes := map[string]int64{}
-	for _, o := range recs {
-		sizes[o.Name] = o.Size
-	}
-	out := []api.MetastoreBackup{}
-	for _, o := range recs {
+	var out []MetaRecord
+	for _, o := range objs {
 		if !strings.HasSuffix(o.Name, metaRecordSuffix) {
 			continue
 		}
@@ -350,10 +384,27 @@ func (b *Backups) MetastoreBackups(ctx context.Context) ([]api.MetastoreBackup, 
 		if err != nil {
 			continue // a record that does not verify is not offered
 		}
-		out = append(out, api.MetastoreBackup{Name: rec.Name, Target: b.MetaTarget, CreatedAt: rec.Created, Size: rec.Size,
-			Documents: rec.Documents, Collections: rec.Collections, By: rec.By, Verified: b.metaVerified(ctx, be, rec, sizes)})
+		out = append(out, rec)
 	}
-	slices.SortFunc(out, func(a, c api.MetastoreBackup) int { return c.CreatedAt.Compare(a.CreatedAt) })
+	slices.SortFunc(out, func(a, c MetaRecord) int { return c.Created.Compare(a.Created) })
+	return be, out, nil
+}
+
+// MetastoreBackups implements api.MetastoreBackups: the backups on the
+// target with a record that verifies; others are not listed.
+func (b *Backups) MetastoreBackups(ctx context.Context) ([]api.MetastoreBackup, error) {
+	be, recs, err := b.metaRecords(ctx)
+	if errors.Is(err, ErrSettingsIncomplete) {
+		return nil, MapCommandError(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []api.MetastoreBackup{}
+	for _, rec := range recs {
+		out = append(out, api.MetastoreBackup{Name: rec.Name, Target: b.MetaTarget, CreatedAt: rec.Created, Size: rec.Size,
+			Documents: rec.Documents, Collections: rec.Collections, By: rec.By, Verified: b.metaVerified(ctx, be, rec)})
+	}
 	return out, nil
 }
 
@@ -383,6 +434,9 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	if err != nil {
 		return api.MetastoreBackup{}, fmt.Errorf("%w: backup.recipientKey: %v", ErrSettingsIncomplete, err)
 	}
+	if !b.Origin.Matches(pub) {
+		return api.MetastoreBackup{}, fmt.Errorf("%w: the backend config needs the origin_key of backup.recipientKey (`manager backup-origin-key`)", ErrSettingsIncomplete)
+	}
 	if err := b.Ops.Svc.node.Barrier(b.Ops.Svc.cfg.BarrierTimeout); err != nil {
 		return api.MetastoreBackup{}, err
 	}
@@ -392,7 +446,7 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 		return api.MetastoreBackup{}, err
 	}
 	name := metaObjectName(now, st.InstallationID)
-	sealed, err := exp.Seal(pub, name)
+	sealed, err := exp.Seal(pub, b.Origin, name)
 	if err != nil {
 		return api.MetastoreBackup{}, err
 	}
@@ -463,9 +517,16 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 	if b.MetaInterval <= 0 {
 		return
 	}
-	list, err := b.MetastoreBackups(ctx)
-	if err == nil && len(list) > 0 && b.now().Sub(list[0].CreatedAt) < b.MetaInterval {
-		return
+	if be, recs, err := b.metaRecords(ctx); err == nil {
+		// Only a backup whose content verifies postpones the next one.
+		for _, rec := range recs {
+			if b.now().Sub(rec.Created) >= b.MetaInterval {
+				break
+			}
+			if b.metaVerified(ctx, be, rec) {
+				return
+			}
+		}
 	}
 	b.metaMu.Lock()
 	if !b.metaLast.IsZero() && b.now().Sub(b.metaLast) < b.MetaInterval/10 {

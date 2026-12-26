@@ -85,8 +85,11 @@ func (r BinlogRange) binding() string {
 
 // ArchiveBinlog encrypts supplied closed-file bytes to the full backup's target,
 // writing the manifest last. Callers must establish closure and event boundaries.
-func ArchiveBinlog(ctx context.Context, be backup.Backend, pub backup.StreamPublicKey, base Manifest, id string, r BinlogRange, input io.Reader, now time.Time) (Manifest, error) {
+func ArchiveBinlog(ctx context.Context, be backup.Backend, pub backup.StreamPublicKey, origin backup.OriginKey, base Manifest, id string, r BinlogRange, input io.Reader, now time.Time) (Manifest, error) {
 	if err := base.Validate(); err != nil {
+		return Manifest{}, err
+	}
+	if err := base.VerifyOrigin(origin); err != nil {
 		return Manifest{}, err
 	}
 	if base.Method != MethodPhysical || base.BinlogBase == nil {
@@ -129,6 +132,9 @@ func ArchiveBinlog(ctx context.Context, be backup.Backend, pub backup.StreamPubl
 	if err := m.Validate(); err != nil {
 		return Manifest{}, err
 	}
+	if m, err = m.Attest(origin); err != nil {
+		return Manifest{}, err
+	}
 	b, err := json.Marshal(m)
 	if err != nil {
 		return Manifest{}, err
@@ -139,7 +145,7 @@ func ArchiveBinlog(ctx context.Context, be backup.Backend, pub backup.StreamPubl
 	return m, nil
 }
 
-// openBinlog opens a segment, authenticates it against its manifest (header
+// openBinlog opens a segment, authenticates it against its manifest (origin, header
 // binding, keyed chunk digests) and returns the plaintext reader. The caller
 // must read to EOF and then call check, which compares the totals.
 func openBinlog(ctx context.Context, be backup.Backend, m Manifest, key backup.RecoveryKey) (io.Reader, func() error, func() error, error) {
@@ -148,6 +154,13 @@ func openBinlog(ctx context.Context, be backup.Backend, m Manifest, key backup.R
 	}
 	if m.Method != MethodBinlog {
 		return nil, nil, nil, ErrInvalidManifest
+	}
+	origin, err := key.OriginKey()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := m.VerifyOrigin(origin); err != nil {
+		return nil, nil, nil, err
 	}
 	raw, err := be.Get(ctx, m.Object)
 	if err != nil {
@@ -163,6 +176,7 @@ func openBinlog(ctx context.Context, be backup.Backend, m Manifest, key backup.R
 		_ = raw.Close()
 		return nil, nil, nil, fmt.Errorf("%w: binlog metadata binding", ErrInvalidManifest)
 	}
+	stream.Expect(m.Stream)
 	return stream, func() error { return backup.CompareSummary(stream.Summary(), m.Stream) }, raw.Close, nil
 }
 

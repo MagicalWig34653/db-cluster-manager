@@ -179,6 +179,10 @@ func (e *Executor) Handle(ctx context.Context, cmd Command) (Result, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
+	// A certificate revoked while this command waited must not run it.
+	if err := peerStillAllowed(ctx); err != nil {
+		return Result{}, err
+	}
 	// Fencing comes first: nothing below may run for a stale term.
 	if err := e.guard.Admit(cmd.Term); err != nil {
 		return Result{}, err
@@ -226,7 +230,10 @@ func (e *Executor) Handle(ctx context.Context, cmd Command) (Result, error) {
 // then runs it without the lock and without a step record.
 func (e *Executor) handleRead(ctx context.Context, d decoded) (Result, error) {
 	e.mu.Lock()
-	err := e.guard.Admit(d.cmd.Term)
+	err := peerStillAllowed(ctx)
+	if err == nil {
+		err = e.guard.Admit(d.cmd.Term)
+	}
 	e.mu.Unlock()
 	if err != nil {
 		return Result{}, err

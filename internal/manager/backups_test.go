@@ -82,9 +82,33 @@ func newBackupEnv(t *testing.T, withBackupSettings bool) *backupEnv {
 			t.Fatal(err)
 		}
 	}
-	env.b = &Backups{Ops: ops, Backend: env.be,
+	env.b = &Backups{Ops: ops, Backend: env.be, Origin: testOrigin(),
 		Swarms: &Swarms{Svc: env.svc, Dial: func(string) (swarm.Connector, error) { return env.conn, nil }}}
 	return env
+}
+
+// testRecovery is the recovery key behind the backups of the test env.
+var testRecovery = backup.RecoveryKey{9, 9, 9}
+
+func testOrigin() backup.OriginKey {
+	o, err := testRecovery.OriginKey()
+	if err != nil {
+		panic(err)
+	}
+	return o
+}
+
+// attest marshals m as a backup job of this installation stores it.
+func attest(m dbbackup.Manifest) []byte {
+	m, err := m.Attest(testOrigin())
+	if err != nil {
+		panic(err)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	return raw
 }
 
 // freshHealth records a healthy, synced observation of every node now.
@@ -113,7 +137,7 @@ func (env *backupEnv) completedBackup(t *testing.T, id string, ended time.Time) 
 		Stream: backup.StreamSummary{KeyID: "k", PlainSize: 10, PlainMAC: "mm", CipherSize: 99, CipherSHA256: "aa",
 			Chunks: []backup.ChunkDigest{{Index: 0, Size: 10, MAC: "bb"}}},
 		Stored: backup.PutResult{Size: 99, SHA256: "aa"}, Checkpoints: &dbbackup.Checkpoints{BackupType: "full-backuped", ToLSN: 5}}
-	raw, _ := json.Marshal(m)
+	raw := attest(m)
 	if err := env.be.Put(context.Background(), dbbackup.ManifestName(obj), bytes.NewReader(raw)); err != nil {
 		t.Fatal(err)
 	}

@@ -158,6 +158,9 @@ type Backups struct {
 	// Keys signs and verifies transfer records and signs the records of
 	// metastore backups; the manager keyring. Nil refuses copies.
 	Keys backup.KeySource
+	// Origin is the origin key of the backend config (ADR 0033). Without it
+	// nothing on a target is accepted for a restore or a copy.
+	Origin backup.OriginKey
 	// MetaTarget names the target of metastore backups (metabackup.go);
 	// empty uses Backend.
 	MetaTarget string
@@ -645,7 +648,24 @@ func (b *Backups) manifest(ctx context.Context, object string) (dbbackup.Manifes
 	if err != nil {
 		return dbbackup.Manifest{}, err
 	}
-	return dbbackup.DecodeManifest(data)
+	m, err := dbbackup.DecodeManifest(data)
+	if err != nil {
+		return dbbackup.Manifest{}, err
+	}
+	return m, b.checkOrigin(m)
+}
+
+// checkOrigin refuses manifests that this installation did not write.
+func (b *Backups) checkOrigin(manifests ...dbbackup.Manifest) error {
+	if b.Origin.IsZero() {
+		return fmt.Errorf("%w: the backend config has no origin_key, so backups cannot be told from planted ones", ErrSettingsIncomplete)
+	}
+	for _, m := range manifests {
+		if err := m.VerifyOrigin(b.Origin); err != nil {
+			return fmt.Errorf("%w: %w", api.ErrConflict, err)
+		}
+	}
+	return nil
 }
 
 func (b *Backups) inspectionHost(c ClusterRecord, want string, res galera.Resources, dataBytes int64) (galera.Host, error) {

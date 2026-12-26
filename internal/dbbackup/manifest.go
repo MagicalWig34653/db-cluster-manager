@@ -84,9 +84,9 @@ const (
 // Manifest is the integrity and provenance record of one backup object.
 // It is stored next to the stream as ManifestName(Object) and written last.
 //
-// The manifest itself is not encrypted or signed: it holds no secrets, and
-// every digest in it is checked against the authenticated stream on
-// restore, so a tampered manifest makes a restore fail closed.
+// The manifest is not encrypted: it holds no secrets. Origin authenticates
+// it (ADR 0033), and every digest in it is checked against the stream on
+// restore, so a planted or tampered backup makes a restore fail closed.
 type Manifest struct {
 	Format         int                  `json:"format"`
 	BackupID       string               `json:"backup_id"`
@@ -109,6 +109,8 @@ type Manifest struct {
 	Marker   string   `json:"marker,omitempty"`
 	Catalog  *Catalog `json:"catalog,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// Origin proves that a holder of the origin key wrote this manifest.
+	Origin string `json:"origin,omitempty"`
 }
 
 // ManifestName is the object name of the manifest of object.

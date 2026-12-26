@@ -61,6 +61,9 @@ func (b *Backups) restoreCopyIntoNewCluster(ctx context.Context, actor authz.Sub
 	if err != nil {
 		return api.CopyRestoreStarted{}, fmt.Errorf("%w: %v", ErrConflict, err)
 	}
+	if err := b.checkOrigin(m); err != nil {
+		return api.CopyRestoreStarted{}, err
+	}
 	hosts, err := b.Ops.enrolledHosts(nc.Swarm)
 	if err != nil {
 		return api.CopyRestoreStarted{}, err
