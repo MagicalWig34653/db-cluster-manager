@@ -416,6 +416,12 @@ func TestLogicalRestoreJobCreatesTargetThenLoads(t *testing.T) {
 		!tools.called("mariadb --defaults-extra-file=/run/secrets/db-cred --host=dbcm-prod-n1 --default-character-set=utf8mb4 --batch --database=shop_copy") {
 		t.Fatalf("calls %v", tools.calls)
 	}
+	// The dump is loaded with client commands for the shell and files disabled.
+	if !slices.ContainsFunc(tools.calls, func(c []string) bool {
+		return c[0] == "mariadb" && slices.Contains(c, "--sandbox") && slices.Contains(c, "--batch")
+	}) {
+		t.Fatalf("import without --sandbox: %v", tools.calls)
+	}
 }
 
 func TestJobEnvRefusesUnlistedTool(t *testing.T) {
