@@ -85,6 +85,9 @@ jobs:
           scripts/test-release-step.sh
       - name: Test Go with race detector
         run: go test -race -count=1 -p 4 ./...
+      # Read-only NUT client against a real upsd with simulated devices.
+      - name: Test against a real NUT server
+        run: tests/nut/run.sh go test -count=1 -v -run Real ./internal/nut/
       - name: Test frontend
         working-directory: web
         run: npm test
