@@ -4026,6 +4026,7 @@ paths:
                 type: object
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/UPSServer' } }
+                  canCreate: { type: boolean, description: The account may add a NUT server }
         '401': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
     post:
@@ -4238,6 +4239,8 @@ components:
         username: { type: string }
         passwordSet: { type: boolean }
         encrypted: { type: boolean }
+        canUpdate: { type: boolean, description: Only in the list; the account may change this server }
+        canDelete: { type: boolean, description: Only in the list; the account may remove this server }
         ups:
           type: array
           items:

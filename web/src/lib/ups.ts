@@ -48,8 +48,18 @@ export function upsSummary(servers: UPSServer[]): { key: MessageKey; params?: Re
 		return left.length > 0 ? { key: 'upsSumOutageLeft', params: { time: runtimeText(Math.min(...left)) } } : { key: 'upsSumOutage' };
 	}
 	if (all.some((u) => u.status.problem && u.status.problem !== 'waiting')) return { key: 'upsSumProblem' };
-	if (all.every((u) => !u.status.problem && u.status.power === 'line')) return { key: 'upsSumOk' };
+	if (all.every((u) => !u.status.problem && u.status.power === 'line')) {
+		const charges = all.flatMap((u) => (u.status.charge === undefined ? [] : [u.status.charge]));
+		if (charges.length < all.length) return { key: 'upsSumOk' };
+		const lowest = Math.round(Math.min(...charges));
+		return lowest >= 95 ? { key: 'upsSumOkFull' } : { key: 'upsSumOkCharge', params: { charge: String(lowest) } };
+	}
 	return { key: 'upsSumUnknown' };
+}
+
+/** What is plugged into the UPSes that run on battery right now. */
+export function upsAffected(servers: UPSServer[]): string[] {
+	return [...new Set(servers.flatMap((s) => s.ups.filter((u) => !u.status.problem && u.status.power === 'battery').flatMap((u) => u.servers)))];
 }
 
 /** Free text "Router, Switch" plus ticked hosts, without doubles. */

@@ -47,7 +47,7 @@
 			{:else}
 				<ul class="divide-y">
 					{#each newestFirst(inbox.state.value, (n) => n.time) as n (n.id)}
-						<li class="flex flex-wrap items-start gap-3 py-3">
+						<li class="flex flex-col items-start gap-3 py-3 sm:flex-row">
 							<div class="min-w-0 flex-1 space-y-1">
 								<p class="flex flex-wrap items-center gap-x-3 text-sm {n.read ? 'text-muted-foreground' : 'font-medium'}">
 									<Status kind="severity" value={n.severity} />

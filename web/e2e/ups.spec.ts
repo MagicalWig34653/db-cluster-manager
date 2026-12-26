@@ -31,9 +31,10 @@ const device = (name: string, label: string, status: Record<string, unknown>, se
 	servers,
 	status: { power: 'unknown', observedAt: now, ...status }
 });
-const answer = (...ups: unknown[]) => ({
-	'GET /api/v1/ups': { status: 200, body: { items: [{ id: 'nut-1', host: 'nut.example', port: 3493, passwordSet: false, encrypted: false, ups }] } }
+const listOf = (rights: boolean, ups: unknown[]) => ({
+	'GET /api/v1/ups': { status: 200, body: { canCreate: rights, items: [{ id: 'nut-1', host: 'nut.example', port: 3493, passwordSet: false, encrypted: false, canUpdate: rights, canDelete: rights, ups }] } }
 });
+const answer = (...ups: unknown[]) => listOf(true, ups);
 
 for (const theme of themes) {
 	for (const [size, viewport] of Object.entries(sizes)) {
@@ -117,7 +118,9 @@ for (const theme of themes) {
 				await page.getByLabel('Password', { exact: true }).fill('not-a-real-password');
 				await page.getByRole('button', { name: 'Search for UPSes' }).click();
 				const consent = page.getByRole('checkbox', { name: /sent unencrypted/ });
+				await expect(consent).toHaveAttribute('aria-invalid', 'true');
 				await consent.check();
+				await expect(page.getByRole('alert')).toHaveCount(0);
 				await noSideScroll(page);
 				await shot(page, `ups-consent-address-${tag}`);
 				await page.getByLabel('Address').fill('other.example');
@@ -157,6 +160,47 @@ for (const theme of themes) {
 				await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible();
 				await noSideScroll(page);
 				await shot(page, `ups-loading-de-${tag}`);
+			});
+
+			test('an account without the right sees values and who can change them', async ({ page }) => {
+				await open(page, '/ups', theme, 'de', listOf(false, [device('a', 'Serverschrank', { power: 'line', charge: 100, runtimeSeconds: 2520, load: 31 }, ['Hafen'])]));
+				await expect(page.getByRole('article', { name: 'Serverschrank' })).toContainText('am Netz');
+				await expect(page.getByRole('button', { name: 'USV einbinden' })).toHaveCount(0);
+				await expect(page.getByRole('button', { name: 'Ändern' })).toHaveCount(0);
+				await expect(page.getByRole('main')).toContainText('nur Administratoren');
+				await noSideScroll(page);
+				await shot(page, `ups-read-only-de-${tag}`);
+			});
+
+			test('an outage names who is on battery', async ({ page }) => {
+				await open(page, '/ups', theme, 'de', answer(device('a', 'Serverschrank', { power: 'battery', charge: 68, runtimeSeconds: 1560, load: 31 }, ['Hafen', 'Mole'])));
+				await expect(page.getByRole('heading', { name: 'Stromausfall: noch etwa 26 min' })).toBeVisible();
+				await expect(page.getByText('Gerade auf Akku: Hafen, Mole')).toBeVisible();
+				await noSideScroll(page);
+				await shot(page, `ups-outage-de-${tag}`);
+			});
+
+			test('without known hosts only one question asks what is plugged in', async ({ page }) => {
+				await open(page, '/ups', theme, 'de', { 'GET /api/v1/hosts': { status: 200, body: { items: [] } } });
+				await page.getByRole('button', { name: 'USV einbinden' }).click();
+				await page.getByLabel('Adresse').fill('nut.example');
+				await page.getByRole('button', { name: 'USVs suchen' }).click();
+				await expect(page.getByRole('textbox', { name: 'Was hängt daran?' }).first()).toBeVisible();
+				await expect(page.getByText('Welche Server hängen daran?')).toHaveCount(0);
+				await noSideScroll(page);
+				await shot(page, `ups-no-hosts-de-${tag}`);
+			});
+
+			test('a message in the inbox has room to be read', async ({ page }) => {
+				const text = 'Serverschrank: Power is back (after 2 more short interruptions)';
+				await open(page, '/notifications', theme, 'de', {
+					'GET /api/v1/notifications': { status: 200, body: { items: [{ id: 'n1', time: now, severity: 'error', message: text, read: false, acknowledged: false }] } }
+				});
+				const message = page.getByText('nach 2 weiteren kurzen Unterbrechungen');
+				await expect(message).toBeVisible();
+				expect((await message.boundingBox())!.width).toBeGreaterThan(280);
+				await noSideScroll(page);
+				await shot(page, `ups-inbox-de-${tag}`);
 			});
 
 			test('power failure, weak and defective battery, unknown values', async ({ page }) => {

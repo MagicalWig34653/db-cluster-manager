@@ -58,9 +58,15 @@ type client struct {
 type apiError struct {
 	status int
 	code   string
+	reason string // fixed machine readable reason of a refusal, may be empty
 }
 
-func (e apiError) Error() string { return fmt.Sprintf("API %d: %s", e.status, e.code) }
+func (e apiError) Error() string {
+	if e.reason != "" {
+		return fmt.Sprintf("API %d: %s (%s)", e.status, e.code, e.reason)
+	}
+	return fmt.Sprintf("API %d: %s", e.status, e.code)
+}
 func exitCode(err error) int {
 	var e apiError
 	if errors.As(err, &e) {
@@ -119,13 +125,14 @@ func (c client) request(method, path string, body []byte) ([]byte, error) {
 	}
 	if resp.StatusCode >= 300 {
 		var v struct {
-			Error string `json:"error"`
+			Error  string `json:"error"`
+			Reason string `json:"reason"`
 		}
 		_ = json.Unmarshal(data, &v)
 		if v.Error == "" {
 			v.Error = http.StatusText(resp.StatusCode)
 		}
-		return nil, apiError{resp.StatusCode, v.Error}
+		return nil, apiError{resp.StatusCode, v.Error, v.Reason}
 	}
 	return data, nil
 }

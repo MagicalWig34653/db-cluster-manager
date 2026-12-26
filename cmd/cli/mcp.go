@@ -155,6 +155,26 @@ func withoutDescriptions(data []byte) ([]byte, error) {
 	return json.Marshal(p)
 }
 
+// mcpRefusals says what a refusal reason of the UPS endpoints means.
+var mcpRefusals = map[string]string{
+	"duplicate_server":   "this NUT server is already watched; use ups_update",
+	"password_required":  "the password has to be entered again in the web interface",
+	"plaintext_password": "the server offers no encryption; the user has to agree in the web interface",
+	"unreachable":        "the NUT server does not answer",
+	"access":             "the NUT server refuses reading; user and password are entered in the web interface",
+	"certificate":        "the server shows another certificate than before",
+	"tls_refused":        "the server no longer offers encryption",
+	"protocol":           "the answer of the server is not understood; is it a NUT server?",
+}
+
+func mcpError(err error) string {
+	var e apiError
+	if errors.As(err, &e) && mcpRefusals[e.reason] != "" {
+		return err.Error() + ": " + mcpRefusals[e.reason]
+	}
+	return err.Error()
+}
+
 func serveMCP(c client, in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	sc := bufio.NewScanner(in)
@@ -203,7 +223,7 @@ func serveMCP(c client, in io.Reader, out io.Writer) error {
 				data, err := mcpCall(c, p.Name, p.Arguments)
 				text, isError := string(data), err != nil
 				if isError {
-					text = err.Error()
+					text = mcpError(err)
 				} else if text == "" {
 					text = "done"
 				}

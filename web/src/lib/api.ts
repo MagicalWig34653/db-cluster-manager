@@ -412,7 +412,7 @@ export interface UPSReading {
 	observedAt?: string;
 }
 export type UPSView = UPSDevice & { status: UPSReading };
-export interface UPSServer { id: string; host: string; port: number; username?: string; passwordSet: boolean; encrypted: boolean; ups: UPSView[] }
+export interface UPSServer { id: string; host: string; port: number; username?: string; passwordSet: boolean; encrypted: boolean; ups: UPSView[]; canUpdate?: boolean; canDelete?: boolean }
 export interface UPSConnection { host: string; port: number; username?: string; password?: string; allowPlaintext?: boolean; trustNewCertificate?: boolean }
 export interface UPSServerInput extends UPSConnection { ups: UPSDevice[] }
 export interface UPSProbe { problem?: UPSProblem; encrypted: boolean; ups: { name: string; description?: string }[] }
@@ -424,6 +424,8 @@ const isUPSView = (v: unknown): v is UPSView =>
 export const isUPSServer: Guard<UPSServer> = (v): v is UPSServer =>
 	isObj(v) && isStr(v.id) && isStr(v.host) && typeof v.port === 'number' && isBool(v.passwordSet) && isBool(v.encrypted) &&
 	Array.isArray(v.ups) && v.ups.every(isUPSView) && !('password' in v);
+export interface UPSList { items: UPSServer[]; canCreate?: boolean }
+const isUPSList: Guard<UPSList> = (v): v is UPSList => listOf(isUPSServer)(v);
 const isUPSProbe: Guard<UPSProbe> = (v): v is UPSProbe =>
 	isObj(v) && isBool(v.encrypted) && (v.problem === undefined || oneOf(upsProblems)(v.problem)) &&
 	Array.isArray(v.ups) && v.ups.every((u) => isObj(u) && isStr(u.name) && optStr(u.description));
@@ -2163,7 +2165,7 @@ export function createClient(fetchFn: FetchFn) {
 		// --- Command and monitoring endpoints (api/openapi.yaml). 404/503
 		// without a coarse code are shown as "API not available".
 		hosts: () => items(call('GET', '/hosts', listOf(isHost))),
-		upsServers: () => items(call('GET', '/ups', listOf(isUPSServer))),
+		upsList: () => call('GET', '/ups', isUPSList),
 		probeUPS: (input: UPSConnection & { id?: string }) => call('POST', '/ups/probe', isUPSProbe, input),
 		createUPS: (input: UPSServerInput) => call('POST', '/ups', isUPSServer, input),
 		updateUPS: (id: string, input: UPSServerInput) => call('PUT', `/ups/${encodeURIComponent(id)}`, isUPSServer, input),

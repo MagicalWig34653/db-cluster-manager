@@ -3,7 +3,7 @@
 	import { api, type UPSServer } from '../../../lib/api';
 	import { load } from '../../../lib/load.svelte';
 	import { t } from '../../../lib/locale.svelte';
-	import { upsSummary } from '../../../lib/ups';
+	import { upsAffected, upsSummary } from '../../../lib/ups';
 	import { Button } from '../../../lib/components/ui/button/index.js';
 	import PageHeader from '../../../lib/components/app/PageHeader.svelte';
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
@@ -12,7 +12,7 @@
 	import UpsCard from '../../../lib/components/app/UpsCard.svelte';
 	import UpsForm from '../../../lib/components/app/UpsForm.svelte';
 
-	const servers = load(api.upsServers);
+	const servers = load(api.upsList);
 	// Host names to tick; without them the free text field still works.
 	const hosts = load(async () => (await api.hosts()).map((h) => h.hostname || h.nodeId));
 	const hostNames = $derived(hosts.state.status === 'ok' ? [...new Set(hosts.state.value)] : []);
@@ -32,13 +32,17 @@
 		if (saved) servers.refresh();
 		requestAnimationFrame(() => document.getElementById('page-title')?.focus());
 	}
-	const summary = $derived(servers.state.status === 'ok' ? upsSummary(servers.state.value) : undefined);
+	const items = $derived(servers.state.status === 'ok' ? servers.state.value.items : []);
+	// Nothing is offered that the manager would refuse.
+	const canCreate = $derived(servers.state.status === 'ok' && servers.state.value.canCreate === true);
+	const summary = $derived(upsSummary(items));
+	const affected = $derived(upsAffected(items));
 </script>
 
 <PageHeader title={t('navUps')} intro={t('upsIntro')}>
 	{#snippet actions()}
 		<Button variant="outline" href="/ups/help"><CircleQuestionMark aria-hidden="true" />{t('upsHelpTitle')}</Button>
-		{#if !editing}<Button onclick={() => (editing = 'new')}>{t('upsAddUps')}</Button>{/if}
+		{#if !editing && canCreate}<Button onclick={() => (editing = 'new')}>{t('upsAddUps')}</Button>{/if}
 	{/snippet}
 </PageHeader>
 
@@ -48,14 +52,20 @@
 	<Loading />
 {:else if servers.state.status === 'error'}
 	<ApiGate error={servers.state.error} retry={servers.reload} />
-{:else if servers.state.value.length === 0}
-	<StateView kind="empty" title="upsNone" message="upsNoneBody" />
+{:else if items.length === 0}
+	<StateView kind="empty" title="upsNone" message={canCreate ? 'upsNoneBody' : 'upsAdminOnly'} />
 {:else}
-	{#if summary}<h2 class="mb-3 text-lg font-semibold" aria-live="polite">{t(summary.key, summary.params)}</h2>{/if}
+	{#if summary}
+		<div class="mb-3" aria-live="polite">
+			<h2 class="text-lg font-semibold">{t(summary.key, summary.params)}</h2>
+			{#if affected.length > 0}<p class="text-sm break-words">{t('upsAffected', { names: affected.join(', ') })}</p>{/if}
+		</div>
+	{/if}
+	{#if !canCreate}<p class="mb-3 text-sm text-muted-foreground">{t('upsAdminOnly')}</p>{/if}
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
-		{#each servers.state.value as server (server.id)}
+		{#each items as server (server.id)}
 			{#each server.ups as ups (ups.name)}
-				<UpsCard {ups} onchange={() => (editing = server)} />
+				<UpsCard {ups} onchange={server.canUpdate ? () => (editing = server) : undefined} />
 			{/each}
 		{/each}
 	</div>
