@@ -123,3 +123,15 @@ If a release or draft already exists for the tag, the release job uploads the as
 - **Manager texts are translated in the UI** by known sentence (`web/src/lib/manager-text.ts`); unknown text is shown unchanged. Alternative: message codes from the manager API, which changes the API and every producer; do that when the API is touched anyway.
 - **Schedules are chosen from presets**, a cron expression is only for the unusual case, so no stored schedule is rewritten.
 - **One solid primary button per view.** Repeated row actions and secondary forms use the outline style; a selected option (`aria-pressed`) does not count as an action.
+
+## First usable version (2026-12-26, owner input of 2026-12-25)
+
+Owner scope: install the manager, click through it, put agents on all servers and let an AI inspect them read-only over MCP, with much visualization; finding vulnerabilities belongs to it. Swarm and Galera management follow, then Kubernetes.
+
+Planning decisions for the work cards (reason: smallest usable path, each step testable):
+
+- Order: fix open security review findings, then one-command install (with the inventory gaps alongside), agents, server pages, read-only MCP, vulnerabilities.
+- The server pages replace the hosts table; there is no second page for the same content.
+- amd64 install smokes run on hosted CI runners; no owner server is needed for them.
+
+Open owner decisions: how an agent reaches a server (command shown in the UI, recommended, or SSH by the manager), and where the manager runs.
