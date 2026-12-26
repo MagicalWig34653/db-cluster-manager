@@ -137,6 +137,15 @@ func TestMCPSaysWhyItWasRefused(t *testing.T) {
 	}
 }
 
+// Refusals the user resolves in the web interface say where to go.
+func TestMCPNamesTheNextStepForChangedEncryption(t *testing.T) {
+	for _, reason := range []string{"certificate", "tls_refused"} {
+		if got := mcpError(apiError{reason: reason}); !strings.Contains(got, "confirm") || !strings.Contains(got, "web interface") {
+			t.Errorf("%s: %s", reason, got)
+		}
+	}
+}
+
 func TestMCPRefusesPasswordsAndReportsMissingRights(t *testing.T) {
 	answers, calls := mcpSession(t, 200,
 		toolCall("ups_add", `{"host":"nut.example","password":"geheim","ups":[{"name":"main"}]}`),
