@@ -1,11 +1,11 @@
 // E2E of the UPS view against the development mock backend: adding, assigning
 // servers, changing, removing and every state a UPS can be in. Each scenario
-// runs light and dark, on a desktop and a phone (screenshots in
+// runs light and dark, on a desktop, a tablet and a phone (screenshots in
 // e2e-results/shots are inspected by the author).
 import { expect, test, type Page } from '@playwright/test';
 
 const themes = ['light', 'dark'] as const;
-const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 844 } };
+const sizes = { desktop: { width: 1280, height: 900 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 
 async function open(page: Page, path: string, theme: string, locale = 'en', overrides?: Record<string, unknown>) {
 	await page.addInitScript(
@@ -149,6 +149,14 @@ for (const theme of themes) {
 				await shot(page, `ups-no-encryption-${tag}`);
 				await page.getByRole('button', { name: 'Save' }).click();
 				await expect.poll(async () => (await calls(page)).filter((c) => c.method === 'PUT').map((c) => c.body.trustNewCertificate)).toEqual([true]);
+			});
+
+			test('a placeholder shows while the list loads', async ({ page }) => {
+				await open(page, '/ups', theme, 'de', { 'GET /api/v1/ups': { hold: true } });
+				await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+				await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible();
+				await noSideScroll(page);
+				await shot(page, `ups-loading-de-${tag}`);
 			});
 
 			test('power failure, weak and defective battery, unknown values', async ({ page }) => {
