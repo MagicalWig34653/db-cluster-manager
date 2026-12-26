@@ -384,7 +384,6 @@ func TestUPSNotifications(t *testing.T) {
 		cfg.Channels = []notify.Channel{ch}
 	})
 	s := c.leader()
-	u.Svc = s
 	waitFor(t, "monitoring", func() bool { return mons[s.cfg.NodeID].Status().Running })
 	srv, err := u.Create(ctx, upsActor, input(f, "a"))
 	if err != nil {
