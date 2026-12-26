@@ -508,7 +508,8 @@ func runRestoreJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend
 	} else {
 		base := []string{"mariadb", "--defaults-extra-file=" + s.DBOptionFile, "--host=" + s.DBHost}
 		if err = env.run(ctx, append(slices.Clone(base), "--execute=CREATE DATABASE IF NOT EXISTS `"+s.TargetDatabase+"`"), nil, io.Discard); err == nil {
-			err = env.run(ctx, append(base, "--default-character-set=utf8mb4", "--batch", "--database="+s.TargetDatabase), tr, io.Discard)
+			// --sandbox: the dump may use SQL only, no shell or file commands.
+			err = env.run(ctx, append(base, "--sandbox", "--default-character-set=utf8mb4", "--batch", "--database="+s.TargetDatabase), tr, io.Discard)
 		}
 	}
 	if err == nil {

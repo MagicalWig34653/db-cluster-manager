@@ -413,7 +413,7 @@ func TestLogicalRestoreJobCreatesTargetThenLoads(t *testing.T) {
 		t.Fatalf("loaded %q", tools.stdin["mariadb"])
 	}
 	if !tools.called("mariadb --defaults-extra-file=/run/secrets/db-cred --host=dbcm-prod-n1 --execute=CREATE DATABASE IF NOT EXISTS `shop_copy`") ||
-		!tools.called("mariadb --defaults-extra-file=/run/secrets/db-cred --host=dbcm-prod-n1 --default-character-set=utf8mb4 --batch --database=shop_copy") {
+		!tools.called("mariadb --defaults-extra-file=/run/secrets/db-cred --host=dbcm-prod-n1 --sandbox --default-character-set=utf8mb4 --batch --database=shop_copy") {
 		t.Fatalf("calls %v", tools.calls)
 	}
 	// The dump is loaded with client commands for the shell and files disabled.
