@@ -100,7 +100,11 @@ jobs:
         if: matrix.arch == 'amd64'
         working-directory: web
         run: npm run test:e2e
-      # Screenshots of the mock-backed views (invented data), for review.
+      # The real manager binary, a real NUT server and MCP, nothing mocked.
+      - name: Test the UPS flow against the real manager
+        if: matrix.arch == 'amd64'
+        run: tests/nut/run.sh sh -c 'cd web && npx playwright test -c playwright.real.config.ts'
+      # Screenshots of the browser tests (invented data), for review.
       - name: Keep browser test screenshots
         if: matrix.arch == 'amd64' && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

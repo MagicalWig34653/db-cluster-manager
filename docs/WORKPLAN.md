@@ -344,3 +344,7 @@ Done: README feature table and STATUS summary now separate real-manager evidence
 
 Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the outdated "no release" statements in `docs/index.md`, `INSTALL.md`, `RELEASE-CANDIDATE.md` and the hand-off.
 
+
+## UPS devices through NUT (2026-12-26, card AC8C82CB)
+
+Done: read-only client, API, UI, notifications, `cli mcp`, tests against simulated devices ([status](STATUS.md)). Next: the owner adds the real NUT server in a running manager and checks the values; shutting down servers and USB stay out of scope until decided.
