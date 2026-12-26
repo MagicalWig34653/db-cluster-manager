@@ -65,6 +65,15 @@ func pubString(t *testing.T, k backup.RecoveryKey) string {
 	return p.String()
 }
 
+func originOf(t *testing.T, k backup.RecoveryKey) backup.OriginKey {
+	t.Helper()
+	o, err := k.OriginKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
 // fakeTools simulates the allow-listed tools. mariabackup --backup writes
 // payload to stdout and the checkpoint files into files; mbstream and
 // mariadb record what they read.
@@ -180,7 +189,7 @@ func (f *fakeTools) called(prefix string) bool {
 // and the recovery key.
 func jobEnv(t *testing.T, be backup.Backend, key backup.RecoveryKey, tools *fakeTools, files fstest.MapFS) (JobEnv, *[]string) {
 	t.Helper()
-	files["run/secrets/backend-cfg"] = &fstest.MapFile{Data: []byte(`{"type":"dir","dir":"/unused"}`)}
+	files["run/secrets/backend-cfg"] = &fstest.MapFile{Data: []byte(`{"type":"dir","dir":"/unused","origin_key":"` + originOf(t, key).String() + `"}`)}
 	files["run/secrets/db-cred"] = &fstest.MapFile{Data: []byte("[client]\nuser=\"backup\"\npassword=\"x\"\n")}
 	files["run/secrets/restore-key"] = &fstest.MapFile{Data: []byte(key.String())}
 	var removed []string

@@ -65,6 +65,9 @@ func metaEnv(t *testing.T) (env *backupEnv, recovery backup.RecoveryKey, dataKey
 	k := make([]byte, 32)
 	_, _ = rand.Read(k)
 	env.b.Keys = backup.StaticKeys{CurrentID: "k1", Keys: map[string][]byte{"k1": k}}
+	if env.b.Origin, err = recovery.OriginKey(); err != nil {
+		t.Fatal(err)
+	}
 	n = &notes{}
 	env.b.Notify = n.Notify
 	return env, recovery, dataKey, n

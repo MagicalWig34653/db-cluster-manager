@@ -56,7 +56,6 @@ Review correction follow-up (2026-11-17): the caller reports all checks green ex
 
 Review corrections (2026-11-17): implementation and regression-test sources for all eight supplied high/medium findings are committed. Verification is **PENDING**: the owner prohibited executing builds, tests, Docker commands and network calls in this work package. Next action for the caller: run the exact per-finding commands in [BERICHT-FIXES.md](../BERICHT-FIXES.md), then the affected package suites. SFTP publication requires `posix-rename`; pending metrics remain local on archive failure and disk pressure may stop ingestion. Existing W05/R1 gates remain open.
 
-
 Release candidate E13 (2026-10-30): lab ran partly later that day ([e13-rc-lab.md](../tests/p0/results/e13-rc-lab.md)); remaining: stage 3 backup/restore/PITR with local and MinIO targets and the manual INSTALL.md walkthrough. Earlier: **lab run not executed** because the host was out of resources (disk 8-10 GiB free, swap about 91 % used, load 18-584; [record](../tests/p0/results/e13-not-run.md)); no VM was created. Done host-only: `scripts/rc-package.sh` (archives, SBOMs, checksums, release notes run locally), `tests/p0/rc-demo.sh` (never executed), [RELEASE-CANDIDATE.md](RELEASE-CANDIDATE.md) draft. Next action: when the host has at least 40 GiB free disk, swap headroom and load below about 30, run `tests/p0/rc-demo.sh up`, the INSTALL.md walkthrough, the Playwright end-to-end and the backup/PITR runs, then fix what they find test-first.
 Optional modules (2026-10-30, ADR 0030, fakes only): registry, runtime switch API, UI page and guide 28 are done; see [STATUS](STATUS.md#optional-modules-2026-10-30-adr-0030-fakes-and-in-process-manager-only-no-vm-used). Next: check the page in a browser at 360 px and test a switched state across a leader change.
 
@@ -69,7 +68,6 @@ Patch management (2026-10-27, W12): `patch.Service` is wired into the managed ma
 Operator CLI increment (2026-10-26, `cx-cli`, fakes only): REST commands, private session storage, contexts, digest approvals, inspection-result file, output formats, completion, tests and DE/EN guide 20 are implemented ([actual results](STATUS.md#operator-cli-increment-2026-10-26-cx-cli-fakes-only), [ADR 0020](decisions/0020-operator-cli.md)). The manager lacks general operator API tokens; CLI login validates an existing session cookie. The final full Go race suite was attempted and failed on sandbox-denied TCP/Unix listeners (26 pass, 20 fail, three without tests). Next: rerun listener-backed tests where binding is allowed and test against a real manager session in an owned environment. This increment does not close any release gate.
 
 Static accessibility/UX follow-up (2026-10-26, `cx-a11y`): `web/src` now has shared loading/empty/error states, validation announcements in the main forms, stronger light/dark contrast tokens, keyboard/focus corrections and a DE/EN Svelte-template checker. Web checks pass (22 files / 212 Vitest tests); the full Go race gate was attempted and failed on sandbox-denied TCP/Unix listeners after moving its cache to a writable directory. The 360 px review is source/CSS only. See [actual results and limits](STATUS.md#static-web-accessibility-and-ux-review-2026-10-26-cx-a11y-fakesunit-only) and [design note](DESIGN.md#static-accessibility-and-narrow-screen-review-2026-10-26). Next: synthetic-data browser and screen-reader verification at 360 px/zoom, then the full Go race gate where local listeners are allowed. This does not change W05/R1 priorities.
-
 
 Release pipeline increment (2026-10-26, `cx-release`): exact stable SemVer tag guard, Linux amd64/arm64 archives, per-binary CycloneDX SBOMs, checksums, conventional-subject notes, multi-platform manager/jobs images with BuildKit SBOM/provenance and keyless digest signing are configured. [Policy](RELEASING.md), notes template, installer, bilingual guide indexes and Pages link are current. Local `actionlint`, Python release-note tests (3), deployment mutation tests (15), format, vet with writable cache, docs and deploy checks passed. The full Go race command exited 1 on sandbox-denied TCP/Unix binds; the default Go cache was denied before the cache override. No image, tool download, Actions run, release, tag or push is claimed. The commit attempt failed on the shared `.git` index lock; changes remain staged. [Actual output and limits](STATUS.md#release-pipeline-increment-2026-10-26-static-and-unit-checks-only). Next: commit in a checkout with writable Git metadata, rerun the race gate with local listeners enabled, then execute a reviewed version-tag release only when authorized and verify every published artifact and image signature. W05/R1 gates remain open.
 
@@ -89,7 +87,6 @@ listeners are permitted. W05 and R1 release gates remain open.
 E4 re-run 2026-10-24: Part A attempt 4 passed all 19 steps and Part B attempt 2 (three manager replicas with `manager.keyring` and `manager.peerTLS`, two leader SIGKILLs) passed all steps, both on lab VMs under foreign host load ([A4](../tests/p0/results/e4-rerun-A4.md), [B2](../tests/p0/results/e4-rerun-B2.md)). Fixed before the runs (fakes first): the API reports an operator abort as `aborted`; the runner journals a due retry and the attempt's agent step ID, so a deletion survives a manager restart during the "volume in use" backoff; replica configs whose node ID is not in the peers are refused; the script's node-ID quoting and replica-log capture. Next: the remaining W05 items below (redundant proxy/VIP, VM power-loss outage, native amd64 evidence, `deploy/stack.yaml` with a `manager init` configuration on lab VMs, done in E7).
 
 E8 writer coordination (2026-10-25): manager and proxy configuration, leader-only authenticated choice/ACK/switch API, replicated freeze state and DE/EN guides are implemented. Focused race tests passed in `internal/api`, `internal/manager`, `internal/proxy` and `cmd/manager`; the full suite is blocked by this sandbox's listener prohibition. Next: run the full race suite where local sockets are permitted, then rerun E8 in a dedicated lab with two proxies and a partition during the freeze. The user requested fake/unit tests only for this worktree task, so no infrastructure run belongs to this package. Other W05 gaps remain in [STATUS.md](STATUS.md#next-action).
-
 
 ## Service UI follow-up (2026-10-24)
 
@@ -209,7 +206,6 @@ full race rerun with local listeners permitted. New feature lab evidence remains
 pending, requires the owned lab, and does not replace current W05/R1 release
 gates. This task used no real infrastructure.
 
-
 ## cx-review-fixes handover (2026-10-25)
 
 Eight review findings were fixed in small local commits with test-first
@@ -228,7 +224,6 @@ first formatting check listed two files, which were corrected before the final
 clean check. Next: rerun the full
 race suite with local listeners permitted, inspect any remaining failures, then
 resume W05/R1 release work. No Swarm-trial readiness is claimed.
-
 
 ## Keys/PITR/membership handover (2026-10-24)
 
@@ -344,7 +339,11 @@ Done: README feature table and STATUS summary now separate real-manager evidence
 
 Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the outdated "no release" statements in `docs/index.md`, `INSTALL.md`, `RELEASE-CANDIDATE.md` and the hand-off.
 
-
 ## UPS devices through NUT (2026-12-26, card AC8C82CB)
 
 Done: read-only client, API, UI, notifications, `cli mcp`, tests against simulated devices ([status](STATUS.md)). Next: the owner adds the real NUT server in a running manager and checks the values; shutting down servers and USB stay out of scope until decided.
+
+## Backup origin and certificate revocation (2026-12-25, card 0FFA725D)
+
+Done with fakes: see [status](STATUS.md#backup-origin-encrypted-import-and-certificate-revocation-2026-12-25-fakes-only).
+Next: GitHub CI on the pull request; owner decision on older backups; a lab run of backup, restore and metadata import with `origin_key`.

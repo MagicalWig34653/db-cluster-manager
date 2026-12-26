@@ -148,3 +148,9 @@ Open owner decisions: how an agent reaches a server (command shown in the UI, re
 - **Own evaluator for the UPS rules**, polled every 5 s: the first power failure is told at once. "Power is back" waits for 60 s of stable power and counts short interruptions.
 - **Rights:** viewers and operators read, administrators manage.
 - "Access refused" can only appear on servers that restrict reading; upsd normally accepts any password for reading. The help page says so.
+
+## Proof of origin for backups and certificate revocation (2026-12-25)
+
+- Backups and metadata exports must prove that this installation wrote them; the proof uses a key derived from the recovery key ([ADR 0033](decisions/0033-backup-origin.md)). Reason: encryption for a public key alone says nothing about the writer, and recovery must not need a further secret. Objects without the proof are refused.
+- Certificate revocation is checked for every agent command, not only when the connection is opened. Reason: a revocation must take effect immediately, also for long-lived connections.
+- Open (owner): whether backups made before this change need a deliberate, logged way to be restored.

@@ -306,14 +306,14 @@ func TestRestoreJobAcceptsFormat1Manifest(t *testing.T) {
 		v1.Chunks[i].MAC = ""
 	}
 	m.Format, m.Stream = ManifestFormatV1, v1
-	putManifest(t, be, m)
+	putManifest(t, be, key, m)
 	files := fstest.MapFS{}
 	env, _ := jobEnv(t, be, key, newFakeTools(files, nil), files)
 	if err := RunJob(ctx, restoreJobArgs(agent.RestorePhysical, obj), env); err != nil {
 		t.Fatalf("format 1 restore: %v", err)
 	}
 	m.Stream.Chunks[1].SHA256 = strings.Repeat("0", 64)
-	putManifest(t, be, m)
+	putManifest(t, be, key, m)
 	files = fstest.MapFS{}
 	env, _ = jobEnv(t, be, key, newFakeTools(files, nil), files)
 	if err := RunJob(ctx, restoreJobArgs(agent.RestorePhysical, obj), env); !errors.Is(err, backup.ErrIntegrity) {
@@ -321,8 +321,13 @@ func TestRestoreJobAcceptsFormat1Manifest(t *testing.T) {
 	}
 }
 
-func putManifest(t *testing.T, be backup.Backend, m Manifest) {
+// putManifest stores m as the installation that holds key would have.
+func putManifest(t *testing.T, be backup.Backend, key backup.RecoveryKey, m Manifest) {
 	t.Helper()
+	m, err := m.Attest(originOf(t, key))
+	if err != nil {
+		t.Fatal(err)
+	}
 	data, _ := json.Marshal(m)
 	if err := be.Put(context.Background(), ManifestName(m.Object), bytes.NewReader(data)); err != nil {
 		t.Fatal(err)
@@ -344,7 +349,7 @@ func TestRestoreJobRefusals(t *testing.T) {
 		be, _, _ := runPhysicalBackup(t, key)
 		m, _ := readManifest(ctx, be, obj)
 		m.Stream.Chunks[1].MAC = strings.Repeat("0", 64)
-		putManifest(t, be, m)
+		putManifest(t, be, key, m)
 		err, tools := run(t, be, key, restoreJobArgs(agent.RestorePhysical, obj))
 		if !errors.Is(err, backup.ErrIntegrity) || tools.called("mariabackup --prepare") {
 			t.Fatalf("got %v", err)
@@ -362,7 +367,7 @@ func TestRestoreJobRefusals(t *testing.T) {
 	})
 	t.Run("wrong recovery key", func(t *testing.T) {
 		be, _, _ := runPhysicalBackup(t, key)
-		if err, tools := run(t, be, testKey(t), restoreJobArgs(agent.RestorePhysical, obj)); !errors.Is(err, backup.ErrDecrypt) || tools.called("mbstream") {
+		if err, tools := run(t, be, testKey(t), restoreJobArgs(agent.RestorePhysical, obj)); !errors.Is(err, backup.ErrOrigin) || tools.called("mbstream") {
 			t.Fatalf("got %v", err)
 		}
 	})

@@ -377,6 +377,8 @@ No secret values are printed here. Create each secret from a file or stdin you c
      BPW=$(head -c 24 /dev/urandom | base64 | tr -d '\n')
      printf '%s' "$BPW" | docker secret create --label dbcm.installation={{.Inst}} {{.N.Backup}} -
      printf '[client]\nuser=dbcm_backup\npassword=%s\n' "$BPW" | docker secret create --label dbcm.installation={{.Inst}} {{.N.BackupCred}} -
+     manager backup-origin-key -recovery-key-file <recovery key file{{if .RecoveryOut}} {{.RecoveryOut}}{{end}}>
+       (put the printed value into backend.json as "origin_key"; without it no backup is written or restored)
      docker secret create --label dbcm.installation={{.Inst}} {{.N.Backend}} <backend.json>
      docker secret create --label dbcm.installation={{.Inst}} {{.N.RecoveryKey}} <recovery key file{{if .RecoveryOut}} {{.RecoveryOut}}{{end}}>
      docker network create --driver overlay --attachable --label dbcm.installation={{.Inst}} {{.N.InspectNet}}

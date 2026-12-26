@@ -84,6 +84,21 @@ func revokedChain(chain []*x509.Certificate, revoked func(*big.Int) bool) error 
 	return nil
 }
 
+// ManagerPeer is the per-request check of an mTLS command endpoint. The TLS
+// handshake judges a certificate only once per connection, so every request
+// is judged again against the current deny list.
+func ManagerPeer(revoked func(serial *big.Int) bool) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
+			return "no verified client certificate"
+		}
+		if err := revokedChain(r.TLS.VerifiedChains[0], revoked); err != nil {
+			return err.Error()
+		}
+		return ""
+	}
+}
+
 // ServerTLSConfig returns the TLS configuration of the agent listener.
 func ServerTLSConfig(c MTLSServerConfig) (*tls.Config, error) {
 	if c.Certificate == nil || c.ClientCAs == nil || c.ManagerIdentity == nil {
@@ -124,14 +139,7 @@ func NewMTLSServer(h Handler, c MTLSServerConfig) (*http.Server, error) {
 		return nil, err
 	}
 	return &http.Server{
-		Handler: newCommandHandler(h, func(r *http.Request) string {
-			// Defence in depth: the TLS layer already required a verified
-			// manager certificate.
-			if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
-				return "no verified client certificate"
-			}
-			return ""
-		}),
+		Handler:           newCommandHandler(h, ManagerPeer(c.Revoked)),
 		TLSConfig:         tc,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,

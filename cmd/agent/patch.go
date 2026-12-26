@@ -238,12 +238,7 @@ func runPatch(ctx context.Context, args []string, stdout, logw io.Writer, ready 
 		if err != nil {
 			return err
 		}
-		srv = &http.Server{Handler: withRestic(func(r *http.Request) string {
-			if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
-				return "no verified client certificate"
-			}
-			return ""
-		}), TLSConfig: tc, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 10 * time.Minute, IdleTimeout: time.Minute}
+		srv = &http.Server{Handler: withRestic(agent.ManagerPeer(svc.Revoked)), TLSConfig: tc, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 10 * time.Minute, IdleTimeout: time.Minute}
 		if l, err = net.Listen("tcp", o.listen); err != nil {
 			return err
 		}

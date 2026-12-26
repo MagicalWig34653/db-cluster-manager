@@ -40,7 +40,7 @@ func sftpCopyTargets(t *testing.T) map[string]backup.SFTPConfig {
 // was never run).
 func TestCopyBackupToSFTPTarget(t *testing.T) {
 	ctx := context.Background()
-	src, _, _ := runPhysicalBackup(t, testKey(t))
+	src, _, _ := runPhysicalBackup(t, xferKey)
 	for name, cfg := range sftpCopyTargets(t) {
 		t.Run(name, func(t *testing.T) {
 			keys := transferKeys(t)
@@ -72,7 +72,7 @@ func TestCopyBackupToSFTPTarget(t *testing.T) {
 			if err != nil || again.CopiedAt != rec.CopiedAt {
 				t.Fatalf("second copy: %v %+v", err, again)
 			}
-			p, err := ProposeTransferRestore(ctx, dst, keys, xferObject, "swarm-b", "restored")
+			p, err := ProposeTransferRestore(ctx, dst, keys, xferOrigin(), xferObject, "swarm-b", "restored")
 			if err != nil || !p.ApprovalRequired || p.SourceClusterID != testCluster {
 				t.Fatalf("proposal: %v %+v", err, p)
 			}

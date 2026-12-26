@@ -280,10 +280,10 @@ func RunJob(ctx context.Context, args []string, env JobEnv) error {
 	key := s.Job
 	switch {
 	case s.Kind == "backup" && s.Tool == agent.ToolBinlogArchive:
-		st.StreamVerified, err = runArchiveJob(ctx, s, env, be)
+		st.StreamVerified, err = runArchiveJob(ctx, s, env, be, cfg)
 	case s.Kind == "backup":
 		key = s.Object
-		_, err = runBackupJob(ctx, s, env, be)
+		_, err = runBackupJob(ctx, s, env, be, cfg)
 	case s.Mode == agent.RestoreBinlog:
 		st.StreamVerified, err = runReplayJob(ctx, s, env, be)
 	default:
@@ -303,8 +303,12 @@ func RunJob(ctx context.Context, args []string, env JobEnv) error {
 	return err
 }
 
-func runBackupJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend) (Manifest, error) {
+func runBackupJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend, cfg BackendConfig) (Manifest, error) {
 	pub, err := backup.ParseStreamPublicKey(s.Recipient)
+	if err != nil {
+		return Manifest{}, err
+	}
+	origin, err := cfg.writerOrigin(pub)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -418,6 +422,9 @@ func runBackupJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend)
 	if err := m.Validate(); err != nil {
 		return Manifest{}, err
 	}
+	if m, err = m.Attest(origin); err != nil {
+		return Manifest{}, err
+	}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return Manifest{}, err
@@ -457,8 +464,15 @@ func runRestoreJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend
 	if err != nil {
 		return false, err
 	}
+	origin, err := key.OriginKey()
+	if err != nil {
+		return false, err
+	}
 	m, err := readManifest(ctx, be, s.Object)
 	if err != nil {
+		return false, err
+	}
+	if err := m.VerifyOrigin(origin); err != nil {
 		return false, err
 	}
 	want := MethodPhysical
@@ -487,6 +501,7 @@ func runRestoreJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend
 	if meta := sr.Meta(); meta.BackupID != m.BackupID || meta.ClusterID != m.ClusterID || meta.Kind != string(m.Method) {
 		return false, fmt.Errorf("%w: stream header does not match the manifest", ErrIdentityMismatch)
 	}
+	sr.Expect(m.Stream)
 	tr := &trackReader{r: sr}
 	if want == MethodPhysical {
 		err = env.run(ctx, []string{"mbstream", "-x", "-C", s.DataDir}, tr, io.Discard)

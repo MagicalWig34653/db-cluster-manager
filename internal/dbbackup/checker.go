@@ -158,7 +158,7 @@ func (c *Checker) backupComplete(ctx context.Context, object string) (bool, stri
 	}
 	for _, o := range objs {
 		if o.Name == object {
-			if o.Size != m.Stored.Size {
+			if backup.ListsPlainSizes(c.Backend) && o.Size != m.Stored.Size {
 				return false, fmt.Sprintf("stored object has %d bytes, manifest %d", o.Size, m.Stored.Size), nil
 			}
 			return true, "", nil

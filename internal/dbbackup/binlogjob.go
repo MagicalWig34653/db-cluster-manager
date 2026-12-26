@@ -115,13 +115,21 @@ func baseOf(ctx context.Context, be backup.Backend, s JobSpec, clusterID string)
 // s.BackupID and are not archived yet. It is idempotent: with nothing new it
 // succeeds without writing. A file the chain needs but the node no longer
 // has is an error (the archive would have a gap).
-func runArchiveJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend) (bool, error) {
+func runArchiveJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend, cfg BackendConfig) (bool, error) {
 	pub, err := backup.ParseStreamPublicKey(s.Recipient)
+	if err != nil {
+		return false, err
+	}
+	origin, err := cfg.writerOrigin(pub)
 	if err != nil {
 		return false, err
 	}
 	base, err := baseOf(ctx, be, s, s.ClusterID)
 	if err != nil {
+		return false, err
+	}
+	// Never extend a planted base: the archive holds the node's real data.
+	if err := base.VerifyOrigin(origin); err != nil {
 		return false, err
 	}
 	if base.SourceNodeUUID != s.NodeUUID {
@@ -130,6 +138,11 @@ func runArchiveJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend
 	existing, err := ListBinlogArchives(ctx, be, base.ClusterID, base.BackupID)
 	if err != nil {
 		return false, err
+	}
+	for _, m := range existing {
+		if err := m.VerifyOrigin(origin); err != nil {
+			return false, err
+		}
 	}
 	chain, gap, err := binlogChain(base, existing)
 	if err != nil {
@@ -192,7 +205,7 @@ func runArchiveJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend
 		if err != nil {
 			return false, fmt.Errorf("%w: %v", ErrJob, err)
 		}
-		m, err := ArchiveBinlog(ctx, be, pub, base, BinlogArchiveID(base.BackupID, next), r, f, env.Now().UTC())
+		m, err := ArchiveBinlog(ctx, be, pub, origin, base, BinlogArchiveID(base.BackupID, next), r, f, env.Now().UTC())
 		_ = f.Close()
 		if err != nil {
 			return false, fmt.Errorf("archive %s: %w", name, err)
@@ -238,6 +251,13 @@ func runReplayJob(ctx context.Context, s JobSpec, env JobEnv, be backup.Backend)
 	}
 	base, err := baseOf(ctx, be, s, s.SourceClusterID)
 	if err != nil {
+		return false, err
+	}
+	origin, err := key.OriginKey()
+	if err != nil {
+		return false, err
+	}
+	if err := base.VerifyOrigin(origin); err != nil {
 		return false, err
 	}
 	stop, err := time.Parse("2006-01-02 15:04:05", s.StopDatetime)

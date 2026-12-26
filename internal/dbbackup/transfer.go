@@ -80,7 +80,10 @@ type TransferRequest struct {
 	SourceInstallation string
 	By                 string
 	Keys               backup.KeySource
-	Now                func() time.Time
+	// Origin refuses a source that this installation did not write, so a copy
+	// never gives a planted backup a signed transfer record.
+	Origin backup.OriginKey
+	Now    func() time.Time
 }
 
 func sumHex(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -120,7 +123,7 @@ func streamDigest(ctx context.Context, be backup.Backend, name string) (string, 
 // source without a valid manifest (an incomplete backup) is refused, and a
 // stream whose bytes differ from the manifest is deleted from dst again.
 func CopyBackup(ctx context.Context, src, dst backup.Backend, req TransferRequest) (TransferRecord, error) {
-	if req.Keys == nil || req.Object == "" || req.By == "" {
+	if req.Keys == nil || req.Origin.IsZero() || req.Object == "" || req.By == "" {
 		return TransferRecord{}, fmt.Errorf("%w: object, actor and signing keys required", ErrInvalidRequest)
 	}
 	now := req.Now
@@ -137,6 +140,9 @@ func CopyBackup(ctx context.Context, src, dst backup.Backend, req TransferReques
 	}
 	if m.Object != req.Object {
 		return TransferRecord{}, fmt.Errorf("%w: manifest names object %q", ErrInvalidManifest, m.Object)
+	}
+	if err := m.VerifyOrigin(req.Origin); err != nil {
+		return TransferRecord{}, err
 	}
 	// Deep check: a same-size corrupt object left by an earlier copy must be
 	// rewritten, not reported as copied (lab E14).
@@ -252,7 +258,7 @@ func VerifyTransfer(ctx context.Context, be backup.Backend, object string, keys 
 	}
 	for _, i := range infos {
 		if i.Name == object {
-			if i.Size != m.Stored.Size {
+			if backup.ListsPlainSizes(be) && i.Size != m.Stored.Size {
 				return TransferRecord{}, Manifest{}, fmt.Errorf("%w: %s has %d bytes, manifest says %d", ErrTransferMismatch, object, i.Size, m.Stored.Size)
 			}
 			return rec, m, nil
@@ -285,12 +291,15 @@ type RestoreProposal struct {
 
 // ProposeTransferRestore verifies the copy deeply and returns the proposal.
 // The target is the name of the new cluster and the Swarm to create it in.
-func ProposeTransferRestore(ctx context.Context, be backup.Backend, keys backup.KeySource, object, targetSwarm, targetCluster string) (RestoreProposal, error) {
+func ProposeTransferRestore(ctx context.Context, be backup.Backend, keys backup.KeySource, origin backup.OriginKey, object, targetSwarm, targetCluster string) (RestoreProposal, error) {
 	if targetSwarm == "" || targetCluster == "" {
 		return RestoreProposal{}, fmt.Errorf("%w: target Swarm and cluster name required", ErrInvalidRequest)
 	}
 	rec, m, err := VerifyTransfer(ctx, be, object, keys, true)
 	if err != nil {
+		return RestoreProposal{}, err
+	}
+	if err := m.VerifyOrigin(origin); err != nil {
 		return RestoreProposal{}, err
 	}
 	if m.Method != MethodPhysical {
