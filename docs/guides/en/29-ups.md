@@ -18,8 +18,9 @@ Administrators add, change and remove. Operators and viewers can only look.
 
 Both are optional. Most NUT servers let anyone read and check no password for reading, so a successful search does not prove that the password is right.
 
+- The password is only sent if the server refuses to be read without it.
 - The password is stored sealed with the manager's data key. It is never returned by the API, shown in the interface, logged or passed through MCP.
-- If the server offers `STARTTLS`, the manager uses it and pins the certificate it saw when the server was saved. A different certificate, or a server that stops offering encryption, stops the reading.
+- If the server offers `STARTTLS`, the manager uses it and pins the certificate it saw when the server was saved. A different certificate, or a server that stops offering encryption, stops the reading. A new certificate counts only after you confirm it under "Change". At the very first save the manager cannot verify the certificate: whoever sits between it and the server at that moment is taken for the server.
 - Without encryption the interface asks for consent before a password is saved.
 - A stored password is reused only for the same address, port and user name.
 
@@ -29,7 +30,7 @@ The built-in alert rules `ups-on-battery`, `ups-battery-low`, `ups-battery-repla
 
 ## MCP
 
-`cli mcp` is a Model Context Protocol server on stdio with the session of the current CLI context (see [the CLI guide](20-cli.md)), so it has the rights of that account. Tools: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. None of them accepts a password; add password-protected servers in the web interface.
+`cli mcp` is a Model Context Protocol server on stdio with the session of the current CLI context (see [the CLI guide](20-cli.md)), so it has the rights of that account. Tools: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` leaves out the description texts of the NUT server, so foreign text cannot steer an assistant. None of them accepts a password; add password-protected servers in the web interface.
 
 ## API
 

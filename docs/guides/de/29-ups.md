@@ -18,8 +18,9 @@ Einbinden, ändern und entfernen dürfen Administratoren. Betreiber und Betracht
 
 Beides ist freiwillig. Die meisten NUT-Server lassen jeden lesen und prüfen beim Lesen kein Passwort. Eine gelungene Suche beweist also nicht, dass das Passwort stimmt.
 
+- Das Passwort wird nur gesendet, wenn der Server ohne es das Ablesen verweigert.
 - Das Passwort wird mit dem Datenschlüssel des Managers verschlüsselt gespeichert. Es wird nie von der API geliefert, in der Oberfläche gezeigt, protokolliert oder über MCP weitergegeben.
-- Bietet der Server `STARTTLS` an, nutzt der Manager es und merkt sich das Zertifikat vom Speichern. Ein anderes Zertifikat oder ein Server ohne Verschlüsselung beendet das Ablesen.
+- Bietet der Server `STARTTLS` an, nutzt der Manager es und merkt sich das Zertifikat vom Speichern. Ein anderes Zertifikat oder ein Server ohne Verschlüsselung beendet das Ablesen. Ein neues Zertifikat gilt erst, wenn du es unter „Ändern“ ausdrücklich bestätigst. Beim allerersten Speichern kann der Manager das Zertifikat nicht prüfen: Wer in diesem Moment im Netz dazwischensitzt, wird als Server angenommen.
 - Ohne Verschlüsselung fragt die Oberfläche, bevor ein Passwort gespeichert wird.
 - Ein gespeichertes Passwort wird nur für dieselbe Adresse, denselben Port und Benutzer verwendet.
 
@@ -29,7 +30,7 @@ Die eingebauten Alarmregeln `ups-on-battery`, `ups-battery-low`, `ups-battery-re
 
 ## MCP
 
-`cli mcp` ist ein Model-Context-Protocol-Server über stdio mit der Sitzung des aktuellen CLI-Kontexts (siehe [CLI-Anleitung](20-cli.md)) und damit mit den Rechten dieses Kontos. Werkzeuge: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. Keines nimmt ein Passwort an; Server mit Passwort werden in der Oberfläche eingebunden.
+`cli mcp` ist ein Model-Context-Protocol-Server über stdio mit der Sitzung des aktuellen CLI-Kontexts (siehe [CLI-Anleitung](20-cli.md)) und damit mit den Rechten dieses Kontos. Werkzeuge: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` lässt die Beschreibungstexte des NUT-Servers weg, weil fremder Text keinen Assistenten steuern soll. Keines nimmt ein Passwort an; Server mit Passwort werden in der Oberfläche eingebunden.
 
 ## API
 

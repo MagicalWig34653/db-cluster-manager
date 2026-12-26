@@ -413,7 +413,7 @@ export interface UPSReading {
 }
 export type UPSView = UPSDevice & { status: UPSReading };
 export interface UPSServer { id: string; host: string; port: number; username?: string; passwordSet: boolean; encrypted: boolean; ups: UPSView[] }
-export interface UPSConnection { host: string; port: number; username?: string; password?: string; allowPlaintext?: boolean }
+export interface UPSConnection { host: string; port: number; username?: string; password?: string; allowPlaintext?: boolean; trustNewCertificate?: boolean }
 export interface UPSServerInput extends UPSConnection { ups: UPSDevice[] }
 export interface UPSProbe { problem?: UPSProblem; encrypted: boolean; ups: { name: string; description?: string }[] }
 

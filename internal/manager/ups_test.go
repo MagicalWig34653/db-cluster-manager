@@ -220,6 +220,104 @@ func TestUPSPasswordIsSealedAndNeverReturned(t *testing.T) {
 	}
 }
 
+func TestUPSNewCertificateNeedsConsent(t *testing.T) {
+	u, _ := upsService(t)
+	ctx := context.Background()
+	f := nuttest.New(t)
+	f.Set("a", "OL")
+	f.NewCertificate(t)
+	pw := "first-password"
+	in := input(f, "a")
+	in.Password = &pw
+	srv, err := u.Create(ctx, upsActor, in)
+	if err != nil || !srv.Encrypted {
+		t.Fatalf("create = %+v %v", srv, err)
+	}
+	f.NewCertificate(t)
+	f.Restrict()
+	before := len(f.Commands())
+
+	// A new password does not replace the remembered certificate.
+	_, err = u.Update(ctx, upsActor, srv.ID, in)
+	reason(t, err, api.UPSCertificate)
+	probe, err := u.Probe(ctx, upsActor, api.UPSProbeInput{ID: srv.ID, UPSConnection: in.UPSConnection})
+	if err != nil || probe.Problem != api.UPSCertificate {
+		t.Fatalf("probe = %+v %v", probe, err)
+	}
+	for _, c := range f.Commands()[before:] {
+		if strings.HasPrefix(c, "PASSWORD") {
+			t.Fatal("password offered to another certificate")
+		}
+	}
+
+	in.TrustNewCertificate = true
+	if _, err := u.Update(ctx, upsActor, srv.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	u.Poll(ctx, time.Now())
+	if list, _ := u.List(ctx); list[0].UPS[0].Status.Problem != "" {
+		t.Fatalf("after accepting = %+v", list[0].UPS[0].Status)
+	}
+}
+
+func TestUPSRenameKeepsTheRememberedCertificate(t *testing.T) {
+	u, _ := upsService(t)
+	ctx := context.Background()
+	f := nuttest.New(t)
+	f.Set("a", "OL")
+	f.NewCertificate(t)
+	srv, err := u.Create(ctx, upsActor, input(f, "a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.NewCertificate(t)
+	in := input(f, "a")
+	in.UPS[0].Label = "Cellar"
+	if _, err := u.Update(ctx, upsActor, srv.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	u.Poll(ctx, time.Now())
+	if list, _ := u.List(ctx); list[0].UPS[0].Status.Problem != api.UPSCertificate {
+		t.Fatalf("pin was replaced: %+v", list[0].UPS[0].Status)
+	}
+}
+
+// Record and secret are separate documents: the password must not follow a
+// record that points elsewhere.
+func TestUPSStoredPasswordIsBoundToItsAddress(t *testing.T) {
+	u, s := upsService(t)
+	ctx := context.Background()
+	f, other := nuttest.New(t), nuttest.New(t)
+	f.Set("a", "OL")
+	other.Set("a", "OL")
+	other.Restrict()
+	pw := "bound-password"
+	in := input(f, "a")
+	in.Password, in.AllowPlaintext = &pw, true
+	srv, err := u.Create(ctx, upsActor, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, _, err := u.stored(srv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Port = other.Port
+	op, err := PutOp(CollUPSServers, rec.ID, *rec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.Txn(op); err != nil {
+		t.Fatal(err)
+	}
+	u.Poll(ctx, time.Now())
+	for _, c := range other.Commands() {
+		if strings.Contains(c, pw) {
+			t.Fatal("password sent to another address")
+		}
+	}
+}
+
 func TestUPSInputIsChecked(t *testing.T) {
 	u, _ := upsService(t)
 	ctx := context.Background()

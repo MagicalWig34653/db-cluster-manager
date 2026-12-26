@@ -110,6 +110,38 @@ for (const theme of themes) {
 				expect(post.body.allowPlaintext).toBe(true);
 			});
 
+			test('consent for an unencrypted password belongs to one address', async ({ page }) => {
+				await open(page, '/ups', theme, 'en', { 'POST /api/v1/ups/probe': { status: 409, body: { error: 'conflict', reason: 'plaintext_password' } } });
+				await page.getByRole('button', { name: 'Add UPS' }).click();
+				await page.getByLabel('Address').fill('nut.example');
+				await page.getByLabel('Password', { exact: true }).fill('not-a-real-password');
+				await page.getByRole('button', { name: 'Search for UPSes' }).click();
+				const consent = page.getByRole('checkbox', { name: /sent unencrypted/ });
+				await consent.check();
+				await noSideScroll(page);
+				await shot(page, `ups-consent-address-${tag}`);
+				await page.getByLabel('Address').fill('other.example');
+				await expect(consent).not.toBeChecked();
+				await consent.check();
+				await page.evaluate(() => ((globalThis as any).__mockOverrides = {}));
+				await page.getByRole('button', { name: 'Search for UPSes' }).click();
+				await expect(page.getByRole('heading', { name: '2 UPSes found' })).toBeVisible();
+				const probe = (await calls(page)).filter((c) => c.path === '/api/v1/ups/probe').at(-1)!;
+				expect(probe.body).toMatchObject({ host: 'other.example', allowPlaintext: true });
+			});
+
+			test('another certificate is only accepted on an explicit yes', async ({ page }) => {
+				await open(page, '/ups', theme, 'en', answer(device('a', 'Server rack', { problem: 'certificate' })));
+				await page.getByRole('article', { name: 'Server rack' }).getByRole('button', { name: 'Change' }).click();
+				const trust = page.getByRole('checkbox', { name: /new certificate/ });
+				await expect(trust).not.toBeChecked();
+				await trust.check();
+				await noSideScroll(page);
+				await shot(page, `ups-certificate-${tag}`);
+				await page.getByRole('button', { name: 'Save' }).click();
+				await expect.poll(async () => (await calls(page)).filter((c) => c.method === 'PUT').map((c) => c.body.trustNewCertificate)).toEqual([true]);
+			});
+
 			test('power failure, weak and defective battery, unknown values', async ({ page }) => {
 				await open(
 					page,

@@ -25,8 +25,12 @@
 	let username = $state(start?.username ?? '');
 	let password = $state('');
 	let forget = $state(false);
-	let consent = $state(false);
-	let encrypted = $state(start?.encrypted ?? false);
+	// Consent and "encrypted" hold for exactly what they were given for.
+	let consentFor = $state('');
+	let encryptedFor = $state(start?.encrypted ? `${start.host}:${start.port}` : '');
+	let trust = $state(false);
+	// svelte-ignore state_referenced_locally
+	let certificateChanged = $state(start?.ups.some((u) => u.status.problem === 'certificate') ?? false);
 	let step = $state<'address' | 'select'>(start ? 'select' : 'address');
 	// svelte-ignore state_referenced_locally
 	let rows = $state<DeviceChoice[]>(start ? deviceChoices(start.ups, [], hosts) : []);
@@ -35,9 +39,14 @@
 	let failure = $state<ApiError | undefined>();
 	let busy = $state(false);
 	let confirmRemove = $state(false);
+	// The server asked for the password already while searching.
+	let asked = $state(false);
 	let root = $state<HTMLElement>();
 
-	const needsConsent = $derived(!encrypted && password !== '');
+	const address = $derived(`${host.trim()}:${Number(port)}`);
+	const target = $derived([address, username.trim(), password].join('\n'));
+	const needsConsent = $derived(encryptedFor !== address && password !== '');
+	const consent = $derived(consentFor === target);
 
 	const focusHeading = async () => {
 		await tick();
@@ -51,14 +60,19 @@
 			port: Number(port),
 			...(username.trim() ? { username: username.trim() } : {}),
 			...(forget ? { password: '' } : password ? { password } : {}),
-			...(needsConsent && consent ? { allowPlaintext: true } : {})
+			...(needsConsent && consent ? { allowPlaintext: true } : {}),
+			...(certificateChanged && trust ? { trustNewCertificate: true } : {})
 		};
 	}
 	function fail(e: unknown) {
 		const err = asApiError(e);
 		noteError(err);
 		const key = err.code ? errorMessage(err).key : undefined;
-		if (err.code === 'plaintext_password') encrypted = false;
+		if (err.code === 'plaintext_password') {
+			encryptedFor = '';
+			asked = true;
+		}
+		if (err.code === 'certificate') certificateChanged = true;
 		if (key) invalid = [key];
 		else failure = err;
 	}
@@ -75,10 +89,11 @@
 		busy = true;
 		try {
 			const answer = await api.probeUPS({ ...connection(), ...(start ? { id: start.id } : {}) });
+			if (answer.problem === 'certificate') certificateChanged = true;
 			if (answer.problem) invalid = [problemText[answer.problem].explain];
 			else if (answer.ups.length === 0) invalid = ['upsNoneThere'];
 			else {
-				encrypted = answer.encrypted;
+				encryptedFor = answer.encrypted ? address : '';
 				found = answer.ups.length;
 				rows = deviceChoices(start?.ups ?? [], answer.ups, hosts);
 				step = 'select';
@@ -129,6 +144,22 @@
 	const touch = 'min-h-11 sm:min-h-9';
 </script>
 
+{#snippet questions(showConsent: boolean)}
+	{#if showConsent}
+		<div class="space-y-2 rounded-lg border p-3 text-sm">
+			<p>{t('upsPlaintextWarning')}</p>
+			<label class="flex min-h-11 items-center gap-2 font-medium"
+				><input type="checkbox" class={checkClass} checked={consent} onchange={(e) => (consentFor = e.currentTarget.checked ? target : '')} />{t('upsPlaintextConsent')}</label
+			>
+		</div>
+	{/if}
+	{#if certificateChanged}
+		<div class="rounded-lg border p-3 text-sm">
+			<label class="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" class={checkClass} bind:checked={trust} />{t('upsTrustCertificate')}</label>
+		</div>
+	{/if}
+{/snippet}
+
 <div bind:this={root}>
 	<Card.Root class="max-w-2xl">
 		<Card.Header>
@@ -168,6 +199,7 @@
 					{#if start?.passwordSet}
 						<label class="flex min-h-11 items-center gap-2 text-sm sm:min-h-0"><input type="checkbox" class={checkClass} bind:checked={forget} />{t('upsForget')}</label>
 					{/if}
+					{@render questions(asked && needsConsent)}
 					<p class="text-sm text-muted-foreground">{t('upsAddressEnough')}</p>
 					<div class="flex flex-wrap gap-2">
 						<Button type="submit" class={touch} disabled={busy}>{busy ? t('upsSearching') : t('upsSearch')}</Button>
@@ -206,12 +238,7 @@
 							{/if}
 						</fieldset>
 					{/each}
-					{#if needsConsent}
-						<div class="space-y-2 rounded-lg border p-3 text-sm">
-							<p>{t('upsPlaintextWarning')}</p>
-							<label class="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" class={checkClass} bind:checked={consent} />{t('upsPlaintextConsent')}</label>
-						</div>
-					{/if}
+					{@render questions(needsConsent)}
 					<div class="flex flex-wrap gap-2">
 						<Button type="submit" class={touch} disabled={busy}>{start ? t('save') : t('upsAdd')}</Button>
 						<Button

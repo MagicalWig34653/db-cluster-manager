@@ -4,6 +4,7 @@ package nut
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -27,6 +28,9 @@ type fake struct {
 	ln      net.Listener
 	tls     *tls.Config // nil: STARTTLS is refused
 	replies map[string][]string
+	// restricted servers list nothing before a password was given.
+	restricted bool
+	startTLS   string // answer instead of the refusal
 
 	mu       sync.Mutex
 	commands []string
@@ -56,7 +60,7 @@ func newFake(t *testing.T, tlsCfg *tls.Config, replies map[string][]string) *fak
 func (f *fake) serve(c net.Conn) {
 	defer func() { _ = c.Close() }()
 	r := bufio.NewReader(c)
-	encrypted := false
+	encrypted, signedIn := false, false
 	for {
 		line, err := r.ReadString('\n')
 		if err != nil {
@@ -71,12 +75,17 @@ func (f *fake) serve(c net.Conn) {
 		f.mu.Unlock()
 		if line == "STARTTLS" {
 			if f.tls == nil {
-				fmt.Fprint(c, "ERR FEATURE-NOT-CONFIGURED\n")
+				fmt.Fprint(c, cmp.Or(f.startTLS, "ERR FEATURE-NOT-CONFIGURED")+"\n")
 				continue
 			}
 			fmt.Fprint(c, "OK STARTTLS\n")
 			tc := tls.Server(c, f.tls)
 			c, r, encrypted = tc, bufio.NewReader(tc), true
+			continue
+		}
+		signedIn = signedIn || strings.HasPrefix(line, "PASSWORD ")
+		if f.restricted && !signedIn && strings.HasPrefix(line, "LIST ") {
+			fmt.Fprint(c, "ERR ACCESS-DENIED\n")
 			continue
 		}
 		if rep, ok := f.replies[line]; ok {
@@ -202,6 +211,7 @@ func TestReadingWithoutStatusIsUnknown(t *testing.T) {
 
 func TestPasswordNeverSentInPlaintextWithoutConsent(t *testing.T) {
 	f := newFake(t, nil, replies())
+	f.restricted = true
 	o := f.opts()
 	o.Username, o.Password = "monitor", "s3cret"
 	c, err := Dial(context.Background(), o)
@@ -210,6 +220,9 @@ func TestPasswordNeverSentInPlaintextWithoutConsent(t *testing.T) {
 	}
 	if c.Encrypted() {
 		t.Fatal("not encrypted")
+	}
+	if _, err := c.List(); !errors.Is(err, ErrAccess) {
+		t.Fatalf("err = %v", err)
 	}
 	_ = c.Close()
 	cmds, _ := f.seen()
@@ -224,12 +237,44 @@ func TestPasswordNeverSentInPlaintextWithoutConsent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if upses, err := c.List(); err != nil || len(upses) != 2 {
+		t.Fatalf("after signing in: %v %v", upses, err)
+	}
 	_ = c.Close()
 	cmds, _ = f.seen()
 	if !slices.Contains(cmds, `PASSWORD "s3cret"`) || !slices.Contains(cmds, `USERNAME "monitor"`) {
 		t.Fatalf("credentials not sent: %v", cmds)
 	}
 	readCommandsOnly(t, cmds)
+}
+
+func TestPasswordStaysWithAServerThatDoesNotAskForIt(t *testing.T) {
+	f := newFake(t, testCert(t), replies())
+	o := f.opts()
+	o.Username, o.Password = "monitor", "s3cret"
+	c, err := Dial(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.List(); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Close()
+	cmds, _ := f.seen()
+	for _, l := range cmds {
+		if strings.HasPrefix(l, "PASSWORD") || strings.HasPrefix(l, "USERNAME") {
+			t.Fatalf("credentials sent unasked: %v", cmds)
+		}
+	}
+}
+
+func TestBrokenStartTLSAnswerIsNotTakenAsNoTLS(t *testing.T) {
+	f := newFake(t, nil, map[string][]string{})
+	f.tls = nil
+	f.startTLS = strings.Repeat("a", 5000)
+	if _, err := Dial(context.Background(), f.opts()); !errors.Is(err, ErrProtocol) {
+		t.Fatalf("err = %v", err)
+	}
 }
 
 func TestStartTLSIsUsedAndPinned(t *testing.T) {

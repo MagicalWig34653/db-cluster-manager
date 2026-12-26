@@ -92,6 +92,7 @@ type Conn struct {
 	read        int
 	encrypted   bool
 	fingerprint string
+	login       []string // USERNAME and PASSWORD, held until the server asks
 }
 
 // Encrypted reports whether STARTTLS succeeded.
@@ -100,8 +101,9 @@ func (c *Conn) Encrypted() bool { return c.encrypted }
 // Fingerprint is the SHA-256 of the server certificate, "" without TLS.
 func (c *Conn) Fingerprint() string { return c.fingerprint }
 
-// Dial connects, upgrades to TLS when the server offers it and sends the
-// credentials if allowed.
+// Dial connects and upgrades to TLS when the server offers it. Credentials are
+// only sent once the server refuses to list without them, and on an
+// unencrypted link only if allowed.
 //
 // upsd accepts any user name and password here and checks them only for
 // commands this client does not have, so ErrAccess appears only on servers
@@ -138,30 +140,43 @@ func Dial(ctx context.Context, o Options) (*Conn, error) {
 }
 
 func (c *Conn) handshake(ctx context.Context, o Options) error {
-	answer, err := c.ask("STARTTLS")
+	if _, err := io.WriteString(c.conn, "STARTTLS\n"); err != nil {
+		return ErrUnreachable
+	}
+	answer, err := c.line()
 	switch {
-	case err == nil && answer == "OK STARTTLS":
+	case err != nil:
+		return err
+	case answer == "OK STARTTLS":
 		if err := c.startTLS(ctx, o); err != nil {
 			return err
 		}
-	case err == nil:
-		return ErrProtocol
-	case errors.Is(err, ErrUnreachable):
-		return err
-	default:
-		// Any ERR: no TLS on this server.
+	case strings.HasPrefix(answer, "ERR "):
+		// No TLS on this server.
 		if o.Pin != "" {
 			return ErrTLSRefused
 		}
+	default:
+		return ErrProtocol
 	}
 	if !c.encrypted && !o.AllowPlaintext {
 		return nil
 	}
-	for _, kv := range [][2]string{{"USERNAME", o.Username}, {"PASSWORD", o.Password}} {
-		if kv[1] == "" {
-			continue
-		}
-		answer, err := c.ask(kv[0] + " " + quote(kv[1]))
+	if o.Username != "" {
+		c.login = append(c.login, "USERNAME "+quote(o.Username))
+	}
+	if o.Password != "" {
+		c.login = append(c.login, "PASSWORD "+quote(o.Password))
+	}
+	return nil
+}
+
+// signIn sends the held credentials once.
+func (c *Conn) signIn() error {
+	login := c.login
+	c.login = nil
+	for _, cmd := range login {
+		answer, err := c.ask(cmd)
 		if err != nil {
 			return err
 		}
@@ -254,6 +269,12 @@ func (c *Conn) ask(cmd string) (string, error) {
 func (c *Conn) list(what string, limit int, row func([]string) bool) error {
 	c.read = 0
 	first, err := c.ask("LIST " + what)
+	if errors.Is(err, ErrAccess) && len(c.login) > 0 {
+		if err := c.signIn(); err != nil {
+			return err
+		}
+		first, err = c.ask("LIST " + what)
+	}
 	if err != nil {
 		return err
 	}

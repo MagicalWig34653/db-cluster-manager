@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/url"
 
+	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/version"
 )
 
@@ -42,6 +43,7 @@ type upsArgs struct {
 	Host     string          `json:"host,omitempty"`
 	Port     int             `json:"port,omitempty"`
 	Username string          `json:"username,omitempty"`
+	TrustNew bool            `json:"trustNewCertificate,omitempty"`
 	UPS      []upsDeviceArgs `json:"ups,omitempty"`
 }
 
@@ -70,6 +72,8 @@ func mcpTools() []mcpTool {
 	update["ups"], update["id"] = devices, id
 	discover := server()
 	discover["id"] = id
+	trust := map[string]any{"type": "boolean", "description": "Accept another certificate than the remembered one; only if the user says they replaced it"}
+	update["trustNewCertificate"], discover["trustNewCertificate"] = trust, trust
 	return []mcpTool{
 		{"ups_list", "List UPS devices with mains/battery state, charge, runtime and load.", mcpObject([]string{}, map[string]any{})},
 		{"ups_discover", "Ask a NUT server which UPS devices it offers. Read-only.", mcpObject([]string{"host"}, discover)},
@@ -114,7 +118,11 @@ func mcpCall(c client, name string, raw json.RawMessage) ([]byte, error) {
 	case "ups_list":
 		return c.request("GET", "/ups", nil)
 	case "ups_discover":
-		return send("POST", "/ups/probe")
+		data, err := send("POST", "/ups/probe")
+		if err != nil {
+			return nil, err
+		}
+		return withoutDescriptions(data)
 	case "ups_add":
 		a.ID = ""
 		return send("POST", "/ups")
@@ -132,6 +140,19 @@ func mcpCall(c client, name string, raw json.RawMessage) ([]byte, error) {
 		return c.request("DELETE", path, nil)
 	}
 	return nil, errors.New("unknown tool")
+}
+
+// withoutDescriptions drops the free text a NUT server chose: an assistant
+// that can change things must not read it as instructions.
+func withoutDescriptions(data []byte) ([]byte, error) {
+	var p api.UPSProbe
+	if json.Unmarshal(data, &p) != nil {
+		return nil, errors.New("unexpected answer of the manager")
+	}
+	for i := range p.UPS {
+		p.UPS[i].Description = ""
+	}
+	return json.Marshal(p)
 }
 
 func serveMCP(c client, in io.Reader, out io.Writer) error {

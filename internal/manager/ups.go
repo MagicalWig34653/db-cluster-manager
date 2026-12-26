@@ -160,25 +160,41 @@ func validDevices(in []api.UPSDevice) ([]api.UPSDevice, error) {
 	return out, nil
 }
 
-func (u *UPSService) password(id string) (string, error) {
+// upsSecret is sealed together with the destination it was entered for, so a
+// record that points elsewhere cannot take it along.
+type upsSecret struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (u *UPSService) password(rec upsServerRecord) (string, error) {
 	if u.Keys == nil {
 		return "", ErrNoKey
 	}
-	v, ok, err := GetSealed[string](u.Svc.store, u.Keys, CollUPSSecrets, id, Consistent())
+	v, ok, err := GetSealed[upsSecret](u.Svc.store, u.Keys, CollUPSSecrets, rec.ID, Consistent())
 	if err != nil {
 		return "", err
 	}
 	if !ok {
 		return "", errors.New("manager: stored UPS password missing")
 	}
-	return v, nil
+	if v.Host != rec.Host || v.Port != rec.Port || v.Username != rec.Username {
+		return "", errors.New("manager: stored UPS password belongs to another address")
+	}
+	return v.Password, nil
 }
 
 // connection resolves what to connect with. A stored password is reused only
 // for the same host, port and user name, so that the right to change a server
-// never turns into reading its password on another one.
+// never turns into reading its password on another one. The remembered
+// certificate stays valid for its address until the user accepts another one.
 func (u *UPSService) connection(c api.UPSConnection, prev *upsServerRecord) (o nut.Options, reused bool, err error) {
 	o = nut.Options{Host: c.Host, Port: c.Port, Username: c.Username, AllowPlaintext: c.AllowPlaintext, Timeout: upsTimeout}
+	if prev != nil && prev.Host == c.Host && prev.Port == c.Port && !c.TrustNewCertificate {
+		o.Pin = prev.Pin
+	}
 	switch {
 	case c.Password != nil:
 		o.Password = *c.Password
@@ -186,11 +202,10 @@ func (u *UPSService) connection(c api.UPSConnection, prev *upsServerRecord) (o n
 		if prev.Host != c.Host || prev.Port != c.Port || prev.Username != c.Username {
 			return o, false, api.ConflictReason(api.ReasonUPSPasswordRequired)
 		}
-		if o.Password, err = u.password(prev.ID); err != nil {
+		if o.Password, err = u.password(*prev); err != nil {
 			return o, false, err
 		}
 		reused = true
-		o.Pin = prev.Pin
 		o.AllowPlaintext = o.AllowPlaintext || prev.AllowPlaintext
 	}
 	return o, reused, nil
@@ -335,7 +350,7 @@ func (u *UPSService) save(ctx context.Context, actor authz.Subject, id string, i
 	if unchanged {
 		rec.Encrypted, rec.Pin = prev.Encrypted, prev.Pin
 	}
-	if !unchanged || !reused {
+	if !unchanged || !reused || in.TrustNewCertificate {
 		_, encrypted, pin, err := probe(ctx, o)
 		if err != nil {
 			if errors.Is(err, nut.ErrAccess) && o.Password != "" && !encrypted && !o.AllowPlaintext {
@@ -363,7 +378,7 @@ func (u *UPSService) save(ctx context.Context, actor authz.Subject, id string, i
 		if u.Keys == nil {
 			return none, MapCommandError(ErrNoKey)
 		}
-		sv, err := seal(u.Keys, CollUPSSecrets, rec.ID, *in.Password)
+		sv, err := seal(u.Keys, CollUPSSecrets, rec.ID, upsSecret{rec.Host, rec.Port, rec.Username, *in.Password})
 		if err != nil {
 			return none, MapCommandError(err)
 		}
@@ -424,7 +439,7 @@ func (u *UPSService) read(ctx context.Context, rec upsServerRecord, now time.Tim
 	}
 	o := nut.Options{Host: rec.Host, Port: rec.Port, Username: rec.Username, AllowPlaintext: rec.AllowPlaintext, Pin: rec.Pin, Timeout: upsTimeout}
 	if rec.PasswordSet {
-		pw, err := u.password(rec.ID)
+		pw, err := u.password(rec)
 		if err != nil {
 			u.log().Warn("manager: UPS password not readable", "server", rec.ID, "err", err)
 			return fail(0, nut.ErrAccess)

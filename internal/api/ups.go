@@ -79,6 +79,9 @@ type UPSConnection struct {
 	// AllowPlaintext accepts that the password travels unencrypted to a
 	// server without TLS.
 	AllowPlaintext bool `json:"allowPlaintext,omitempty"`
+	// TrustNewCertificate accepts a certificate other than the one remembered
+	// for this address.
+	TrustNewCertificate bool `json:"trustNewCertificate,omitempty"`
 }
 
 // UPSServerInput creates or changes a server.
