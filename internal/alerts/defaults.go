@@ -13,7 +13,7 @@ import (
 // thresholds are starting values, not measured ones; they are configurable by
 // replacing or disabling rules in the manager settings.
 func DefaultRules() []Rule {
-	return []Rule{
+	return append(UPSRules(), []Rule{
 		{ID: "galera-cluster-size-low", Summary: "Galera cluster has fewer nodes than expected",
 			Selector: collect.MGaleraSizeDeficit, Cmp: Above, Threshold: 0, For: time.Minute, Severity: notify.SeverityError, Cooldown: time.Hour},
 		{ID: "galera-not-primary", Summary: "Galera node is not part of the Primary component",
@@ -32,6 +32,26 @@ func DefaultRules() []Rule {
 			Selector: collect.MTargetUp, Cmp: Equal, Threshold: 0, For: time.Minute, Severity: notify.SeverityWarning, Cooldown: time.Hour},
 		{ID: "proxy-no-writer", Summary: "Routing proxy has no writer",
 			Selector: collect.MProxyHasWriter, Cmp: Equal, Threshold: 0, For: 30 * time.Second, Severity: notify.SeverityCritical, Cooldown: 30 * time.Minute},
+	}...)
+}
+
+// UPSRules are the rules over UPS readings. A power failure fires with the
+// first reading; short flickers are summarised by Hold. They are part of
+// DefaultRules and can be disabled like the others.
+func UPSRules() []Rule {
+	ups := func(id, summary, resolved, selector string, cmp Comparator, th float64, sev notify.Severity) Rule {
+		return Rule{ID: id, Summary: summary, Resolved: resolved, Selector: selector, Cmp: cmp, Threshold: th, Severity: sev,
+			Window: 15 * time.Second, Hold: time.Minute, Quiet: true, Cooldown: 6 * time.Hour}
+	}
+	unreachable := ups("ups-unreachable", "UPS cannot be reached", "UPS can be reached again", collect.MUPSUp, Below, 1, notify.SeverityWarning)
+	unreachable.For = 30 * time.Second
+	replace := ups("ups-battery-replace", "UPS battery needs to be replaced", "UPS battery no longer reports a defect", collect.MUPSBatteryReplace, Above, 0, notify.SeverityWarning)
+	replace.Cooldown = 7 * 24 * time.Hour
+	return []Rule{
+		ups("ups-on-battery", "Power failure, running on battery", "Power is back", collect.MUPSOnBattery, Above, 0, notify.SeverityError),
+		ups("ups-battery-low", "UPS battery is low", "UPS battery is no longer low", collect.MUPSBatteryLow, Above, 0, notify.SeverityCritical),
+		replace,
+		unreachable,
 	}
 }
 

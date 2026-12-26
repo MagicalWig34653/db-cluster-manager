@@ -103,6 +103,8 @@ const (
 	ResourceImageUpdate ResourceType = "image_update"
 	// ResourceKubernetes protects experimental cluster registrations globally.
 	ResourceKubernetes ResourceType = "kubernetes_cluster"
+	// ResourceUPS is a connected NUT server with its UPS devices. Global.
+	ResourceUPS ResourceType = "ups"
 	// ResourceAny is a wildcard usable in permissions only, never in a check.
 	ResourceAny ResourceType = "*"
 )
@@ -113,6 +115,7 @@ var knownResourceTypes = map[ResourceType]bool{
 	ResourceSettings: true, ResourceDashboard: true, ResourceUserAccount: true,
 	ResourceRole: true, ResourceAuditLog: true, ResourceService: true,
 	ResourceImageBuild: true, ResourceRegistry: true, ResourceVuln: true, ResourcePatch: true, ResourceImageUpdate: true, ResourceKubernetes: true,
+	ResourceUPS: true,
 }
 
 // Valid reports whether t is a concrete, known resource type.

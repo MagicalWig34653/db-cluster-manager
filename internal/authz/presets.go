@@ -21,6 +21,7 @@ func PresetRoles() []Role {
 			Preset: true,
 			Permissions: []Permission{
 				{Type: ResourceSwarm, Action: ActionRead},
+				{Type: ResourceUPS, Action: ActionRead},
 				{Type: ResourceHost, Action: ActionRead},
 				{Type: ResourceCluster, Action: ActionRead},
 				{Type: ResourceDatabase, Action: ActionRead},
@@ -38,6 +39,7 @@ func PresetRoles() []Role {
 			Preset: true,
 			Permissions: []Permission{
 				{Type: ResourceSwarm, Action: ActionRead},
+				{Type: ResourceUPS, Action: ActionRead},
 				{Type: ResourceHost, Action: ActionRead},
 				{Type: ResourceHost, Action: ActionOperate},
 				{Type: ResourceCluster, Action: ActionRead},

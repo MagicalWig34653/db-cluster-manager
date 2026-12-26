@@ -30,8 +30,11 @@ type Config struct {
 	Step          time.Duration
 	DefaultWindow time.Duration
 	Now           func() time.Time
-	MaxInstances  int           // per evaluator, default 10000; excess is dropped and reported
-	ForgetAfter   time.Duration // drop vanished instances after this (default 24h)
+	// Subject names an instance in messages of rules with Resolved set
+	// (default: its "name" or "ups" label).
+	Subject      func(labels map[string]string) string
+	MaxInstances int           // per evaluator, default 10000; excess is dropped and reported
+	ForgetAfter  time.Duration // drop vanished instances after this (default 24h)
 }
 
 type instState struct {
@@ -42,6 +45,8 @@ type instState struct {
 	lastNotify  time.Time
 	seen        time.Time
 	labels      metrics.Labels
+	clearFrom   time.Time // condition false since, while held firing
+	flaps       int       // times it came back during the hold
 }
 
 // Evaluator holds rule state across evaluations. Not safe for concurrent
@@ -229,20 +234,36 @@ func (e *Evaluator) step(r Rule, st *instState, o obs, now time.Time) *notify.Ev
 		if st.unknownFrom.IsZero() {
 			st.unknownFrom = now
 		}
-		if !st.unkNotified && now.Sub(st.unknownFrom) >= r.For {
+		if !r.Quiet && !st.unkNotified && now.Sub(st.unknownFrom) >= r.For {
 			st.unkNotified = true
 			return e.event(r, st, KindUnknown, notify.SeverityUnknown, "no usable data; state unknown", now)
 		}
 		return nil
 	}
 	st.unknownFrom, st.unkNotified = time.Time{}, false
+	if st.inst.State == StateFiring && r.Hold > 0 {
+		if cond && !st.clearFrom.IsZero() {
+			st.clearFrom = time.Time{}
+			st.flaps++
+		}
+		if !cond {
+			if st.clearFrom.IsZero() {
+				st.clearFrom = now
+			}
+			if now.Sub(st.clearFrom) < r.Hold {
+				return nil
+			}
+		}
+	}
 	if !cond {
 		was := st.inst.State
 		st.pendingFrom = time.Time{}
 		e.setState(st, StateOK, now)
 		if was == StateFiring {
 			st.lastNotify = time.Time{}
-			return e.event(r, st, KindResolved, notify.SeverityInfo, "condition cleared", now)
+			ev := e.event(r, st, KindResolved, notify.SeverityInfo, "condition cleared", now)
+			st.clearFrom, st.flaps = time.Time{}, 0
+			return ev
 		}
 		return nil
 	}
@@ -274,7 +295,7 @@ func (e *Evaluator) event(r Rule, st *instState, kind string, sev notify.Severit
 	d := map[string]string{"rule": r.ID, "state": string(st.inst.State), "series": st.inst.Series}
 	for k, v := range st.inst.Labels {
 		switch k {
-		case "swarm", "cluster", "node", "host", "proxy", "container":
+		case "swarm", "cluster", "node", "host", "proxy", "container", "ups":
 			d[k] = v
 		}
 	}
@@ -291,11 +312,49 @@ func (e *Evaluator) event(r Rule, st *instState, kind string, sev notify.Severit
 			}
 		}
 	}
+	if u := d["ups"]; u != "" {
+		res = "ups/" + u
+	}
 	msg := fmt.Sprintf("%s: %s", r.Summary, what)
 	if st.inst.HasVal && kind != KindUnknown {
 		msg += " (value " + d["value"] + ")"
 	}
+	if r.Resolved != "" && kind != KindUnknown {
+		text := r.Summary
+		if kind == KindResolved {
+			text = r.Resolved
+			if st.flaps > 0 {
+				text += fmt.Sprintf(" after %d more short interruptions", st.flaps)
+			}
+		}
+		msg = e.subject(st) + ": " + text
+	}
 	return &notify.Event{Time: now, Severity: sev, Kind: kind, Resource: res, Message: msg, Details: d}
+}
+
+func (e *Evaluator) subject(st *instState) string {
+	if e.cfg.Subject != nil {
+		if s := e.cfg.Subject(st.inst.Labels); s != "" {
+			return s
+		}
+	}
+	if s := st.inst.Labels["name"]; s != "" {
+		return s
+	}
+	return st.inst.Labels["ups"]
+}
+
+// Retain forgets every instance that carries label with a value keep
+// rejects: the monitored thing was removed, so its state is neither firing
+// nor unknown any more.
+func (e *Evaluator) Retain(label string, keep func(value string) bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for k, s := range e.state {
+		if v := s.inst.Labels[label]; v != "" && !keep(v) {
+			delete(e.state, k)
+		}
+	}
 }
 
 // Instances returns the current instance states sorted by rule and series.

@@ -517,6 +517,7 @@ type managedRuntime struct {
 	keys        manager.KeyProvider
 	keyring     *manager.Keyring  // nil without manager.keyring
 	pki         *manager.AgentPKI // nil without manager.agentTransport
+	ups         *manager.UPSService
 	swarms      *manager.Swarms
 	monitoring  *manager.Monitoring
 	backend     backup.Backend
@@ -741,7 +742,8 @@ func newManagedRuntime(cfg fileConfig, log *slog.Logger, tokenOut io.Writer) (*m
 		}
 		return rt.monitoring.Notify(ctx, e)
 	}}
-	monCfg := manager.MonitoringConfig{DataDir: mc.monitoringDir(), Checker: rt, Keys: keys, Logger: log}
+	rt.ups = &manager.UPSService{Svc: svc, Keys: keys, Logger: log}
+	monCfg := manager.MonitoringConfig{DataDir: mc.monitoringDir(), Checker: rt, Keys: keys, Logger: log, UPS: rt.ups}
 	if agents {
 		monCfg.Status = manager.AgentStatusSource{Svc: svc}
 	}
@@ -984,6 +986,7 @@ func (rt *managedRuntime) leaderAPI(pk passkey.Config, keys manager.KeyProvider,
 		Monitoring: rt.monitoring, Control: svc.control, Backups: svc.backups, Settings: svc.settings, Maintenance: svc.control, EngineUpdates: svc.control,
 		Services:    svc.services,
 		HostSources: svc.hostSources,
+		UPS:         rt.ups,
 	}
 	reg, err := modules.New(moduleStore{rt.svc.Store()}, rt.moduleDefaults, rt.missingConfig)
 	if err != nil {
