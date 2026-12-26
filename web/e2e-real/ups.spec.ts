@@ -47,13 +47,19 @@ async function ups(...lines: string[]) {
 	docker(`printf '%s\\n' ${lines.map((l) => `'${l}'`).join(' ')} > /etc/nut/rack.dev`);
 }
 
-/** Pictures of the current page on desktop and phone, light and dark. */
-async function pictures(page: Page, name: string) {
+const sizes = {
+	desktop: { width: 1280, height: 900 },
+	tablet: { width: 820, height: 1180 },
+	phone: { width: 390, height: 844 }
+};
+
+/** Pictures of the current page on desktop and phone (or more sizes), light and dark. */
+async function pictures(page: Page, name: string, wanted: (keyof typeof sizes)[] = ['desktop', 'phone']) {
 	for (const theme of ['light', 'dark']) {
 		await page.evaluate((th) => localStorage.setItem('theme', th), theme);
 		await page.reload();
-		for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
-			await page.setViewportSize(viewport);
+		for (const size of wanted) {
+			await page.setViewportSize(sizes[size]);
 			await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 			await page.waitForTimeout(300);
 			await page.screenshot({ path: `e2e-results/shots/real-${name}-${size}-${theme}.png` });
@@ -81,6 +87,24 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 	await pictures(page, '1-empty');
 
 	const [host, port] = NUT_TEST_ADDR!.split(':');
+	// A password for a server without encryption needs consent; this attempt is cancelled.
+	await page.getByRole('button', { name: 'USV einbinden' }).click();
+	await page.getByLabel('Adresse').fill(host);
+	await page.getByLabel('Port').fill(port);
+	await page.getByLabel('Benutzer').fill('monitor');
+	await page.getByLabel('Passwort', { exact: true }).fill(fakePassword);
+	await page.getByRole('button', { name: 'USVs suchen' }).click();
+	await expect(page.getByRole('heading', { name: '2 USVs gefunden' })).toBeVisible();
+	await page.getByRole('button', { name: 'Einbinden', exact: true }).click();
+	const consent = page.getByRole('checkbox', { name: /unverschlüsselt/ });
+	await expect(consent).toHaveAttribute('aria-invalid', 'true');
+	await formPictures(page, 'consent-missing');
+	await consent.check();
+	await expect(consent).toHaveAttribute('aria-invalid', 'false');
+	await expect(page.getByText('Bestätige, dass das Passwort')).toHaveCount(0);
+	await formPictures(page, 'consent-ticked');
+	await page.getByRole('button', { name: 'Abbrechen' }).click();
+
 	await page.getByRole('button', { name: 'USV einbinden' }).click();
 	await page.getByLabel('Adresse').fill(host);
 	await page.getByLabel('Port').fill(port);
@@ -88,8 +112,9 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 	await expect(page.getByRole('heading', { name: '2 USVs gefunden' })).toBeVisible();
 	await page.getByRole('textbox', { name: 'Angezeigter Name für rack' }).fill('Serverschrank');
 	await page.getByRole('textbox', { name: 'Angezeigter Name für office' }).fill('Büro');
-	await page.getByRole('group', { name: 'Versorgt von rack' }).getByLabel('Weitere Geräte').fill('Hafen, Mole, Werft');
-	await formPictures(page);
+	// A manager without a Swarm knows no hosts: the question is a plain text field.
+	await page.getByRole('group', { name: 'Versorgt von rack' }).getByLabel('Was hängt daran?').fill('Hafen, Mole, Werft');
+	await formPictures(page, 'add');
 	await page.getByRole('button', { name: 'Einbinden', exact: true }).click();
 
 	const rack = page.getByRole('article', { name: 'Serverschrank' });
@@ -105,7 +130,9 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 	await ups('ups.status: OB DISCHRG', 'battery.charge: 71', 'battery.runtime: 900', 'ups.load: 30');
 	await expect(rack).toContainText('auf Akku');
 	await expect(rack).toContainText('15 min');
-	await pictures(page, '3-battery');
+	await expect(page.getByRole('heading', { name: /^Stromausfall/ })).toBeVisible();
+	await expect(page.getByText('Gerade auf Akku: Hafen, Mole, Werft')).toBeVisible();
+	await pictures(page, '3-battery', ['desktop', 'tablet', 'phone']);
 	await page.goto(`${BASE}/notifications`);
 	await expect(page.getByText('Serverschrank: Stromausfall, die USV läuft auf Akku')).toBeVisible();
 	console.log(`power failure in the notification list after at most ${Math.round((Date.now() - failedAt) / 1000)} s (includes pictures)`);
@@ -119,14 +146,19 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 	await expect(rack).toContainText('Akku bitte tauschen');
 	await expect(rack).toContainText('am Netz');
 	await pictures(page, '6-replace');
+	// The power flickers once more while "power is back" is still being held.
+	await ups('ups.status: OB DISCHRG', 'battery.charge: 30', 'battery.runtime: 500', 'ups.load: 20');
+	await expect(rack).toContainText('auf Akku');
+	await ups('ups.status: OL CHRG RB', 'battery.charge: 30', 'battery.runtime: 500', 'ups.load: 20');
+	await expect(rack).toContainText('am Netz');
 	// "Power is back" is told once the power has stayed for a minute.
 	await page.goto(`${BASE}/notifications`);
 	await expect(async () => {
 		await page.reload();
-		await expect(page.getByText('Serverschrank: Der Strom ist wieder da')).toBeVisible({ timeout: 2000 });
+		await expect(page.getByText('Serverschrank: Der Strom ist wieder da (nach einer weiteren kurzen Unterbrechung)')).toBeVisible({ timeout: 2000 });
 	}).toPass({ timeout: 100_000 });
 	await expect(page.getByText('Serverschrank: Akku der USV muss getauscht werden')).toBeVisible();
-	await pictures(page, '7-power-back');
+	await pictures(page, '7-power-back', ['desktop', 'tablet', 'phone']);
 
 	// A second NUT server, with encryption and a sign-in.
 	await page.goto(`${BASE}/ups`);
@@ -157,14 +189,19 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 	const session = (await context.cookies()).find((c) => c.name.endsWith('dcm_session'))!.value;
 	const cliConfig = path.join(dir, 'cli.json');
 	writeFileSync(cliConfig, JSON.stringify({ currentContext: 't', contexts: { t: { url: BASE, origin: BASE } } }));
-	const mcp = spawnSync(path.join(bin, 'cli'), ['--config', cliConfig, 'mcp'], {
-		env: { ...process.env, CLI_SESSION_TOKEN: session },
-		input: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ups_list","arguments":{}}}\n',
-		encoding: 'utf8'
-	});
+	const call = (name: string, args: object) =>
+		spawnSync(path.join(bin, 'cli'), ['--config', cliConfig, 'mcp'], {
+			env: { ...process.env, CLI_SESSION_TOKEN: session },
+			input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) + '\n',
+			encoding: 'utf8'
+		});
+	const mcp = call('ups_list', {});
 	expect(mcp.stdout).toContain('Serverschrank');
 	expect(mcp.stdout).toContain('Netzwerk');
 	expect(mcp.stdout).not.toContain(fakePassword);
+	const twice = call('ups_add', { host, port: Number(port), ups: [{ name: 'rack', label: 'Twice', servers: [] }] });
+	expect(twice.stdout).toContain('already watched; use ups_update');
+	console.log(`MCP ups_add of a watched server: ${twice.stdout.trim()}`);
 
 	execFileSync('docker', ['stop', '-t', '1', NUT_TEST_CONTAINER!]);
 	try {
@@ -182,10 +219,10 @@ test('a real NUT server: add, power failure, notification, problems, MCP', async
 });
 
 // The selection step cannot be reloaded, so it is pictured in one theme per size.
-async function formPictures(page: Page) {
+async function formPictures(page: Page, name: string) {
 	for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
 		await page.setViewportSize(viewport);
-		await page.screenshot({ path: `e2e-results/shots/real-add-${size}.png`, fullPage: true });
+		await page.screenshot({ path: `e2e-results/shots/real-${name}-${size}.png`, fullPage: true });
 	}
 	await page.setViewportSize({ width: 1280, height: 900 });
 }

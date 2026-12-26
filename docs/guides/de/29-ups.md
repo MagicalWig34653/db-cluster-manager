@@ -12,7 +12,7 @@ Nicht enthalten: USVs, die ohne NUT per USB angeschlossen sind, und das Herunter
 
 **USVs** öffnen und **USV einbinden** wählen. Adresse und Port (Vorgabe 3493) des NUT-Servers eingeben, suchen, die gewünschten USVs ankreuzen und je USV die Server, die daran hängen; weitere Geräte (Router, Switch) kommen in das freie Feld. Der NUT-Server muss Verbindungen vom Rechner des Managers annehmen.
 
-Einbinden, ändern und entfernen dürfen Administratoren. Betreiber und Betrachter können nur ansehen.
+Einbinden, ändern und entfernen dürfen Administratoren. Betreiber und Betrachter können nur ansehen: Die Seite bietet ihnen keine Aktionen an und sagt, wer ändern darf. `GET /api/v1/ups` nennt dafür `canCreate`, `canUpdate` und `canDelete`.
 
 ## Benutzer, Passwort und Verschlüsselung
 
@@ -30,7 +30,7 @@ Die eingebauten Alarmregeln `ups-on-battery`, `ups-battery-low`, `ups-battery-re
 
 ## MCP
 
-`cli mcp` ist ein Model-Context-Protocol-Server über stdio mit der Sitzung des aktuellen CLI-Kontexts (siehe [CLI-Anleitung](20-cli.md)) und damit mit den Rechten dieses Kontos. Werkzeuge: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` lässt die Beschreibungstexte des NUT-Servers weg, weil fremder Text keinen Assistenten steuern soll. Keines nimmt ein Passwort an; Server mit Passwort werden in der Oberfläche eingebunden.
+`cli mcp` ist ein Model-Context-Protocol-Server über stdio mit der Sitzung des aktuellen CLI-Kontexts (siehe [CLI-Anleitung](20-cli.md)) und damit mit den Rechten dieses Kontos. Werkzeuge: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` lässt die Beschreibungstexte des NUT-Servers weg, weil fremder Text keinen Assistenten steuern soll. Lehnt der Manager ab (zum Beispiel, weil der Server schon eingebunden ist), nennt die Antwort den Grund und den nächsten Schritt. Keines nimmt ein Passwort an; Server mit Passwort werden in der Oberfläche eingebunden.
 
 ## API
 

@@ -6,9 +6,7 @@ type Translate = (key: MessageKey, params?: Params) => string;
 
 const rules: [RegExp, MessageKey][] = [
 	// internal/alerts/defaults.go, internal/manager/ups.go
-	[/^(?<name>.+): Power failure, running on battery \(after (?<count>\d+) more short interruptions\)$/, 'mtUpsOutageAgain'],
 	[/^(?<name>.+): Power failure, running on battery$/, 'mtUpsOutage'],
-	[/^(?<name>.+): Power is back \(after (?<count>\d+) more short interruptions\)$/, 'mtUpsBackAgain'],
 	[/^(?<name>.+): Power is back$/, 'mtUpsBack'],
 	[/^(?<name>.+): UPS battery is low$/, 'mtUpsLow'],
 	[/^(?<name>.+): UPS battery is no longer low$/, 'mtUpsLowOk'],
@@ -85,6 +83,9 @@ const rules: [RegExp, MessageKey][] = [
 ];
 
 export function managerText(text: string, t: Translate): string {
+	// internal/alerts/eval.go counts short interruptions behind the sentence.
+	const again = /^(?<text>.+) \(after (?<count>\d+) more short interruptions?\)$/.exec(text)?.groups;
+	if (again) return t(again.count === '1' ? 'mtUpsAfterOne' : 'mtUpsAfterMany', { text: managerText(again.text, t), count: again.count });
 	for (const [pattern, key] of rules) {
 		const match = pattern.exec(text);
 		if (match) return t(key, match.groups);

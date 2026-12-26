@@ -67,6 +67,16 @@ type UPSServer struct {
 	// Encrypted reports whether the connection used TLS when it was saved.
 	Encrypted bool      `json:"encrypted"`
 	UPS       []UPSView `json:"ups"`
+	// CanUpdate and CanDelete say what the asking account may do; set by the
+	// list only.
+	CanUpdate bool `json:"canUpdate,omitempty"`
+	CanDelete bool `json:"canDelete,omitempty"`
+}
+
+// UPSList is the answer of GET /ups.
+type UPSList struct {
+	Items     []UPSServer `json:"items"`
+	CanCreate bool        `json:"canCreate"`
 }
 
 // UPSConnection addresses a NUT server. Password nil keeps the stored one,
@@ -149,7 +159,16 @@ func (s *server) handleUPSList(w http.ResponseWriter, r *http.Request, c *caller
 		return
 	}
 	items = authz.Filter(s.cfg.Authorizer, c.subject, authz.ActionRead, items, func(u UPSServer) authz.Resource { return upsResource(u.ID) })
-	writeJSON(w, http.StatusOK, List[UPSServer]{Items: items})
+	may := func(a authz.Action, id string) bool {
+		return s.cfg.Authorizer.Check(c.subject, a, upsResource(id)).Allowed
+	}
+	for i := range items {
+		items[i].CanUpdate, items[i].CanDelete = may(authz.ActionUpdate, items[i].ID), may(authz.ActionDelete, items[i].ID)
+	}
+	if items == nil {
+		items = []UPSServer{}
+	}
+	writeJSON(w, http.StatusOK, UPSList{Items: items, CanCreate: may(authz.ActionCreate, "")})
 }
 
 func (s *server) handleUPSProbe(w http.ResponseWriter, r *http.Request, c *caller) {

@@ -32,6 +32,25 @@ func TestPowerFailureIsReportedAtOnce(t *testing.T) {
 	}
 }
 
+// The exact sentences: the web interface translates them by their wording.
+func TestSingleFlickerIsNamedInTheSingular(t *testing.T) {
+	e := newEnv(t, []Rule{upsRule(t, "ups-on-battery")}, nil)
+	var last string
+	for _, s := range []struct {
+		v     float64
+		after time.Duration
+	}{{1, 0}, {0, 5 * time.Second}, {1, 5 * time.Second}, {0, 5 * time.Second}, {0, 70 * time.Second}} {
+		e.advance(s.after)
+		e.put(collect.MUPSOnBattery, s.v, rack...)
+		for _, ev := range e.eval() {
+			last = ev.Message
+		}
+	}
+	if !strings.HasSuffix(last, ": Power is back (after 1 more short interruption)") {
+		t.Fatalf("message %q", last)
+	}
+}
+
 func TestFlickerIsSummarised(t *testing.T) {
 	e := newEnv(t, []Rule{upsRule(t, "ups-on-battery")}, nil)
 	var all []string
@@ -56,7 +75,7 @@ func TestFlickerIsSummarised(t *testing.T) {
 		t.Fatalf("power back only after it stayed back: %q", all)
 	}
 	step(0, 40*time.Second)
-	if len(all) != 2 || !strings.HasPrefix(all[1], KindResolved) || !strings.Contains(all[1], "Power is back") || !strings.Contains(all[1], "4 more") {
+	if len(all) != 2 || !strings.HasPrefix(all[1], KindResolved) || !strings.HasSuffix(all[1], ": Power is back (after 4 more short interruptions)") {
 		t.Fatalf("summary: %q", all)
 	}
 	step(1, time.Second)

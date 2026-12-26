@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -55,6 +56,21 @@ func TestUPSRights(t *testing.T) {
 		t.Fatalf("refused requests reached the service: %v", ups.calls)
 	}
 	admin, _, _ := cf.setupAdmin("admin")
+	// The list says what the account may do, so nothing is offered that fails.
+	rights := func(c *client) string {
+		var list struct {
+			CanCreate bool        `json:"canCreate"`
+			Items     []UPSServer `json:"items"`
+		}
+		c.do("GET", "/api/v1/ups", nil).decode(t, &list)
+		return fmt.Sprint(list.CanCreate, list.Items[0].CanUpdate, list.Items[0].CanDelete)
+	}
+	if got := rights(cf.loggedIn("watcher", authz.RoleViewer, authz.Global)); got != "false false false" {
+		t.Fatalf("viewer: %s", got)
+	}
+	if got := rights(admin); got != "true true true" {
+		t.Fatalf("admin: %s", got)
+	}
 	wantStatus(t, admin.do("POST", "/api/v1/ups/probe", map[string]any{"host": "nut.example", "port": 3493, "id": "nut1"}), http.StatusOK)
 	wantStatus(t, admin.do("DELETE", "/api/v1/ups/nut1", nil), http.StatusNoContent)
 }

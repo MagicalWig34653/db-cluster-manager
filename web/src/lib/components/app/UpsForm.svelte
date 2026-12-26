@@ -86,6 +86,9 @@
 		return invalid.length === 0;
 	}
 
+	// What the search said about the address marks the address fields.
+	const unanswered = $derived(invalid.some((k) => k === 'upsNoneThere' || Object.values(problemText).some((p) => p.explain === k)));
+
 	async function search(e: SubmitEvent) {
 		e.preventDefault();
 		failure = undefined;
@@ -150,10 +153,15 @@
 
 {#snippet questions(showConsent: boolean)}
 	{#if showConsent}
-		<div class="space-y-2 rounded-lg border p-3 text-sm">
+		<div class="space-y-2 rounded-lg border p-3 text-sm {invalid.includes('upsValConsent') ? 'border-destructive' : ''}">
 			<p>{t('upsPlaintextWarning')}</p>
 			<label class="flex min-h-11 items-center gap-2 font-medium"
-				><input type="checkbox" class={checkClass} checked={consent} onchange={(e) => (consentFor = e.currentTarget.checked ? target : '')} />{t('upsPlaintextConsent')}</label
+				><input type="checkbox" class={checkClass} checked={consent}
+					aria-invalid={invalid.includes('upsValConsent')}
+					onchange={(e) => {
+						consentFor = e.currentTarget.checked ? target : '';
+						if (consent) invalid = invalid.filter((k) => k !== 'upsValConsent');
+					}} />{t('upsPlaintextConsent')}</label
 			>
 		</div>
 	{/if}
@@ -183,11 +191,11 @@
 					<div class="grid grid-cols-[1fr_6rem] gap-3">
 						<div class="space-y-1.5">
 							<Label for="ups-host">{t('upsAddress')}</Label>
-							<Input id="ups-host" class={touch} bind:value={host} autocomplete="off" autocapitalize="none" spellcheck={false} aria-invalid={invalid.includes('upsValAddress')} />
+							<Input id="ups-host" class={touch} bind:value={host} autocomplete="off" autocapitalize="none" spellcheck={false} aria-invalid={unanswered || invalid.includes('upsValAddress')} />
 						</div>
 						<div class="space-y-1.5">
 							<Label for="ups-port">{t('upsPort')}</Label>
-							<Input id="ups-port" class={touch} bind:value={port} inputmode="numeric" autocomplete="off" aria-invalid={invalid.includes('upsValPort')} />
+							<Input id="ups-port" class={touch} bind:value={port} inputmode="numeric" autocomplete="off" aria-invalid={unanswered || invalid.includes('upsValPort')} />
 						</div>
 					</div>
 					<div class="grid gap-3 sm:grid-cols-2">
@@ -225,8 +233,8 @@
 									<Input id="ups-label-{row.name}" class={touch} bind:value={row.label} maxlength={64} autocomplete="off" />
 								</div>
 								<div role="group" aria-label={t('upsPoweredBy', { name: row.name })} class="space-y-2">
-									<p class="text-sm font-medium">{t('upsWhichServers')}</p>
 									{#if hosts.length > 0}
+										<p class="text-sm font-medium">{t('upsWhichServers')}</p>
 										<div class="flex flex-wrap gap-x-4 gap-y-1">
 											{#each hosts as h (h)}
 												<label class="flex min-h-11 items-center gap-2 text-sm sm:min-h-7"><input type="checkbox" class={checkClass} value={h} bind:group={row.hosts} />{h}</label>
@@ -234,9 +242,9 @@
 										</div>
 									{/if}
 									<div class="space-y-1.5">
-										<Label for="ups-other-{row.name}">{t('upsOther')}</Label>
+										<Label for="ups-other-{row.name}">{t(hosts.length > 0 ? 'upsOther' : 'upsWhatPlugged')}</Label>
 										<Input id="ups-other-{row.name}" class={touch} bind:value={row.other} autocomplete="off" aria-describedby="ups-other-hint-{row.name}" />
-										<p id="ups-other-hint-{row.name}" class="text-xs text-muted-foreground">{t('upsOtherHint')}</p>
+										<p id="ups-other-hint-{row.name}" class="text-xs text-muted-foreground">{t(hosts.length > 0 ? 'upsOtherHint' : 'upsWhatPluggedHint')}</p>
 									</div>
 								</div>
 							{/if}
@@ -258,7 +266,7 @@
 						<Button type="button" variant="ghost" class={touch} onclick={() => onclose(false)}>{t('cancel')}</Button>
 					</div>
 				</form>
-				{#if start}
+				{#if start?.canDelete}
 					<div class="border-t pt-4">
 						{#if confirmRemove}
 							<div role="group" aria-label={t('upsRemove')} class="space-y-2">

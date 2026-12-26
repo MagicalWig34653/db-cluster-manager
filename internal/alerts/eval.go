@@ -324,7 +324,11 @@ func (e *Evaluator) event(r Rule, st *instState, kind string, sev notify.Severit
 		if kind == KindResolved {
 			text = r.Resolved
 			if st.flaps > 0 {
-				text += fmt.Sprintf(" after %d more short interruptions", st.flaps)
+				plural := "s"
+				if st.flaps == 1 {
+					plural = ""
+				}
+				text += fmt.Sprintf(" (after %d more short interruption%s)", st.flaps, plural)
 			}
 		}
 		msg = e.subject(st) + ": " + text

@@ -12,7 +12,7 @@ Not included: UPSes attached by USB without NUT, and shutting down servers.
 
 Open **UPS** and choose **Add UPS**. Enter the address and port (default 3493) of the NUT server, search, tick the UPSes you want and the servers each one powers; other devices (router, switch) go into the free text field. The NUT server must accept connections from the host the manager runs on.
 
-Administrators add, change and remove. Operators and viewers can only look.
+Administrators add, change and remove. Operators and viewers can only look: the page offers them no actions and says who may change. `GET /api/v1/ups` reports this as `canCreate`, `canUpdate` and `canDelete`.
 
 ## User, password and encryption
 
@@ -30,7 +30,7 @@ The built-in alert rules `ups-on-battery`, `ups-battery-low`, `ups-battery-repla
 
 ## MCP
 
-`cli mcp` is a Model Context Protocol server on stdio with the session of the current CLI context (see [the CLI guide](20-cli.md)), so it has the rights of that account. Tools: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` leaves out the description texts of the NUT server, so foreign text cannot steer an assistant. None of them accepts a password; add password-protected servers in the web interface.
+`cli mcp` is a Model Context Protocol server on stdio with the session of the current CLI context (see [the CLI guide](20-cli.md)), so it has the rights of that account. Tools: `ups_list`, `ups_discover`, `ups_add`, `ups_update`, `ups_remove`. `ups_discover` leaves out the description texts of the NUT server, so foreign text cannot steer an assistant. A refusal (for example a server that is already watched) names the reason and the next step. None of them accepts a password; add password-protected servers in the web interface.
 
 ## API
 

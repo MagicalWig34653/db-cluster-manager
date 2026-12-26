@@ -10,7 +10,7 @@
 	import { Button } from '../ui/button/index.js';
 	import * as Card from '../ui/card/index.js';
 
-	let { ups, onchange }: { ups: UPSView; onchange: () => void } = $props();
+	let { ups, onchange }: { ups: UPSView; onchange?: () => void } = $props();
 
 	const view = $derived(upsState(ups.status));
 	const st = $derived(ups.status);
@@ -73,7 +73,7 @@
 					</ul>
 				</div>
 			{/if}
-			<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={onchange}>{t('upsChange')}</Button>
+			{#if onchange}<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={onchange}>{t('upsChange')}</Button>{/if}
 		</Card.Content>
 	</Card.Root>
 </article>

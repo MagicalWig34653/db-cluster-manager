@@ -11,7 +11,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 export function upsMock(method: string, path: string, body: any): Response | undefined {
 	const m = path.match(/^\/api\/v1\/ups(?:\/([^/]+))?$/);
 	if (!m) return undefined;
-	if (method === 'GET') return json(200, { items: servers });
+	if (method === 'GET') return json(200, { canCreate: true, items: servers });
 	if (m[1] === 'probe') return json(200, { encrypted: false, ups: [{ name: 'rack' }, { name: 'network' }] });
 	const at = servers.findIndex((s) => s.id === m[1]);
 	if (method === 'DELETE') {
@@ -27,6 +27,8 @@ export function upsMock(method: string, path: string, body: any): Response | und
 		username: body.username,
 		passwordSet: body.password ? true : at >= 0 && body.password !== '' && servers[at].passwordSet,
 		encrypted: false,
+		canUpdate: true,
+		canDelete: true,
 		ups: (body.ups as UPSDevice[]).map((d) => ({ ...d, status: { power: 'unknown', observedAt: new Date().toISOString(), ...readings[d.name] } as UPSServer['ups'][number]['status'] }))
 	};
 	if (at < 0) servers.push(server);
