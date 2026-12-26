@@ -12,7 +12,7 @@ func completion(shell string, out, stderr io.Writer) int {
 		fmt.Fprint(out, `# source <(cli completion bash)
 _cli_complete() {
  local cur="${COMP_WORDS[COMP_CWORD]}"
- local words="help version contexts login logout whoami clusters operations backups hosts services vuln plan completion"
+ local words="help version contexts login logout whoami clusters operations backups hosts services vuln plan mcp completion"
  case "${COMP_WORDS[1]}" in
  clusters) words="list get create plan delete approve" ;;
  operations) words="list watch abort approve" ;;
@@ -31,7 +31,7 @@ complete -F _cli_complete cli
 		fmt.Fprint(out, `#compdef cli
 _cli_complete() {
  local -a commands
- commands=(help version contexts login logout whoami clusters operations backups hosts services vuln plan completion)
+ commands=(help version contexts login logout whoami clusters operations backups hosts services vuln plan mcp completion)
  if (( CURRENT == 2 )); then _describe 'command' commands; return; fi
  case "$words[2]" in
  clusters) commands=(list get create plan delete approve) ;;
@@ -49,7 +49,7 @@ compdef _cli_complete cli
 `)
 	case "fish":
 		fmt.Fprint(out, `complete -c cli -f
-complete -c cli -n '__fish_use_subcommand' -a 'help version contexts login logout whoami clusters operations backups hosts services vuln plan completion'
+complete -c cli -n '__fish_use_subcommand' -a 'help version contexts login logout whoami clusters operations backups hosts services vuln plan mcp completion'
 complete -c cli -n '__fish_seen_subcommand_from contexts' -a 'list use set'
 complete -c cli -n '__fish_seen_subcommand_from clusters' -a 'list get create plan delete approve'
 complete -c cli -n '__fish_seen_subcommand_from operations' -a 'list watch abort approve'

@@ -34,6 +34,7 @@ hosts list
 services plan --file PATH|create --file PATH
 vuln findings list|approve PROPOSAL DIGEST
 plan export --file PATH [--format json|yaml]
+mcp    (Model Context Protocol server on stdio with the rights of the session)
 
 Login accepts an existing manager session token via stdin, environment or file.
 There is no general Bearer API token endpoint. No secret command-line flag exists.
@@ -431,6 +432,13 @@ func run(args []string, in io.Reader, out, stderr io.Writer, transport http.Roun
 	if !validToken(cl.token) {
 		fmt.Fprintln(stderr, "invalid session token")
 		return 2
+	}
+	if a[0] == "mcp" && len(a) == 1 {
+		if err := serveMCP(cl, in, out); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	}
 	method, path, body, raw, err := command(a)
 	if err != nil {

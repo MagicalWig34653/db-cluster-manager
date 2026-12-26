@@ -17,6 +17,7 @@
 	import PackageCheck from '@lucide/svelte/icons/package-check';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Settings from '@lucide/svelte/icons/settings';
+	import BatteryCharging from '@lucide/svelte/icons/battery-charging';
 	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
 	import type { MessageKey } from '../../i18n';
 
@@ -31,6 +32,7 @@
 		{ href: '/hosts', label: 'navHosts', icon: Server, available: true },
 		{ href: '/patch', label: 'navPatch', icon: PackageCheck, available: true, module: 'patch' },
 		{ href: '/image-updates', label: 'navImageUpdates', icon: RefreshCw, available: true, module: 'image-update' },
+		{ href: '/ups', label: 'navUps', icon: BatteryCharging, available: true },
 		{ href: '/engine-updates', label: 'engineTitle', icon: Server, available: true },
 		{ href: '/databases', label: 'navDatabases', icon: HardDrive, available: true },
 		{ href: '/services', label: 'navServices', icon: Layers, available: true },

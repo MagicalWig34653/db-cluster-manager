@@ -135,3 +135,16 @@ Planning decisions for the work cards (reason: smallest usable path, each step t
 - amd64 install smokes run on hosted CI runners; no owner server is needed for them.
 
 Open owner decisions: how an agent reaches a server (command shown in the UI, recommended, or SSH by the manager), and where the manager runs.
+
+## 2026-12-26: UPS devices through NUT (card AC8C82CB)
+
+- **Read-only by construction:** the client has no `SET`, `INSTCMD` or `FSD`. Reason: owner's approval covers reading only.
+- **MCP as `cli mcp`** (stdio, session of the CLI context, same REST API and therefore same rights). Reason: the product had no MCP server yet; this needs no new authentication. MCP tools take no password, so no secret passes through an assistant.
+- **Certificate pinned on first use** for `STARTTLS`; upsd certificates are usually self-signed.
+- **A stored password is reused only for the same address, port and user** and is sealed together with them, so neither an edit nor a concurrent edit can send it elsewhere.
+- **The password is sent only after `ACCESS-DENIED`** (security review): upsd reads without it, so a normal poll never puts it on the wire. Alternative: send at connect, as other NUT clients do.
+- **Another certificate needs an explicit yes** (security review). Re-entering the password or renaming a device keeps the remembered one, and accepting another one never takes the stored password along (MCP can set the flag but has no password). Remaining limit: the first contact cannot be verified.
+- **`ups_discover` returns no server descriptions**, so a NUT server cannot put instructions in front of an assistant.
+- **Own evaluator for the UPS rules**, polled every 5 s: the first power failure is told at once. "Power is back" waits for 60 s of stable power and counts short interruptions.
+- **Rights:** viewers and operators read, administrators manage.
+- "Access refused" can only appear on servers that restrict reading; upsd normally accepts any password for reading. The help page says so.

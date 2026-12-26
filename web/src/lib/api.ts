@@ -226,7 +226,18 @@ export const knownCodes = [
 	'cluster_exists',
 	'busy',
 	'approval_mismatch',
-	'not_leader'
+	'not_leader',
+	// refusals of a NUT server change (reason of a 409)
+	'plaintext_password',
+	'password_required',
+	'duplicate_server',
+	'unreachable',
+	'access',
+	'stale',
+	'missing',
+	'certificate',
+	'tls_refused',
+	'protocol'
 ] as const;
 export type KnownCode = (typeof knownCodes)[number];
 const isKnownCode = (v: unknown): v is KnownCode => isStr(v) && (knownCodes as readonly string[]).includes(v);
@@ -385,6 +396,37 @@ const listOf =
 	<T>(item: Guard<T>): Guard<{ items: T[] }> =>
 	(v): v is { items: T[] } =>
 		isObj(v) && Array.isArray(v.items) && v.items.every(item);
+
+export const upsProblems = ['waiting', 'unreachable', 'access', 'stale', 'missing', 'certificate', 'tls_refused', 'protocol'] as const;
+export type UPSProblem = (typeof upsProblems)[number];
+export const upsPowers = ['line', 'battery', 'unknown'] as const;
+export interface UPSDevice { name: string; label: string; servers: string[] }
+export interface UPSReading {
+	problem?: UPSProblem;
+	power: (typeof upsPowers)[number];
+	batteryLow?: boolean;
+	batteryReplace?: boolean;
+	charge?: number;
+	runtimeSeconds?: number;
+	load?: number;
+	observedAt?: string;
+}
+export type UPSView = UPSDevice & { status: UPSReading };
+export interface UPSServer { id: string; host: string; port: number; username?: string; passwordSet: boolean; encrypted: boolean; ups: UPSView[] }
+export interface UPSConnection { host: string; port: number; username?: string; password?: string; allowPlaintext?: boolean; trustNewCertificate?: boolean }
+export interface UPSServerInput extends UPSConnection { ups: UPSDevice[] }
+export interface UPSProbe { problem?: UPSProblem; encrypted: boolean; ups: { name: string; description?: string }[] }
+
+const isUPSView = (v: unknown): v is UPSView =>
+	isObj(v) && isStr(v.name) && isStr(v.label) && Array.isArray(v.servers) && v.servers.every(isStr) && isObj(v.status) &&
+	oneOf(upsPowers)(v.status.power) && (v.status.problem === undefined || oneOf(upsProblems)(v.status.problem)) &&
+	optNum(v.status.charge) && optNum(v.status.runtimeSeconds) && optNum(v.status.load);
+export const isUPSServer: Guard<UPSServer> = (v): v is UPSServer =>
+	isObj(v) && isStr(v.id) && isStr(v.host) && typeof v.port === 'number' && isBool(v.passwordSet) && isBool(v.encrypted) &&
+	Array.isArray(v.ups) && v.ups.every(isUPSView) && !('password' in v);
+const isUPSProbe: Guard<UPSProbe> = (v): v is UPSProbe =>
+	isObj(v) && isBool(v.encrypted) && (v.problem === undefined || oneOf(upsProblems)(v.problem)) &&
+	Array.isArray(v.ups) && v.ups.every((u) => isObj(u) && isStr(u.name) && optStr(u.description));
 
 export interface ModuleInfo {
 	id: string;
@@ -2050,6 +2092,8 @@ export function createClient(fetchFn: FetchFn) {
 			try {
 				const b: unknown = await res.json();
 				if (isObj(b) && isStr(b.error)) code = b.error;
+				// a conflict names its cause in "reason"
+				if (isObj(b) && isKnownCode(b.reason)) code = b.reason;
 				if (isObj(b)) leader = leaderHint(b.leader);
 			} catch {
 				// non-JSON error body: classify by status only
@@ -2119,6 +2163,11 @@ export function createClient(fetchFn: FetchFn) {
 		// --- Command and monitoring endpoints (api/openapi.yaml). 404/503
 		// without a coarse code are shown as "API not available".
 		hosts: () => items(call('GET', '/hosts', listOf(isHost))),
+		upsServers: () => items(call('GET', '/ups', listOf(isUPSServer))),
+		probeUPS: (input: UPSConnection & { id?: string }) => call('POST', '/ups/probe', isUPSProbe, input),
+		createUPS: (input: UPSServerInput) => call('POST', '/ups', isUPSServer, input),
+		updateUPS: (id: string, input: UPSServerInput) => call('PUT', `/ups/${encodeURIComponent(id)}`, isUPSServer, input),
+		deleteUPS: (id: string) => call('DELETE', `/ups/${encodeURIComponent(id)}`, (v): v is undefined => v === undefined),
 		createCluster: (req: CreateClusterRequest) => call('POST', '/clusters', isOperationRef, req),
 		replaceNode: (cluster: string, slot: string) =>
 			call(

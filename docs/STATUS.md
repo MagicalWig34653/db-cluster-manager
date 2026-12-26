@@ -1,8 +1,12 @@
 # Current status
 
-Updated: 2026-12-24.
+Updated: 2026-12-26.
 
 Start of a new session: read the summary below, then [the hand-off](handoffs/NEXT-SESSION.md) (lab rules, open owner decisions).
+
+## UPS devices through NUT (2026-12-26; real manager, simulated NUT server)
+
+Read-only NUT client (`internal/nut`), several servers and UPSes, sealed password, `STARTTLS` with certificate pinning, UI `/ups` with help page (de/en), four alert rules with flicker summary, `cli mcp`. Verified against upsd 2.8.1 with `dummy-ups` in containers (`tests/nut/run.sh`): mains, battery, low, replace, missing values, disconnected, stopped server, `STARTTLS`; and the whole flow with the real manager binary, a browser with a virtual passkey and `cli mcp` (`web/e2e-real/ups.spec.ts`). Not verified: a real UPS or appliance NUT server, restricted servers that refuse reading (fake only), several manager replicas, notification delivery by mail or webhook for these events. Observed outside this change: a manager without a Swarm fills the inbox with "no usable data" entries of the cluster rules, and the notification list is cramped at 390 px. See [the guide](guides/en/29-ups.md).
 
 ## HIG medium and minor findings (2026-12-25; mock backend, no VM or manager run)
 

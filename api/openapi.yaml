@@ -4013,6 +4013,87 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /ups:
+    get:
+      summary: List NUT servers and the last reading of their UPS devices
+      description: Needs ups read. Passwords are never returned.
+      responses:
+        '200':
+          description: Visible servers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/UPSServer' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Add a NUT server
+      description: Needs ups create. The manager only reads from the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UPSServerInput' }
+      responses:
+        '201':
+          description: Saved server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UPSServer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /ups/probe:
+    post:
+      summary: Ask a NUT server which UPS devices it offers, without saving
+      description: Needs ups create (and ups update to reuse a stored password). A password is sent only if the server asks for it, and only over TLS unless allowPlaintext is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UPSProbeInput' }
+      responses:
+        '200':
+          description: What the server answered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UPSProbe' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /ups/{id}:
+    put:
+      summary: Change a NUT server
+      description: Needs ups update. A stored password is not reused for another host, port or user name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UPSServerInput' }
+      responses:
+        '200':
+          description: Saved server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UPSServer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Remove a NUT server
+      description: Needs ups delete.
+      responses:
+        '204':
+          description: Removed
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
 security:
   - sessionCookie: []
 components:
@@ -4096,6 +4177,75 @@ components:
             properties:
               pendingPasskeyEnrollment: { type: boolean, enum: [true] }
   schemas:
+    UPSConnection:
+      type: object
+      required: [host, port]
+      properties:
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        username: { type: string }
+        password: { type: string, writeOnly: true, description: 'Omit to keep the stored password, empty to remove it' }
+        allowPlaintext: { type: boolean }
+        trustNewCertificate: { type: boolean, description: Accept another certificate than the one remembered for this address }
+    UPSDevice:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: Name on the NUT server }
+        label: { type: string }
+        servers: { type: array, items: { type: string } }
+    UPSServerInput:
+      allOf:
+        - { $ref: '#/components/schemas/UPSConnection' }
+        - type: object
+          properties:
+            ups: { type: array, items: { $ref: '#/components/schemas/UPSDevice' } }
+    UPSProbeInput:
+      allOf:
+        - { $ref: '#/components/schemas/UPSConnection' }
+        - type: object
+          properties:
+            id: { type: string }
+    UPSProbe:
+      type: object
+      properties:
+        problem: { type: string }
+        encrypted: { type: boolean }
+        ups:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              description: { type: string }
+    UPSReading:
+      type: object
+      properties:
+        problem: { type: string, enum: [waiting, unreachable, access, stale, missing, certificate, tls_refused, protocol] }
+        power: { type: string, enum: [line, battery, unknown] }
+        batteryLow: { type: boolean }
+        batteryReplace: { type: boolean }
+        charge: { type: number, description: Percent; absent when unknown }
+        runtimeSeconds: { type: number }
+        load: { type: number }
+        observedAt: { type: string, format: date-time }
+    UPSServer:
+      type: object
+      properties:
+        id: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        passwordSet: { type: boolean }
+        encrypted: { type: boolean }
+        ups:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/UPSDevice' }
+              - type: object
+                properties:
+                  status: { $ref: '#/components/schemas/UPSReading' }
     BootstrapOS:
       type: object
       properties:

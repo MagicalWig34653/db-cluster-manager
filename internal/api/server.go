@@ -87,6 +87,8 @@ type Config struct {
 	ImageUpdates ImageUpdates
 	// HostSources manages restic host filesystem sources; nil answers 503.
 	HostSources HostSources
+	// UPS manages NUT servers (read-only reading of UPS); nil answers 503.
+	UPS UPSServers
 	// Kubernetes backs the metadata-only W10 registration; nil answers 503.
 	Kubernetes KubernetesRegistrations
 	// Provisioning backs SSH provisioning (credentials are write-only); nil
@@ -205,7 +207,7 @@ type server struct {
 // endpoints is the route table. It is safe to call on a nil server: method
 // values are only bound, not invoked.
 func (s *server) endpoints() []endpoint {
-	return slices.Concat(s.coreEndpoints(), s.vulnEndpoints(), s.moduleEndpoints(), s.patchEndpoints(), s.imageUpdateEndpoints(), s.kubernetesEndpoints(), s.provisioningEndpoints(), s.hostSourceEndpoints(), s.bootstrapEndpoints())
+	return slices.Concat(s.coreEndpoints(), s.vulnEndpoints(), s.moduleEndpoints(), s.patchEndpoints(), s.imageUpdateEndpoints(), s.kubernetesEndpoints(), s.provisioningEndpoints(), s.hostSourceEndpoints(), s.bootstrapEndpoints(), s.upsEndpoints())
 }
 
 func (s *server) coreEndpoints() []endpoint {
@@ -770,5 +772,8 @@ func (s *server) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 // conflictReasonError is a 409 conflict with a fixed, redacted machine
 // readable reason (for example an install preflight refusal).
 type conflictReasonError struct{ reason string }
+
+// ConflictReason is a 409 refusal with a fixed, machine-readable reason.
+func ConflictReason(reason string) error { return &conflictReasonError{reason: reason} }
 
 func (e *conflictReasonError) Error() string { return "api: conflict: " + e.reason }

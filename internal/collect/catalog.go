@@ -88,6 +88,13 @@ const (
 	MProxyNodeDraining       = "dcm_proxy_node_draining_connections"
 	MBackupAgeRatio          = "dcm_backup_age_ratio"
 	MCertExpirySeconds       = "dcm_certificate_expiry_seconds"
+	MUPSUp                   = "dcm_ups_up"
+	MUPSOnBattery            = "dcm_ups_on_battery"
+	MUPSBatteryLow           = "dcm_ups_battery_low"
+	MUPSBatteryReplace       = "dcm_ups_battery_replace"
+	MUPSCharge               = "dcm_ups_battery_charge_percent"
+	MUPSRuntime              = "dcm_ups_runtime_seconds"
+	MUPSLoad                 = "dcm_ups_load_percent"
 	MCollectDuration         = "dcm_collector_duration_seconds"
 	MCollectSamples          = "dcm_collector_samples"
 	MCollectErrors           = "dcm_collector_errors_total"
@@ -102,6 +109,7 @@ const (
 	srcDocker = "Docker stats"
 	srcProxy  = "proxy /status"
 	srcSched  = "scheduler"
+	srcNUT    = "NUT server (LIST VAR)"
 )
 
 // Catalog is the documented metric catalog. Metrics marked "external" are
@@ -163,6 +171,14 @@ var Catalog = []Def{
 
 	{MBackupAgeRatio, Gauge, "ratio", "Age of the newest successful backup divided by the policy's maximum age (external: not emitted yet).", "external"},
 	{MCertExpirySeconds, Gauge, "seconds", "Seconds until the certificate expires (external: not emitted yet).", "external"},
+
+	{MUPSUp, Gauge, "bool", "1 if the last reading of the UPS succeeded, else 0. Label: ups.", srcNUT},
+	{MUPSOnBattery, Gauge, "bool", "1 while the UPS runs on battery (ups.status OB); omitted when unknown.", srcNUT},
+	{MUPSBatteryLow, Gauge, "bool", "1 if ups.status has LB; omitted when unknown.", srcNUT},
+	{MUPSBatteryReplace, Gauge, "bool", "1 if ups.status has RB; omitted when unknown.", srcNUT},
+	{MUPSCharge, Gauge, "percent", "battery.charge.", srcNUT},
+	{MUPSRuntime, Gauge, "seconds", "battery.runtime.", srcNUT},
+	{MUPSLoad, Gauge, "percent", "ups.load.", srcNUT},
 
 	{MCollectDuration, Gauge, "seconds", "Duration of the last run of the collector.", srcSched},
 	{MCollectSamples, Gauge, "samples", "Samples produced by the last run.", srcSched},

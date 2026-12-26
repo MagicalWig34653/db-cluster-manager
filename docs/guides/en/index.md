@@ -59,3 +59,4 @@ Reading order for a first test: 1, 2, 3, then 10 before trusting anything.
 - [26 — Image composer (fakes and mock only)](26-image-composer.md)
 - [27 — Fresh-server bootstrap (simulation only)](27-fresh-server-bootstrap.md)
 - [28 — Optional modules (fakes only)](28-modules.md)
+- [29 — UPS devices through NUT (simulated NUT server)](29-ups.md)

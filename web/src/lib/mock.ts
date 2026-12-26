@@ -1,3 +1,4 @@
+import { upsMock } from './mock-ups';
 import { mockServicePlan as servicePlan, mockUpdatePlan } from './mock-services';
 import type { ServiceInput } from './api';
 // Development-only fixture server, loaded by api.ts only when
@@ -487,7 +488,7 @@ export const mockFetch: typeof fetch = async (input, init) => {
 	const override = (globalThis as any).__mockOverrides?.[`${method} ${url.pathname}`] as { status: number; body: unknown; hold?: boolean } | undefined;
 	if (override?.hold) return new Promise<Response>(() => {});
 	if (override) return json(override.status, override.body);
-	const platform = bootstrapMock(method, url.pathname, parsed) ?? provisionMock(method, url.pathname, parsed) ?? platformMock(method, url.pathname, url.searchParams, parsed) ?? composerMock(method, url.pathname, parsed) ?? vulnMock(method, url.pathname, parsed) ?? kubernetesMock(method, url.pathname, parsed) ?? modulesMock(method, url.pathname, parsed) ?? patchMock(method, url.pathname, parsed) ?? imageUpdateMock(method, url.pathname, parsed) ?? resticMock(method, url.pathname, parsed);
+	const platform = upsMock(method, url.pathname, parsed) ?? bootstrapMock(method, url.pathname, parsed) ?? provisionMock(method, url.pathname, parsed) ?? platformMock(method, url.pathname, url.searchParams, parsed) ?? composerMock(method, url.pathname, parsed) ?? vulnMock(method, url.pathname, parsed) ?? kubernetesMock(method, url.pathname, parsed) ?? modulesMock(method, url.pathname, parsed) ?? patchMock(method, url.pathname, parsed) ?? imageUpdateMock(method, url.pathname, parsed) ?? resticMock(method, url.pathname, parsed);
 	if (platform) return platform;
 	if (method === 'POST') {
 		if (url.pathname === '/api/v1/auth/logout') return new Response(null, { status: 204 });

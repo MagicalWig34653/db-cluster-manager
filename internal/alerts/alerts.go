@@ -80,6 +80,16 @@ type Rule struct {
 	For      time.Duration
 	Severity notify.Severity
 	Cooldown time.Duration
+	// Hold keeps a firing instance firing until the condition stayed false
+	// this long, so a flickering signal is reported once; the resolve event
+	// says how often it was interrupted (0 resolves at once).
+	Hold time.Duration
+	// Quiet suppresses the alert.unknown event: for signals that legitimately
+	// do not exist, another rule reports the loss.
+	Quiet bool
+	// Resolved, if set, makes the messages read "<subject>: <text>": Summary
+	// while firing and Resolved when it cleared.
+	Resolved string
 }
 
 // Validate checks the rule.
@@ -97,7 +107,7 @@ func (r Rule) Validate() error {
 			return bad("unsupported function %q", r.Func)
 		}
 	}
-	if r.Window < 0 || r.For < 0 || r.Cooldown < 0 {
+	if r.Window < 0 || r.For < 0 || r.Cooldown < 0 || r.Hold < 0 {
 		return bad("negative duration")
 	}
 	if !r.Absent {

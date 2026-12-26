@@ -44,7 +44,17 @@ const codeKeys: Record<KnownCode, MessageKey> = {
 	cluster_exists: 'codeClusterExists',
 	busy: 'codeBusy',
 	approval_mismatch: 'codeApprovalMismatch',
-	not_leader: 'codeNotLeader'
+	not_leader: 'codeNotLeader',
+	plaintext_password: 'upsValConsent',
+	password_required: 'upsPasswordAgain',
+	duplicate_server: 'upsDuplicate',
+	unreachable: 'upsUnreachableDo',
+	access: 'upsAccessDo',
+	stale: 'upsStaleDo',
+	missing: 'upsMissingDo',
+	certificate: 'upsCertificateDo',
+	tls_refused: 'upsTlsRefusedDo',
+	protocol: 'upsProtocolDo'
 };
 
 /**

@@ -76,6 +76,10 @@ type MonitoringConfig struct {
 	// Channels adds delivery channels besides "ui" and those configured in
 	// the settings (a channel with the same name wins over settings).
 	Channels []notify.Channel
+	// UPS is polled every UPSInterval (default 5s) by the leader and feeds
+	// the alert rules whose ID starts with "ups-"; nil disables both.
+	UPS         *UPSService
+	UPSInterval time.Duration
 	// ReadSecret reads secret files (default os.ReadFile).
 	ReadSecret func(path string) ([]byte, error)
 	// Keys unseals notification secrets stored through the API
@@ -104,6 +108,7 @@ type monRun struct {
 	store *metrics.Store
 	sched *collect.Scheduler
 	eval  *alerts.Evaluator
+	ups   *alerts.Evaluator
 	disp  *notify.Dispatcher
 }
 
@@ -135,6 +140,12 @@ func NewMonitoring(svc *Service, cfg MonitoringConfig) (*Monitoring, error) {
 	}
 	if cfg.RetryInterval <= 0 {
 		cfg.RetryInterval = 10 * time.Second
+	}
+	if cfg.UPSInterval <= 0 {
+		cfg.UPSInterval = 5 * time.Second
+	}
+	if cfg.UPS != nil && cfg.UPS.Svc == nil {
+		cfg.UPS.Svc = svc
 	}
 	if cfg.InboxSize <= 0 {
 		cfg.InboxSize = 500
@@ -311,21 +322,40 @@ func (m *Monitoring) build(ctx context.Context) (*monRun, context.Context, conte
 	if err != nil {
 		return fail(err)
 	}
-	eval, err := alerts.New(alerts.Config{
-		Rules:      alerts.Without(m.cfg.Rules, set.DisabledRules...),
+	// UPS rules have their own evaluator: it runs right after every UPS
+	// poll, so a power failure does not wait for the general interval.
+	var upsRules, otherRules []alerts.Rule
+	for _, r := range alerts.Without(m.cfg.Rules, set.DisabledRules...) {
+		if strings.HasPrefix(r.ID, "ups-") {
+			upsRules = append(upsRules, r)
+		} else {
+			otherRules = append(otherRules, r)
+		}
+	}
+	evalConfig := alerts.Config{
+		Rules:      otherRules,
 		Querier:    store,
 		Authorizer: collect.SeriesAuthorizer(m.cfg.Checker, collect.SystemSubject),
 		Now:        m.cfg.Now,
-	})
+	}
+	eval, err := alerts.New(evalConfig)
 	if err != nil {
 		return fail(err)
+	}
+	var upsEval *alerts.Evaluator
+	if m.cfg.UPS != nil {
+		evalConfig.Rules = upsRules
+		evalConfig.Subject = func(l map[string]string) string { return m.cfg.UPS.Label(l["ups"]) }
+		if upsEval, err = alerts.New(evalConfig); err != nil {
+			return fail(err)
+		}
 	}
 	disp, err := m.dispatcher(set)
 	if err != nil {
 		return fail(err)
 	}
 	rctx, cancel := context.WithCancel(ctx)
-	return &monRun{store: store, sched: sched, eval: eval, disp: disp}, rctx, cancel, nil
+	return &monRun{store: store, sched: sched, eval: eval, ups: upsEval, disp: disp}, rctx, cancel, nil
 }
 
 // dispatcher wires the channels from the settings. A channel that cannot be
@@ -472,6 +502,9 @@ func (m *Monitoring) operate(ctx context.Context, run *monRun, rctx context.Cont
 		}
 		run.disp.Escalate(rctx)
 	})
+	if run.ups != nil {
+		loop(m.cfg.UPSInterval, func() { m.pollUPS(rctx, run) })
+	}
 	loop(m.cfg.MaintainInterval, func() {
 		if err := run.store.Maintain(rctx); err != nil && rctx.Err() == nil {
 			m.log.Warn("manager: metric store maintenance", "err", err)
@@ -492,6 +525,27 @@ func (m *Monitoring) operate(ctx context.Context, run *monRun, rctx context.Cont
 		m.log.Warn("manager: metric store close", "err", err)
 	}
 	return reload
+}
+
+// pollUPS reads the UPS devices, stores the samples and evaluates their rules.
+func (m *Monitoring) pollUPS(ctx context.Context, run *monRun) {
+	entries, known := m.cfg.UPS.Poll(ctx, m.cfg.Now())
+	if known == nil || ctx.Err() != nil {
+		return
+	}
+	if len(entries) > 0 {
+		if _, err := run.store.Append(entries); err != nil {
+			m.log.Warn("manager: UPS samples not stored", "err", err)
+		}
+	}
+	run.ups.Retain("ups", func(k string) bool { return known[k] })
+	events, err := run.ups.Evaluate(ctx)
+	if err != nil && ctx.Err() == nil {
+		m.log.Warn("manager: UPS alert evaluation", "err", err)
+	}
+	for _, e := range events {
+		run.disp.Handle(ctx, e)
+	}
 }
 
 // clusterTargets derives the Galera targets from the replicated cluster
