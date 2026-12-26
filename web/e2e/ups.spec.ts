@@ -142,6 +142,15 @@ for (const theme of themes) {
 				await expect.poll(async () => (await calls(page)).filter((c) => c.method === 'PUT').map((c) => c.body.trustNewCertificate)).toEqual([true]);
 			});
 
+			test('a server that stopped offering encryption can be accepted', async ({ page }) => {
+				await open(page, '/ups', theme, 'en', answer(device('a', 'Server rack', { problem: 'tls_refused' })));
+				await page.getByRole('article', { name: 'Server rack' }).getByRole('button', { name: 'Change' }).click();
+				await page.getByRole('checkbox', { name: /no longer encrypts/ }).check();
+				await shot(page, `ups-no-encryption-${tag}`);
+				await page.getByRole('button', { name: 'Save' }).click();
+				await expect.poll(async () => (await calls(page)).filter((c) => c.method === 'PUT').map((c) => c.body.trustNewCertificate)).toEqual([true]);
+			});
+
 			test('power failure, weak and defective battery, unknown values', async ({ page }) => {
 				await open(
 					page,

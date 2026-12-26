@@ -143,7 +143,7 @@ Open owner decisions: how an agent reaches a server (command shown in the UI, re
 - **Certificate pinned on first use** for `STARTTLS`; upsd certificates are usually self-signed.
 - **A stored password is reused only for the same address, port and user** and is sealed together with them, so neither an edit nor a concurrent edit can send it elsewhere.
 - **The password is sent only after `ACCESS-DENIED`** (security review): upsd reads without it, so a normal poll never puts it on the wire. Alternative: send at connect, as other NUT clients do.
-- **Another certificate needs an explicit yes** (security review). Re-entering the password or renaming a device keeps the remembered one. Remaining limit: the first contact cannot be verified.
+- **Another certificate needs an explicit yes** (security review). Re-entering the password or renaming a device keeps the remembered one, and accepting another one never takes the stored password along (MCP can set the flag but has no password). Remaining limit: the first contact cannot be verified.
 - **`ups_discover` returns no server descriptions**, so a NUT server cannot put instructions in front of an assistant.
 - **Own evaluator for the UPS rules**, polled every 5 s: the first power failure is told at once. "Power is back" waits for 60 s of stable power and counts short interruptions.
 - **Rights:** viewers and operators read, administrators manage.

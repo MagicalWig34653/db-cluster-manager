@@ -199,7 +199,8 @@ func (u *UPSService) connection(c api.UPSConnection, prev *upsServerRecord) (o n
 	case c.Password != nil:
 		o.Password = *c.Password
 	case prev != nil && prev.PasswordSet:
-		if prev.Host != c.Host || prev.Port != c.Port || prev.Username != c.Username {
+		// Another certificate never gets the stored password: it is typed again.
+		if prev.Host != c.Host || prev.Port != c.Port || prev.Username != c.Username || c.TrustNewCertificate {
 			return o, false, api.ConflictReason(api.ReasonUPSPasswordRequired)
 		}
 		if o.Password, err = u.password(*prev); err != nil {

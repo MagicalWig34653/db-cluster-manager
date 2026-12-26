@@ -282,6 +282,36 @@ func TestUPSRenameKeepsTheRememberedCertificate(t *testing.T) {
 	}
 }
 
+// Accepting another certificate must not hand it the stored password: MCP can
+// set the flag but has no password.
+func TestUPSNewCertificateNeverGetsTheStoredPassword(t *testing.T) {
+	u, _ := upsService(t)
+	ctx := context.Background()
+	f := nuttest.New(t)
+	f.Set("a", "OL")
+	f.NewCertificate(t)
+	pw := "stored-password"
+	in := input(f, "a")
+	in.Password = &pw
+	srv, err := u.Create(ctx, upsActor, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.NewCertificate(t)
+	f.Restrict()
+	before := len(f.Commands())
+	in.Password, in.TrustNewCertificate = nil, true
+	_, err = u.Update(ctx, upsActor, srv.ID, in)
+	reason(t, err, api.ReasonUPSPasswordRequired)
+	_, err = u.Probe(ctx, upsActor, api.UPSProbeInput{ID: srv.ID, UPSConnection: in.UPSConnection})
+	reason(t, err, api.ReasonUPSPasswordRequired)
+	for _, c := range f.Commands()[before:] {
+		if strings.HasPrefix(c, "PASSWORD") {
+			t.Fatal("stored password offered to another certificate")
+		}
+	}
+}
+
 // Record and secret are separate documents: the password must not follow a
 // record that points elsewhere.
 func TestUPSStoredPasswordIsBoundToItsAddress(t *testing.T) {

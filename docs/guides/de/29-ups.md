@@ -20,7 +20,7 @@ Beides ist freiwillig. Die meisten NUT-Server lassen jeden lesen und prüfen bei
 
 - Das Passwort wird nur gesendet, wenn der Server ohne es das Ablesen verweigert.
 - Das Passwort wird mit dem Datenschlüssel des Managers verschlüsselt gespeichert. Es wird nie von der API geliefert, in der Oberfläche gezeigt, protokolliert oder über MCP weitergegeben.
-- Bietet der Server `STARTTLS` an, nutzt der Manager es und merkt sich das Zertifikat vom Speichern. Ein anderes Zertifikat oder ein Server ohne Verschlüsselung beendet das Ablesen. Ein neues Zertifikat gilt erst, wenn du es unter „Ändern“ ausdrücklich bestätigst. Beim allerersten Speichern kann der Manager das Zertifikat nicht prüfen: Wer in diesem Moment im Netz dazwischensitzt, wird als Server angenommen.
+- Bietet der Server `STARTTLS` an, nutzt der Manager es und merkt sich das Zertifikat vom Speichern. Ein anderes Zertifikat oder ein Server ohne Verschlüsselung beendet das Ablesen. Ein neues Zertifikat (oder der Wegfall der Verschlüsselung) gilt erst, wenn du es unter „Ändern“ ausdrücklich bestätigst; ein gespeichertes Passwort muss dabei neu eingegeben werden. Beim allerersten Speichern kann der Manager das Zertifikat nicht prüfen: Wer in diesem Moment im Netz dazwischensitzt, wird als Server angenommen.
 - Ohne Verschlüsselung fragt die Oberfläche, bevor ein Passwort gespeichert wird.
 - Ein gespeichertes Passwort wird nur für dieselbe Adresse, denselben Port und Benutzer verwendet.
 

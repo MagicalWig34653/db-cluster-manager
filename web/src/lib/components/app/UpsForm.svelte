@@ -27,10 +27,14 @@
 	let forget = $state(false);
 	// Consent and "encrypted" hold for exactly what they were given for.
 	let consentFor = $state('');
-	let encryptedFor = $state(start?.encrypted ? `${start.host}:${start.port}` : '');
+	const changed = (p: string) => start?.ups.some((u) => u.status.problem === p) ?? false;
+	// svelte-ignore state_referenced_locally
+	const plain = changed('tls_refused');
+	// svelte-ignore state_referenced_locally
+	let encryptedFor = $state(start?.encrypted && !plain ? `${start.host}:${start.port}` : '');
 	let trust = $state(false);
 	// svelte-ignore state_referenced_locally
-	let certificateChanged = $state(start?.ups.some((u) => u.status.problem === 'certificate') ?? false);
+	let certificateChanged = $state(changed('certificate') || plain);
 	let step = $state<'address' | 'select'>(start ? 'select' : 'address');
 	// svelte-ignore state_referenced_locally
 	let rows = $state<DeviceChoice[]>(start ? deviceChoices(start.ups, [], hosts) : []);
@@ -155,7 +159,7 @@
 	{/if}
 	{#if certificateChanged}
 		<div class="rounded-lg border p-3 text-sm">
-			<label class="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" class={checkClass} bind:checked={trust} />{t('upsTrustCertificate')}</label>
+			<label class="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" class={checkClass} bind:checked={trust} />{t(plain ? 'upsTrustPlain' : 'upsTrustCertificate')}</label>
 		</div>
 	{/if}
 {/snippet}

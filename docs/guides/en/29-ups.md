@@ -20,7 +20,7 @@ Both are optional. Most NUT servers let anyone read and check no password for re
 
 - The password is only sent if the server refuses to be read without it.
 - The password is stored sealed with the manager's data key. It is never returned by the API, shown in the interface, logged or passed through MCP.
-- If the server offers `STARTTLS`, the manager uses it and pins the certificate it saw when the server was saved. A different certificate, or a server that stops offering encryption, stops the reading. A new certificate counts only after you confirm it under "Change". At the very first save the manager cannot verify the certificate: whoever sits between it and the server at that moment is taken for the server.
+- If the server offers `STARTTLS`, the manager uses it and pins the certificate it saw when the server was saved. A different certificate, or a server that stops offering encryption, stops the reading. A new certificate (or the loss of encryption) counts only after you confirm it under "Change"; a stored password has to be entered again then. At the very first save the manager cannot verify the certificate: whoever sits between it and the server at that moment is taken for the server.
 - Without encryption the interface asks for consent before a password is saved.
 - A stored password is reused only for the same address, port and user name.
 
