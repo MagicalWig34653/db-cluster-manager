@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { managerText } from '../../../lib/manager-text';
 	import { plainKinds } from '../../../lib/names';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
@@ -52,7 +53,7 @@
 									<Status kind="severity" value={n.severity} />
 									{#if !n.read}<span class="rounded bg-primary px-1.5 text-xs text-primary-foreground">{t('unread')}</span>{/if}
 								</p>
-								<p class="text-sm">{plainKinds(n.message, t)}</p>
+								<p class="text-sm">{plainKinds(managerText(n.message, t), t)}</p>
 								<p class="text-xs text-muted-foreground">{dateTime(n.time, locale.value)}{n.cluster ? ` · ${n.cluster}` : ''}{n.acknowledged ? ` · ${t('acknowledged')}` : ''}</p>
 							</div>
 							<div class="flex gap-1">

@@ -5,6 +5,20 @@ import type { MessageKey, Params } from './i18n';
 type Translate = (key: MessageKey, params?: Params) => string;
 
 const rules: [RegExp, MessageKey][] = [
+	// internal/alerts/defaults.go, internal/manager/ups.go
+	[/^(?<name>.+): Power failure, running on battery \(after (?<count>\d+) more short interruptions\)$/, 'mtUpsOutageAgain'],
+	[/^(?<name>.+): Power failure, running on battery$/, 'mtUpsOutage'],
+	[/^(?<name>.+): Power is back \(after (?<count>\d+) more short interruptions\)$/, 'mtUpsBackAgain'],
+	[/^(?<name>.+): Power is back$/, 'mtUpsBack'],
+	[/^(?<name>.+): UPS battery is low$/, 'mtUpsLow'],
+	[/^(?<name>.+): UPS battery is no longer low$/, 'mtUpsLowOk'],
+	[/^(?<name>.+): UPS battery needs to be replaced$/, 'mtUpsReplace'],
+	[/^(?<name>.+): UPS battery no longer reports a defect$/, 'mtUpsReplaceOk'],
+	[/^(?<name>.+): UPS cannot be reached$/, 'mtUpsGone'],
+	[/^(?<name>.+): UPS can be reached again$/, 'mtUpsGoneOk'],
+	[/^(?<actor>\S+) added the NUT server (?<host>\S+)$/, 'mtUpsAdded'],
+	[/^(?<actor>\S+) changed the NUT server (?<host>\S+)$/, 'mtUpsChanged'],
+	[/^(?<actor>\S+) removed the NUT server (?<host>\S+)$/, 'mtUpsRemoved'],
 	// internal/manager/drift.go
 	[/^no service of this node exists in the Swarm$/, 'mtDriftMissing'],
 	[/^find out why the service disappeared;/, 'mtDriftMissingDo'],
