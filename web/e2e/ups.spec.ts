@@ -134,14 +134,14 @@ for (const theme of themes) {
 			});
 
 			test('another certificate is only accepted on an explicit yes', async ({ page }) => {
-				await open(page, '/ups', theme, 'en', answer(device('a', 'Server rack', { problem: 'certificate' })));
-				await page.getByRole('article', { name: 'Server rack' }).getByRole('button', { name: 'Change' }).click();
-				const trust = page.getByRole('checkbox', { name: /new certificate/ });
+				await open(page, '/ups', theme, 'de', answer(device('a', 'Serverschrank', { problem: 'certificate' })));
+				await page.getByRole('article', { name: 'Serverschrank' }).getByRole('button', { name: 'Ändern' }).click();
+				const trust = page.getByRole('checkbox', { name: /neuen Zertifikat/ });
 				await expect(trust).not.toBeChecked();
 				await trust.check();
 				await noSideScroll(page);
-				await shot(page, `ups-certificate-${tag}`);
-				await page.getByRole('button', { name: 'Save' }).click();
+				await shot(page, `ups-certificate-de-${tag}`);
+				await page.getByRole('button', { name: 'Speichern' }).click();
 				await expect.poll(async () => (await calls(page)).filter((c) => c.method === 'PUT').map((c) => c.body.trustNewCertificate)).toEqual([true]);
 			});
 
@@ -230,25 +230,25 @@ for (const theme of themes) {
 					page,
 					'/ups',
 					theme,
-					'en',
+					'de',
 					answer(
-						device('a', 'Server rack', { problem: 'unreachable' }, ['mock-host-1']),
-						device('b', 'Network', { problem: 'access' }),
-						device('c', 'Office', { problem: 'stale' }),
-						device('d', 'Attic', { problem: 'missing' }),
-						device('e', 'Cellar', { problem: 'certificate' }),
+						device('a', 'Serverschrank', { problem: 'unreachable' }, ['mock-host-1']),
+						device('b', 'Netzwerk', { problem: 'access' }),
+						device('c', 'Büro', { problem: 'stale' }),
+						device('d', 'Dachboden', { problem: 'missing' }),
+						device('e', 'Keller', { problem: 'certificate' }),
 						device('f', 'Garage', { problem: 'waiting' })
 					)
 				);
-				await expect(page.getByRole('article', { name: 'Server rack' })).toContainText('Not reachable');
-				await expect(page.getByRole('article', { name: 'Network' })).toContainText('Access refused');
-				await expect(page.getByRole('article', { name: 'Office' })).toContainText('No current values');
-				await expect(page.getByRole('article', { name: 'Attic' })).toContainText('Not found');
-				await expect(page.getByRole('article', { name: 'Cellar' })).toContainText('Certificate changed');
-				await expect(page.getByRole('article', { name: 'Garage' })).toContainText('Being read');
-				await expect(page.getByRole('article', { name: 'Server rack' })).not.toContainText('%');
+				await expect(page.getByRole('article', { name: 'Serverschrank' })).toContainText('Nicht erreichbar');
+				await expect(page.getByRole('article', { name: 'Netzwerk' })).toContainText('Zugang falsch');
+				await expect(page.getByRole('article', { name: 'Büro' })).toContainText('Keine aktuellen Werte');
+				await expect(page.getByRole('article', { name: 'Dachboden' })).toContainText('Nicht gefunden');
+				await expect(page.getByRole('article', { name: 'Keller' })).toContainText('Zertifikat geändert');
+				await expect(page.getByRole('article', { name: 'Garage' })).toContainText('Wird abgelesen');
+				await expect(page.getByRole('article', { name: 'Serverschrank' })).not.toContainText('%');
 				await noSideScroll(page);
-				await shot(page, `ups-problems-${tag}`);
+				await shot(page, `ups-problems-de-${tag}`);
 			});
 
 			test('a search that fails, a missing right and a list that cannot be loaded', async ({ page }) => {
@@ -263,10 +263,13 @@ for (const theme of themes) {
 				await expect(page.getByRole('alert')).toContainText(/permission|not allowed/i);
 				await shot(page, `ups-forbidden-${tag}`);
 
-				await page.addInitScript(() => ((globalThis as any).__mockOverrides = { 'GET /api/v1/ups': { status: 500, body: { error: 'internal' } } }));
+				await page.addInitScript(() => {
+					localStorage.setItem('locale', 'de');
+					(globalThis as any).__mockOverrides = { 'GET /api/v1/ups': { status: 500, body: { error: 'internal' } } };
+				});
 				await page.reload();
 				await expect(page.getByRole('alert')).toBeVisible();
-				await shot(page, `ups-load-error-${tag}`);
+				await shot(page, `ups-load-error-de-${tag}`);
 			});
 
 			test('German texts and the help page', async ({ page }) => {

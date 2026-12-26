@@ -162,8 +162,8 @@ var mcpRefusals = map[string]string{
 	"plaintext_password": "the server offers no encryption; the user has to agree in the web interface",
 	"unreachable":        "the NUT server does not answer",
 	"access":             "the NUT server refuses reading; user and password are entered in the web interface",
-	"certificate":        "the server shows another certificate than before",
-	"tls_refused":        "the server no longer offers encryption",
+	"certificate":        "the server shows another certificate than before; the user has to confirm it in the web interface (Change)",
+	"tls_refused":        "the server no longer offers encryption; the user has to confirm that in the web interface (Change)",
 	"protocol":           "the answer of the server is not understood; is it a NUT server?",
 }
 
