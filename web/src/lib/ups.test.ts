@@ -28,6 +28,8 @@ describe('UPS view', () => {
 		expect(upsSummary([server(line(100), line(97))])).toEqual({ key: 'upsSumOkFull' });
 		expect(upsSummary([server(line(100), line(30))])).toEqual({ key: 'upsSumOkCharge', params: { charge: '30' } });
 		expect(upsSummary([server(line(100), line())])).toEqual({ key: 'upsSumOk' });
+		// One UPS has a level, not a minimum.
+		expect(upsSummary([server(line(30))])).toEqual({ key: 'upsSumOkLevel', params: { charge: '30' } });
 		const on = (servers: string[]) => ({ ...view({ power: 'battery', runtimeSeconds: 600 }), servers });
 		expect(upsAffected([server(on(['db1', 'Router']), on(['db1']), { ...line(100), servers: ['db2'] })])).toEqual(['db1', 'Router']);
 	});

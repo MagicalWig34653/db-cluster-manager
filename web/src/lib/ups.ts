@@ -52,7 +52,7 @@ export function upsSummary(servers: UPSServer[]): { key: MessageKey; params?: Re
 		const charges = all.flatMap((u) => (u.status.charge === undefined ? [] : [u.status.charge]));
 		if (charges.length < all.length) return { key: 'upsSumOk' };
 		const lowest = Math.round(Math.min(...charges));
-		return lowest >= 95 ? { key: 'upsSumOkFull' } : { key: 'upsSumOkCharge', params: { charge: String(lowest) } };
+		return lowest >= 95 ? { key: 'upsSumOkFull' } : { key: all.length === 1 ? 'upsSumOkLevel' : 'upsSumOkCharge', params: { charge: String(lowest) } };
 	}
 	return { key: 'upsSumUnknown' };
 }
