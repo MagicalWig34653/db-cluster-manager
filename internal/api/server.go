@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/modules"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/passkey"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/recovery"
@@ -729,6 +730,8 @@ func (s *server) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	switch {
 	case errors.As(err, &cr):
 		writeJSON(w, http.StatusConflict, ErrorBody{Error: errConflict, Reason: cr.reason})
+	case errors.Is(err, backup.ErrNoOrigin):
+		writeJSON(w, http.StatusConflict, ErrorBody{Error: errConflict, Reason: "backup_no_origin"})
 	case errors.As(err, &denied) && denied.Decision.Reason == authz.ReasonAuditUnavailable:
 		writeError(w, http.StatusServiceUnavailable, errUnavailable)
 	case errors.Is(err, authz.ErrDenied):

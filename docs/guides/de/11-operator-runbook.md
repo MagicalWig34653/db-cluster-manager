@@ -26,6 +26,13 @@ Testen Sie die Wiederherstellung auf einem Übungsrechner, bevor Sie sie brauche
 
 Seit es Zustand gibt, wurde kein Upgrade durchgeführt, und eine Schema-Migrationsrichtlinie ist nicht dokumentiert [Ungetestet].
 
+**Update auf eine Version mit Herkunftsnachweis für Sicherungen ([ADR 0033](../../decisions/0033-backup-origin.md)): Ohne `origin_key` läuft nach dem Update keine Sicherung, und Sicherungen von vor dem Update werden nicht mehr angenommen** (weder für Wiederherstellung und Prüf-Wiederherstellung noch für Kopien oder `metastore-import`; einen Freigabeweg gibt es nicht). Sind Sicherungen eingerichtet, gehört zum Update:
+
+- `manager backup-origin-key -recovery-key-file <Datei>` gibt den Schlüssel aus (geheim). Mit dem Container-Image: `docker run --rm --user "$(id -u):$(id -g)" -v /sicher/recovery.key:/recovery.key:ro <neues Manager-Image> backup-origin-key -recovery-key-file /recovery.key`.
+- Den Wert als `"origin_key"` in **jede** Backend-Konfiguration eintragen: Hauptziel des Managers, jedes Ziel aus `manager.backup.targets` und die Secrets der Backup-Jobs (`settings.backup.backendSecret`, `targetSecrets`). Swarm-Secrets sind unveränderlich: unter neuem Namen anlegen, den Namen in `settings.backup` (`manager.json`) und in `DBCM_BACKEND_SECRET` eintragen, neue `DBCM_CONFIG_NAME` wählen.
+- `settings.backup.jobImage` auf das Job-Image derselben Version setzen; ein älteres lehnt eine Konfiguration mit `origin_key` ab.
+- Nach dem Update für jeden Cluster eine neue Sicherung starten (und eine Manager-Metadaten-Sicherung, falls genutzt) und den Erfolg prüfen. Vorher gibt es keine wiederherstellbare Sicherung.
+
 1. Release-Hinweise und [Bekannte Grenzen](10-known-limits.md) lesen. Zuerst die Sicherung aus Abschnitt 1 anlegen.
 2. Kompatibilitätsmatrix gegen Ihre Docker-Version prüfen.
 3. Einzelinstanz, Container: `DBCM_IMAGE=<neu> docker compose -f deploy/compose.yaml up -d` (Volume bleibt). Prozess-Installation: Binärdatei ersetzen, Unit neu starten. `GET /api/v1/version` und `/api/v1/health` prüfen.

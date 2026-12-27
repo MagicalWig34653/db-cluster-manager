@@ -176,7 +176,21 @@ The script's `-i` flag runs `docker save`; it never builds or pulls. Without `-i
 
 ## Upgrade
 
-1. Read the release notes. 2. Pull or load the new image on the pinned node. 3. `docker service update --image <new> dbcm_manager` (or redeploy the stack with `DBCM_IMAGE=<new>`): stop-first, automatic rollback on a failed update. Compose: `DBCM_IMAGE=<new> docker compose -f deploy/compose.yaml up -d`. 4. Confirm `GET /api/v1/version` and health. The volume is kept. Managed mode keeps state in the volume, but no data migration mechanism or tested downgrade exists; roll back only to the previous image. A changed configuration needs a new config name (`DBCM_CONFIG_NAME`) and a redeploy. Updating the agent service to a new `settings.agentImage` is not part of this procedure [not implemented]. Major-version upgrades will need explicit approval once they exist.
+**Upgrading to a version with proof of origin for backups ([ADR 0033](decisions/0033-backup-origin.md)): without `origin_key` no backup runs after the update, and backups made before it are no longer accepted** (not for restores, inspection restores, copies or `metastore-import`; there is no override). Installations with backups configured need these steps together with the image update:
+
+1. Print the key from your recovery key file (the file stays where it is; the key is secret):
+
+   ```bash
+   docker run --rm --user "$(id -u):$(id -g)" -v /secure/recovery.key:/recovery.key:ro \
+     <new manager image> backup-origin-key -recovery-key-file /recovery.key
+   ```
+
+2. Add `"origin_key": "<printed value>"` to **every** backend JSON: the manager's main target, each entry of `manager.backup.targets`, and the job secrets (`settings.backup.backendSecret`, `targetSecrets`).
+3. Swarm secrets cannot be changed: create them under new names, put the new names into `settings.backup` of `manager.json`, set `DBCM_BACKEND_SECRET` to the new name and use a new `DBCM_CONFIG_NAME`.
+4. Set `settings.backup.jobImage` to the job image of the same version; an older job image rejects a backend JSON with `origin_key`.
+5. Redeploy, then start a new backup of every cluster (and a manager metadata backup, if used) and check that it succeeds. Until then there is no backup that can be restored.
+
+General steps: 1. Read the release notes. 2. Pull or load the new image on the pinned node. 3. `docker service update --image <new> dbcm_manager` (or redeploy the stack with `DBCM_IMAGE=<new>`): stop-first, automatic rollback on a failed update. Compose: `DBCM_IMAGE=<new> docker compose -f deploy/compose.yaml up -d`. 4. Confirm `GET /api/v1/version` and health. The volume is kept. Managed mode keeps state in the volume, but no data migration mechanism or tested downgrade exists; roll back only to the previous image. A changed configuration needs a new config name (`DBCM_CONFIG_NAME`) and a redeploy. Updating the agent service to a new `settings.agentImage` is not part of this procedure [not implemented]. Major-version upgrades will need explicit approval once they exist.
 
 ## Backup and restore of manager configuration (not implemented)
 

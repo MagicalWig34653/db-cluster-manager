@@ -92,6 +92,10 @@ func runMetastoreImport(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	exp, err := manager.OpenMetaExport(data, recovery)
+	if errors.Is(err, backup.ErrNoOrigin) {
+		// The recovery key opened it; the proof is what is missing.
+		return fmt.Errorf("cannot import %s: %w", *in, err)
+	}
 	if err != nil {
 		return fmt.Errorf("cannot open %s with this recovery key: %w", *in, err)
 	}

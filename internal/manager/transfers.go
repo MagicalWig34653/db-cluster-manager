@@ -326,7 +326,11 @@ func (b *Backups) copyProposal(ctx context.Context, actor authz.Subject, copyID 
 	}
 	p, err := dbbackup.ProposeTransferRestore(ctx, dst, b.Keys, b.Origin, cp.Objects[0], in.TargetSwarm, in.TargetCluster)
 	if err != nil {
-		if errors.Is(err, dbbackup.ErrNotTransferred) || errors.Is(err, dbbackup.ErrTransferMismatch) || errors.Is(err, backup.ErrOrigin) {
+		if errors.Is(err, backup.ErrOrigin) {
+			// Keeps the cause, so the API can name the reason.
+			return cp, none, nil, fmt.Errorf("%w: %w", api.ErrConflict, err)
+		}
+		if errors.Is(err, dbbackup.ErrNotTransferred) || errors.Is(err, dbbackup.ErrTransferMismatch) {
 			return cp, none, nil, fmt.Errorf("%w: %v", ErrConflict, err)
 		}
 		return cp, none, nil, err

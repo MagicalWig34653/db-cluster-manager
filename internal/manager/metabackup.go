@@ -184,6 +184,10 @@ func OpenMetaExport(data []byte, recovery backup.RecoveryKey) (MetaExport, error
 	if err != nil {
 		return MetaExport{}, backup.ErrOrigin
 	}
+	if signed.MAC == "" {
+		// An unsigned export, the form written before the proof existed.
+		return MetaExport{}, backup.ErrNoOrigin
+	}
 	plain, err := signed.Verify(origin, metaOriginPurpose)
 	if err != nil {
 		return MetaExport{}, fmt.Errorf("%w: %w", backup.ErrOrigin, err)

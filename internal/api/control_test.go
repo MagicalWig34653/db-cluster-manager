@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
+	"github.com/MagicalWig34653/db-cluster-manager/internal/backup"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/galera"
 )
 
@@ -829,6 +830,15 @@ func TestPointInTimeEndpoints(t *testing.T) {
 	// A reason from the planner reaches the caller as a conflict.
 	cf.bak.err = fmt.Errorf("%w: the archive ends at 02:00", ErrConflict)
 	wantError(t, admin.do("POST", "/api/v1/restores/inspect", map[string]any{"cluster": "c1", "pointInTime": "2026-10-22T05:30:00Z"}), http.StatusConflict, errConflict)
+	// A backup without proof of origin has its own reason, so the UI can say why.
+	cf.bak.err = fmt.Errorf("%w: %w", ErrConflict, backup.ErrNoOrigin)
+	r = admin.do("POST", "/api/v1/restores/inspect", map[string]any{"cluster": "c1", "backup": "b1"})
+	wantStatus(t, r, http.StatusConflict)
+	var refused ErrorBody
+	r.decode(t, &refused)
+	if refused.Reason != "backup_no_origin" {
+		t.Fatalf("%+v", refused)
+	}
 }
 
 func TestNotificationSettingsSecretWriteOnly(t *testing.T) {

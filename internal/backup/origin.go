@@ -30,9 +30,20 @@ var (
 	// ErrOrigin: the backup carries no valid proof that this installation
 	// wrote it.
 	ErrOrigin = errors.New("backup: the origin of this backup cannot be verified (not written by this installation, or another recovery key)")
+	// ErrNoOrigin: the backup carries no proof at all, as written before the
+	// proof existed. errors.Is(err, ErrOrigin) holds as well.
+	ErrNoOrigin error = noOriginError{}
 	// ErrOriginKeyFormat reports a malformed origin key string.
 	ErrOriginKeyFormat = errors.New("backup: malformed origin key")
 )
+
+type noOriginError struct{}
+
+func (noOriginError) Error() string {
+	return "backup: this backup has no proof of origin and is refused: it was made before the update that introduced the proof, or this installation did not write it"
+}
+
+func (noOriginError) Unwrap() error { return ErrOrigin }
 
 // OriginKey authenticates backups. The zero value is "not configured".
 type OriginKey struct {
@@ -105,7 +116,10 @@ func (o OriginKey) MAC(purpose string, payload []byte) (string, error) {
 
 // CheckMAC verifies the result of MAC.
 func (o OriginKey) CheckMAC(purpose string, payload []byte, mac string) error {
-	if o.IsZero() || mac == "" {
+	if mac == "" {
+		return ErrNoOrigin
+	}
+	if o.IsZero() {
 		return ErrOrigin
 	}
 	if _, err := (Signed{Format: SignedFormat, Purpose: purpose, KeyID: o.id, Payload: payload, MAC: mac}).Verify(o, purpose); err != nil {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,17 +62,42 @@ func TestMetastoreImportRefusesPlantedExport(t *testing.T) {
 			t.Fatal(err)
 		}
 		sealed = buf.Bytes()
-		if _, err := manager.OpenMetaExport(sealed, recovery); err == nil {
-			t.Fatal("foreign export opened")
+		_, err = manager.OpenMetaExport(sealed, recovery)
+		if !errors.Is(err, backup.ErrOrigin) {
+			t.Fatalf("foreign export: %v", err)
+		}
+		// The unsigned export has the form written before the update.
+		if unsigned := bytes.Equal(plain, doc); errors.Is(err, backup.ErrNoOrigin) != unsigned {
+			t.Fatalf("unsigned=%v: %v", unsigned, err)
 		}
 	}
 	work, cfgPath, keyPath, dataDir := importFiles(t, recovery)
+	// A backup from before the update is not blamed on the recovery key.
+	old := filepath.Join(work, "old.dbcms")
+	var oldSealed bytes.Buffer
+	ow, err := backup.NewSealWriter(&oldSealed, backup.StreamMeta{Kind: "manager-metastore", BackupID: "old.dbcms", ClusterID: "lab", Created: planted.Created}, pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = ow.Write(doc)
+	if err := ow.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, oldSealed.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var oldOut, oldErr bytes.Buffer
+	err = runMetastoreImport([]string{"-config", cfgPath, "-in", old, "-recovery-key-file", keyPath}, &oldOut, &oldErr)
+	if !errors.Is(err, backup.ErrNoOrigin) || strings.Contains(err.Error(), "with this recovery key") {
+		t.Fatalf("export from before the update: %v", err)
+	}
 	obj := filepath.Join(work, "metastore-lab-planted.dbcms")
 	if err := os.WriteFile(obj, sealed, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if err := runMetastoreImport([]string{"-config", cfgPath, "-in", obj, "-recovery-key-file", keyPath}, &out, &errOut); err == nil {
+	err = runMetastoreImport([]string{"-config", cfgPath, "-in", obj, "-recovery-key-file", keyPath}, &out, &errOut)
+	if err == nil {
 		t.Fatalf("planted export imported: %s", out.String())
 	}
 	if entries, _ := os.ReadDir(filepath.Join(dataDir, "metastore")); len(entries) != 0 {

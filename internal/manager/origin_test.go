@@ -102,7 +102,7 @@ func TestPlantedDatabaseBackupIsRefusedByRestorePlanAndCopy(t *testing.T) {
 	if err := env.be.Put(ctx, dbbackup.ManifestName(obj), bytes.NewReader(planted)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.b.StartInspection(ctx, adminSubject, api.InspectionInput{Cluster: "clu-1", Host: "h4"}); !errors.Is(err, api.ErrConflict) || !errors.Is(err, backup.ErrOrigin) {
+	if _, err := env.b.StartInspection(ctx, adminSubject, api.InspectionInput{Cluster: "clu-1", Host: "h4"}); !errors.Is(err, api.ErrConflict) || !errors.Is(err, backup.ErrNoOrigin) {
 		t.Fatalf("inspection of a planted backup: %v", err)
 	}
 	cp, err := env.b.StartBackupCopy(ctx, adminSubject, "clu-1", api.BackupCopyInput{Backup: "b1", Target: "dr"})
