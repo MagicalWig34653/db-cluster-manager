@@ -18,6 +18,7 @@ Fixed: M3 to M8, M10 to M12, N1, N2 and, except the image base digest, M9 (conte
 - **Upgrade impact:** `origin_key` must be added to the backend configuration and job secrets before backups run again; older backups are refused.
 - Tests first red (commits `0893de7`, `0ae6bd6`); `go test -race -count=1 -p 4 ./...` passed locally. No VM or Swarm run; the lab scripts that now set `origin_key` (E4, E15, E19) were only syntax-checked.
 - 2026-12-26, after merging the UPS work: logical restores load the dump with `mariadb --sandbox`. Walkthrough with the real `manager` and `dbcm-job` binaries (linux/arm64) against MariaDB 11.4.14 in a throwaway container: logical backup and restore, refusal of backups and exports without proof of origin, import from an encrypted target. Certificate revocation: tests over real TLS on localhost only.
+- 2026-12-27: both upgrade guides ([INSTALL](INSTALL.md#upgrade), operator runbook section 2 de/en) name the `origin_key` step and the refusal of older backups; a backup without proof is refused with that reason (CLI, API reason `backup_no_origin`, UI de/en). Tests with fakes and the mock backend only.
 - Open: owner decision on restoring older backups. Scope limits: [ADR 0033](decisions/0033-backup-origin.md).
 
 ## HIG blocker and high findings (2026-12-25; mock backend, no VM or manager run)

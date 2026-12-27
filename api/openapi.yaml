@@ -1847,7 +1847,8 @@ paths:
         report is recorded (stream digests verified, instance answers, not in a
         Galera component; table contents are not compared). A passed report sets
         lastVerifiedRestoreAt. At expiry the instance, its volume and its init
-        secret are removed.
+        secret are removed. A backup without proof of origin is refused (409,
+        error conflict, reason backup_no_origin; ADR 0033).
       operationId: startInspection
       requestBody:
         required: true
@@ -1978,7 +1979,8 @@ paths:
         (POST /backup-copies/{id}/restore) with this proposal's digest. Needs
         the restore permission on the source cluster's backups; audited.
         conflict (409) when the copy is not verified or the cluster name is in
-        use.
+        use. A backup without proof of origin answers reason backup_no_origin
+        (ADR 0033).
       operationId: proposeCopyRestore
       parameters:
         - { $ref: "#/components/parameters/Id" }

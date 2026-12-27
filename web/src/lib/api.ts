@@ -227,6 +227,8 @@ export const knownCodes = [
 	'busy',
 	'approval_mismatch',
 	'not_leader',
+	// a backup without proof of origin cannot be restored or copied
+	'backup_no_origin',
 	// refusals of a NUT server change (reason of a 409)
 	'plaintext_password',
 	'password_required',

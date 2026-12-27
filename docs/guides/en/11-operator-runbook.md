@@ -26,6 +26,13 @@ Test the restore on a scratch machine before you need it: copy `dataDir` back wi
 
 No upgrade has been run since state exists, and no schema migration policy is documented [Untested].
 
+**Upgrading to a version with proof of origin for backups ([ADR 0033](../../decisions/0033-backup-origin.md)): without `origin_key` no backup runs after the update, and backups made before it are no longer accepted** (not for restores, inspection restores, copies or `metastore-import`; there is no override). With backups configured the upgrade includes:
+
+- `manager backup-origin-key -recovery-key-file <file>` prints the key (secret). With the container image: `docker run --rm --user "$(id -u):$(id -g)" -v /secure/recovery.key:/recovery.key:ro <new manager image> backup-origin-key -recovery-key-file /recovery.key`.
+- Add the value as `"origin_key"` to **every** backend configuration: the manager's main target, each target in `manager.backup.targets`, and the backup job secrets (`settings.backup.backendSecret`, `targetSecrets`). Swarm secrets cannot be changed: create them under new names, put the name into `settings.backup` (`manager.json`) and `DBCM_BACKEND_SECRET`, and choose a new `DBCM_CONFIG_NAME`.
+- Set `settings.backup.jobImage` to the job image of the same version; an older one rejects a configuration with `origin_key`.
+- After the update start a new backup of every cluster (and a manager metadata backup, if used) and check that it succeeds. Until then there is no backup that can be restored.
+
 1. Read the release notes and [Known limits](10-known-limits.md). Do the backup in section 1 first.
 2. Check the Docker compatibility matrix against your Docker version.
 3. Single instance, container: `DBCM_IMAGE=<new> docker compose -f deploy/compose.yaml up -d` (volume kept). Process install: replace the binary and restart the unit. Verify `GET /api/v1/version` and `/api/v1/health`.

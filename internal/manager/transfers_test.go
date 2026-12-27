@@ -149,6 +149,14 @@ func TestBackupCopyToTargetThenApprovalGatedProposal(t *testing.T) {
 		t.Fatalf("existing cluster name: %v", err)
 	}
 	before, _ := env.svc.Store().RawList(CollClusters)
+	// A refused origin stays recognizable, so the API can name the reason.
+	own := env.b.Origin
+	other, _ := backup.GenerateRecoveryKey()
+	env.b.Origin, _ = other.OriginKey()
+	if _, err := env.b.ProposeCopyRestore(ctx, adminSubject, cp.ID, in); !errors.Is(err, api.ErrConflict) || !errors.Is(err, backup.ErrOrigin) {
+		t.Fatalf("copy restore with a foreign origin: %v", err)
+	}
+	env.b.Origin = own
 	p, err := env.b.ProposeCopyRestore(ctx, adminSubject, cp.ID, in)
 	if err != nil {
 		t.Fatal(err)

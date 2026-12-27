@@ -541,6 +541,8 @@ const en = {
 	codeClusterExists: 'A cluster with this name already exists in the Swarm.',
 	codeNoCapacity: 'No eligible host has enough capacity for this placement.',
 	codeNotLeader: 'This manager is not the leader right now. Try again shortly.',
+	codeBackupNoOrigin:
+		'This backup is not accepted: it has no proof that this installation made it. Backups made before the update that introduced the proof have none. Start a new backup and use that one.',
 	codePolicyConflict: 'The placement policy contradicts itself (for example a host both allowed and excluded).',
 	codeSettingsIncomplete: 'Manager settings are incomplete (installation ID and volume base are required).',
 	colActions: 'Actions',
@@ -2647,6 +2649,8 @@ const de: Record<MessageKey, string> = {
 	codeClusterExists: 'Ein Cluster mit diesem Namen existiert bereits im Swarm.',
 	codeNoCapacity: 'Kein geeigneter Host hat genug Kapazität für diese Platzierung.',
 	codeNotLeader: 'Dieser Manager ist gerade nicht Leader. Versuche es gleich erneut.',
+	codeBackupNoOrigin:
+		'Diese Sicherung wird nicht angenommen: Ihr fehlt der Nachweis, dass diese Installation sie erstellt hat. Sicherungen von vor dem Update, das den Nachweis eingeführt hat, haben keinen. Starte eine neue Sicherung und verwende diese.',
 	codePolicyConflict: 'Die Platzierungsregel widerspricht sich (z. B. ein Host gleichzeitig erlaubt und ausgeschlossen).',
 	codeSettingsIncomplete: 'Die Manager-Einstellungen sind unvollständig (Installations-ID und Volume-Basis sind erforderlich).',
 	colActions: 'Aktionen',

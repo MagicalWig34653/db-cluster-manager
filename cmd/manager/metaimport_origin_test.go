@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,8 +62,13 @@ func TestMetastoreImportRefusesPlantedExport(t *testing.T) {
 			t.Fatal(err)
 		}
 		sealed = buf.Bytes()
-		if _, err := manager.OpenMetaExport(sealed, recovery); err == nil {
-			t.Fatal("foreign export opened")
+		_, err = manager.OpenMetaExport(sealed, recovery)
+		if !errors.Is(err, backup.ErrOrigin) {
+			t.Fatalf("foreign export: %v", err)
+		}
+		// The unsigned export has the form written before the update.
+		if unsigned := bytes.Equal(plain, doc); errors.Is(err, backup.ErrNoOrigin) != unsigned {
+			t.Fatalf("unsigned=%v: %v", unsigned, err)
 		}
 	}
 	work, cfgPath, keyPath, dataDir := importFiles(t, recovery)

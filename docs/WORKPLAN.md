@@ -347,4 +347,5 @@ Done: read-only client, API, UI, notifications, `cli mcp`, tests against simulat
 
 Done with fakes: see [status](STATUS.md#backup-origin-encrypted-import-and-certificate-revocation-2026-12-25-fakes-only).
 Merged with the current main state on 2026-12-26.
+2026-12-27: upgrade guides and refusal reason for backups made before the change.
 Next: owner decision on older backups; a lab run of backup, restore and metadata import with `origin_key`.

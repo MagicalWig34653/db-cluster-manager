@@ -30,7 +30,8 @@ describe('format', () => {
 			cluster_exists: 'codeClusterExists',
 			busy: 'codeBusy',
 			approval_mismatch: 'codeApprovalMismatch',
-			not_leader: 'codeNotLeader'
+			not_leader: 'codeNotLeader',
+			backup_no_origin: 'codeBackupNoOrigin'
 		} as const;
 		for (const [code, key] of Object.entries(codes)) {
 			const status = code === 'not_leader' ? 503 : 409;

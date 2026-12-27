@@ -45,6 +45,7 @@ const codeKeys: Record<KnownCode, MessageKey> = {
 	busy: 'codeBusy',
 	approval_mismatch: 'codeApprovalMismatch',
 	not_leader: 'codeNotLeader',
+	backup_no_origin: 'codeBackupNoOrigin',
 	plaintext_password: 'upsValConsent',
 	password_required: 'upsPasswordAgain',
 	duplicate_server: 'upsDuplicate',
