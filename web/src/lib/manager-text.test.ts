@@ -71,6 +71,48 @@ const sentences = [
 	'A daemon restart affects all containers on this host: they stop and restart (live-restore is false).'
 ];
 
+// Events and alerts shown on the events and notifications pages
+// (internal/manager, internal/alerts).
+const activity = [
+	'manager manager-1 is now in charge; 0 unfinished operation(s) taken over',
+	'admin deployed agents: service abc123, 3 enrolled, 0 revoked, 0 failed',
+	'admin changed the notification settings',
+	'admin put host node2 into maintenance (2 operation(s)); replacement on it is paused',
+	'admin ended maintenance of host node2 (2 operation(s) start its nodes)',
+	'operation op-1 (galera/rolling-restart) succeeded',
+	'operation op-1 (galera/rolling-restart) failed',
+	'operation op-1 (galera/rolling-restart) aborted',
+	'admin requested cluster orders (3 nodes), operation op-1',
+	'admin requested replacement of orders/n1, operation op-1',
+	'admin aborted operation op-1',
+	...[
+		'Galera cluster has fewer nodes than expected',
+		'Galera node is not part of the Primary component',
+		'Galera flow control is pausing replication',
+		'Database volume is almost full',
+		'Newest backup is older than the policy allows',
+		'Certificate expires within 14 days',
+		'Certificate expires within 3 days',
+		'A monitored target cannot be observed',
+		'Routing proxy has no writer'
+	].flatMap((summary) => [
+		`${summary}: no usable data; state unknown`,
+		`${summary}: condition met (value 1)`,
+		`${summary}: still firing (value 0.95)`,
+		`${summary}: condition cleared (value 0)`
+	])
+];
+
+describe('events and alerts in German', () => {
+	it.each(activity)('%s', (s) => {
+		expect(managerText(s, de)).not.toBe(s);
+		expect(managerText(s, en)).toBeTruthy();
+	});
+	it('keeps names and values', () => {
+		expect(managerText('Database volume is almost full: condition met (value 0.95)', de)).toBe('Datenbank-Volume fast voll: Bedingung erfüllt (Wert 0.95)');
+	});
+});
+
 describe('manager sentences in the reader\'s language', () => {
 	it.each(sentences)('%s', (s) => {
 		expect(managerText(s, de)).not.toBe(s);
