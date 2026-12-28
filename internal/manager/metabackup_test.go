@@ -262,4 +262,33 @@ func TestScheduledMetastoreBackupReplacesRecordWithoutOriginProof(t *testing.T) 
 	if list, _ := env.b.MetastoreBackups(ctx); len(list) != 2 {
 		t.Fatalf("no new backup after a record without origin proof: %+v", list)
 	}
+	// After a rollback the older version writes newer records without the
+	// proof; an earlier proven one must not postpone the next backup.
+	list, _ = env.b.MetastoreBackups(ctx)
+	later := rec
+	later.Name = strings.Replace(rec.Name, "20261022t010000", "20261022t070000", 1)
+	later.Created = time.Date(2026, 10, 22, 7, 0, 0, 0, time.UTC)
+	obj, err := env.be.Get(ctx, rec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer obj.Close()
+	if err := env.be.Put(ctx, later.Name, obj); err != nil {
+		t.Fatal(err)
+	}
+	payload, _ = json.Marshal(later)
+	old = map[string]any{}
+	_ = json.Unmarshal(payload, &old)
+	delete(old, "originProof")
+	payload, _ = json.Marshal(old)
+	signed, _ = backup.Sign(env.b.Keys, metaSignPurpose, payload)
+	enc, _ = backup.EncodeSigned(signed)
+	if err := env.be.Put(ctx, later.Name+metaRecordSuffix, bytes.NewReader(enc)); err != nil {
+		t.Fatal(err)
+	}
+	env.clock.Set(time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC))
+	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
+	if now, _ := env.b.MetastoreBackups(ctx); len(now) != len(list)+2 {
+		t.Fatalf("no new backup after a newer record without origin proof: %+v", now)
+	}
 }

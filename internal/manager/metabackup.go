@@ -525,14 +525,17 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 		return
 	}
 	if be, recs, err := b.metaRecords(ctx); err == nil {
-		// Only a backup that can be imported postpones the next one: its
-		// content verifies and it carries an origin proof.
+		// The newest backup whose content verifies decides: it postpones the
+		// next one only if it can be imported, that is, has an origin proof.
 		for _, rec := range recs {
 			if b.now().Sub(rec.Created) >= b.MetaInterval {
 				break
 			}
-			if rec.OriginProof && b.metaVerified(ctx, be, rec) {
-				return
+			if b.metaVerified(ctx, be, rec) {
+				if rec.OriginProof {
+					return
+				}
+				break
 			}
 		}
 	}
