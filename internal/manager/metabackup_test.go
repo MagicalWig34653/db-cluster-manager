@@ -257,7 +257,7 @@ func TestScheduledMetastoreBackupReplacesRecordWithoutOriginProof(t *testing.T) 
 	if err := env.be.Put(ctx, rec.Name+metaRecordSuffix, bytes.NewReader(enc)); err != nil {
 		t.Fatal(err)
 	}
-	env.clock.Set(time.Date(2026, 10, 22, 2, 0, 0, 0, time.UTC))
+	env.clock.Set(time.Date(2026, 10, 22, 6, 0, 0, 0, time.UTC))
 	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
 	if list, _ := env.b.MetastoreBackups(ctx); len(list) != 2 {
 		t.Fatalf("no new backup after a record without origin proof: %+v", list)
