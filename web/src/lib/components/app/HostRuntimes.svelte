@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import { api, asApiError, type AgentRuntime, type ApiError, type Host } from '../../api';
 	import { t, locale } from '../../locale.svelte';
 	import { dateTime } from '../../format';
@@ -24,6 +25,7 @@
 
 <section class="space-y-3 rounded-lg border p-4" aria-label={t('hostsRuntimesTitle', { host: name })}>
 	<h2 class="text-base font-medium">{t('hostsRuntimesTitle', { host: name })}</h2>
+	<Unverified panel />
 	{#if host.agentReportError}<p class="text-sm font-medium text-destructive">{t('runtimeMismatch', { error: host.agentReportError })}</p>{/if}
 	{#if !host.agents?.length}
 		<p class="text-sm text-muted-foreground">{t('hostsRuntimeNone')}</p>

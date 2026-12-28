@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import { managerText } from '../../manager-text';
 	import type { MessageKey } from '../../i18n';
 	import { plainKinds } from '../../names';
@@ -183,6 +184,7 @@
 									<Table.Cell><Freshness at={n.observedAt} /></Table.Cell>
 									<Table.Cell>
 										{#if replacing === n.id}
+											<Unverified panel />
 											<span class="flex flex-wrap gap-1">
 												<Button size="sm" variant="destructive" disabled={replaceBusy} onclick={() => replace(n.id)}>{t('confirmReplace')}</Button>
 												<Button size="sm" variant="outline" onclick={() => (replacing = undefined)}>{t('cancel')}</Button>

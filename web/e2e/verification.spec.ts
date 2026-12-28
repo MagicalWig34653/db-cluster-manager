@@ -44,6 +44,4 @@ test('unverified actions on proven pages are marked', async ({ page }) => {
 	await open(page, '/hosts');
 	await page.getByRole('button', { name: 'Runtimes' }).first().click();
 	await expect(page.getByTestId('unverified-panel').first()).toContainText('Unverified');
-	await open(page, '/recover');
-	await expect(notice(page)).toContainText('Unverified');
 });

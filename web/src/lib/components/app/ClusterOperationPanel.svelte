@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import { stepLabel } from '../../names';
 	import { api, asApiError, clusterOperationKinds, type ApiError, type ClusterNode, type ClusterOperationKind, type ClusterOperationPlan } from '../../api';
 	import { clusterOperationInput, clusterOperationLabel, needsImage, needsSlot, planInputProblem, scaleInBelowThree } from '../../clusterplan';
@@ -54,6 +55,7 @@
 	</Card.Header>
 	<Card.Content class="space-y-4 text-sm">
 		<form class="max-w-2xl space-y-3" onsubmit={plan} aria-label={t('cpTitle')}>
+			{#if kind !== 'rolling-restart'}<Unverified panel />{/if}
 			<div class="space-y-1.5">
 				<Label for="cp-kind">{t('cpKind')}</Label>
 				<select id="cp-kind" class={selectClass} bind:value={kind} onchange={() => { touched = false; planned = undefined; }}>

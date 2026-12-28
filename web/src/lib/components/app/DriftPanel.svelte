@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { api } from '../../api';
@@ -24,6 +25,7 @@
 		<Card.Description>{t('driftIntro')}</Card.Description>
 	</Card.Header>
 	<Card.Content class="space-y-3 text-sm">
+		<Unverified panel />
 		{#if drift.state.status === 'loading'}
 			<Loading />
 		{:else if drift.state.status === 'error'}

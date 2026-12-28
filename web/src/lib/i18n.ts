@@ -373,6 +373,9 @@ const en = {
 	navEvents: 'Events',
 	navSettings: 'Settings',
 
+	unverifiedMark: 'unverified',
+	unverifiedPage: 'Unverified: this page has not run against a real environment yet. Do not rely on its result.',
+	unverifiedPanel: 'Unverified: this function has not run against a real environment yet.',
 	notAvailableTitle: 'Not available yet',
 	notAvailableBody:
 		'This section is not implemented in this version of the manager. Nothing is shown here until real data is available.',
@@ -2507,6 +2510,9 @@ const de: Record<MessageKey, string> = {
 	navEvents: 'Ereignisse',
 	navSettings: 'Einstellungen',
 
+	unverifiedMark: 'ungeprüft',
+	unverifiedPage: 'Ungeprüft: Diese Seite lief noch nicht gegen eine echte Umgebung. Verlass dich nicht auf das Ergebnis.',
+	unverifiedPanel: 'Ungeprüft: Diese Funktion lief noch nicht gegen eine echte Umgebung.',
 	notAvailableTitle: 'Noch nicht verfügbar',
 	notAvailableBody:
 		'Dieser Bereich ist in dieser Manager-Version noch nicht umgesetzt. Hier wird nichts angezeigt, bis echte Daten vorliegen.',

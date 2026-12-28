@@ -18,6 +18,7 @@
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
 	import ErrorNotice from '../../../lib/components/app/ErrorNotice.svelte';
 	import Loading from '../../../lib/components/app/Loading.svelte';
+	import Unverified from '../../../lib/components/app/Unverified.svelte';
 	import HostRuntimes from '../../../lib/components/app/HostRuntimes.svelte';
 	import MaintenancePanel from '../../../lib/components/app/MaintenancePanel.svelte';
 
@@ -125,6 +126,7 @@
 								<Alert.Root variant="destructive">
 									<Alert.Description class="space-y-2">
 										<p>{t('revokeConfirm', { host: h.hostname ?? h.nodeId })}</p>
+										<Unverified panel />
 										<div class="flex gap-2">
 											<Button size="sm" variant="destructive" disabled={busy !== undefined} onclick={() => act(h, 'revoke')}>{t('revokeYes')}</Button>
 											<Button size="sm" variant="ghost" onclick={() => (revoking = undefined)}>{t('cancel')}</Button>
