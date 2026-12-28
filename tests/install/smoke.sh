@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Deploy smokes for deploy/setup.sh and deploy/settings.sh with their default
+# values. Runs as root on a DISPOSABLE Linux machine with systemd (a CI runner
+# or a dbcm-lab VM) and wipes the installation between the two parts.
+#
+#   sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh NEW_DIR OLD_DIR E4CLIENT
+#
+# NEW_DIR: unpacked release archive of this tree; OLD_DIR: unpacked v0.2.0
+# archive; E4CLIENT: tests/p0/e4client built for this machine.
+set -eu -o pipefail
+
+[ "${DBCM_SMOKE_DISPOSABLE:-}" = 1 ] || { echo "refusing: set DBCM_SMOKE_DISPOSABLE=1 on a throw-away machine" >&2; exit 1; }
+NEW=$(cd "$1" && pwd)
+OLD=$(cd "$2" && pwd)
+CLIENT=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+WORK=$(mktemp -d)
+chmod 0755 "$WORK"
+HOST=$(hostname -f | tr '[:upper:]' '[:lower:]')
+ETC=/etc/dbcm
+BACKUPS=/var/backups/dbcm
+MANAGER=/opt/dbcm/current/manager
+PORT=443
+
+step() { printf '\n=== %s\n' "$*"; }
+ok() { printf 'ok   %s\n' "$*"; }
+die() {
+	printf 'FAIL %s\n' "$*" >&2
+	journalctl -u dbcm-manager -n 40 --no-pager >&2 || true
+	exit 1
+}
+
+origin() { if [ "$PORT" = 443 ]; then echo "https://$HOST"; else echo "https://$HOST:$PORT"; fi; }
+client() { SSL_CERT_FILE=$ETC/tls/ca.crt "$CLIENT" -state "$WORK/admin.json" -base "$(origin)" -origin "$(origin)" "$@"; }
+healthy() { SSL_CERT_FILE=$ETC/tls/ca.crt "$MANAGER" -config $ETC/manager.json -healthcheck -listen "127.0.0.1:$PORT"; }
+running_version() { "$MANAGER" -version; }
+
+create_admin() {
+	rm -f "$WORK/admin.json"
+	for _ in $(seq 30); do
+		journalctl -u dbcm-manager --no-pager | sed -n 's/.*First-run setup token.*: //p' | tail -1 >"$WORK/token"
+		[ -s "$WORK/token" ] && break
+		sleep 1
+	done
+	[ -s "$WORK/token" ] || die "no setup token in the journal"
+	client setup -token-file "$WORK/token" || die "create the first administrator over HTTPS"
+}
+
+login() { client login >/dev/null || die "login over HTTPS"; ok "passkey login over $(origin)"; }
+
+# newest_backup prints the newest metastore backup object.
+newest_backup() { find $BACKUPS -name 'metastore-*.dbcms' | sort | tail -1; }
+
+api_backup() {
+	sleep 1 # object names have a one second resolution
+	client req POST /api/v1/settings/metastore-backups >"$WORK/backup.out" || { cat "$WORK/backup.out"; die "create a backup"; }
+	ok "backup created: $(basename "$(newest_backup)")"
+}
+
+# import FILE BINARY: stop, move the data away, import, start again. Prints the
+# importer's output; on failure the old data is put back.
+import() {
+	local file=$1 bin=$2 rc=0
+	systemctl stop dbcm-manager
+	mv /var/lib/dbcm "$WORK/data.aside"
+	install -d -o dbcm -g dbcm -m 0700 /var/lib/dbcm
+	install -o dbcm -m 0400 $ETC/recovery.key "$WORK/key"
+	runuser -u dbcm -- "$bin" metastore-import -config $ETC/manager.json -in "$file" -recovery-key-file "$WORK/key" 2>&1 || rc=$?
+	rm -f "$WORK/key"
+	if [ $rc = 0 ]; then
+		rm -rf "$WORK/data.aside"
+	else
+		rm -rf /var/lib/dbcm
+		mv "$WORK/data.aside" /var/lib/dbcm
+	fi
+	systemctl start dbcm-manager
+	for _ in $(seq 60); do healthy 2>/dev/null && return $rc; sleep 1; done
+	die "manager not healthy after import"
+}
+
+purge() {
+	systemctl disable --now dbcm-manager >/dev/null 2>&1 || true
+	rm -rf /etc/systemd/system/dbcm-manager.service $ETC /var/lib/dbcm /var/lib/dbcm-setup $BACKUPS /opt/dbcm
+	systemctl daemon-reload
+	journalctl --rotate >/dev/null 2>&1 && journalctl --vacuum-time=1s >/dev/null 2>&1
+	sleep 2
+}
+
+step "case 1: new installation with defaults"
+"$NEW/deploy/setup.sh" || die "setup.sh"
+healthy || die "not healthy over HTTPS"
+ok "setup.sh, healthy over HTTPS, version $(running_version)"
+create_admin
+login
+api_backup
+grep -q '"origin_key":"dbcmok1:' $ETC/backend.json || die "no origin_key in backend.json"
+import "$(newest_backup)" $MANAGER || die "restore the backup of a new installation"
+ok "backup restored into an empty manager"
+login
+
+step "case 2: change a setting with settings.sh"
+/opt/dbcm/settings.sh port 8443 || die "settings.sh port 8443"
+! healthy 2>/dev/null || die "old port still answers"
+PORT=8443
+healthy || die "new port does not answer"
+ok "port 8443 in effect, 443 closed"
+login
+[[ $(client req GET /api/v1/settings/metastore-backups) == *metastore-* ]] || die "backups gone after settings.sh"
+ok "account and backups kept"
+
+step "case 3: update from v0.2.0 with an existing backup"
+purge
+PORT=443
+"$NEW/deploy/setup.sh" --from "$OLD" || die "install v0.2.0"
+old_version=$(running_version)
+ok "old state installed: $old_version"
+! grep -q origin_key $ETC/backend.json || die "v0.2.0 must not get origin_key"
+create_admin
+api_backup
+old_backup=$(newest_backup)
+"$NEW/deploy/setup.sh" || die "update"
+healthy || die "not healthy after the update"
+ok "update: $old_version -> $(running_version)"
+[ "$(running_version)" != "$old_version" ] || die "version unchanged"
+login
+new_backup=$(newest_backup)
+[ "$new_backup" != "$old_backup" ] || die "the update did not back up"
+ok "update backed up immediately: $(basename "$new_backup")"
+if out=$(import "$old_backup" $MANAGER); then die "the old backup was accepted"; fi
+[[ $out == *proof* ]] || die "unclear refusal: $out"
+ok "old backup refused: $(echo "$out" | tail -1)"
+import "$new_backup" $MANAGER || die "restore the backup made by the update"
+ok "new backup restored"
+login
+
+step "case 4: rollback"
+/opt/dbcm/setup.sh rollback || die "rollback"
+[ "$(running_version)" = "$old_version" ] || die "rollback left $(running_version)"
+healthy || die "not healthy after the rollback"
+ok "rollback to $old_version"
+login
+api_backup
+import "$(newest_backup)" $MANAGER || die "restore a backup made after the rollback"
+ok "backup after rollback created and restored"
+login
+
+printf '\nall four cases passed on %s %s\n' "$(. /etc/os-release && echo "$PRETTY_NAME")" "$(uname -m)"
