@@ -18,10 +18,37 @@ Ein eigener kleiner Linux-Server (systemd, amd64 oder arm64), möglichst keiner 
 sudo ./deploy/setup.sh                  # installieren; aus einem neueren Archiv: aktualisieren
 sudo /opt/dbcm/settings.sh              # Einstellungen ansehen
 sudo /opt/dbcm/settings.sh port 8443    # eine ändern: port, backup-dir, backup-hours, backup-keep
-sudo /opt/dbcm/setup.sh rollback        # zurück auf den Stand vor dem letzten Update
+sudo /opt/dbcm/setup.sh rollback        # zurück zur Version vor dem letzten Update
 ```
 
-Danach einmalig, so wie es `setup.sh` am Ende anzeigt: den Servernamen im DNS oder in der Hosts-Datei eintragen, die Datei `/etc/dbcm/tls/ca.crt` auf deinem Rechner als vertrauenswürdig einspielen (ohne das geht die Anmeldung mit Passkey nicht) und den Wiederherstellungsschlüssel `/etc/dbcm/recovery.key` an einem sicheren Ort außerhalb des Servers aufheben. Sicherungen des Managers liegen in `/var/backups/dbcm`. Sicherungen aus v0.2.0 werden nach dem Update abgelehnt; das Update sichert deshalb sofort neu. Zurückspielen: [englische Anleitung](../../INSTALL.md#one-server-with-setupsh). Noch ist keine Version mit `setup.sh` veröffentlicht.
+Vor der ersten Anmeldung sind einmalig vier Schritte nötig. `setup.sh` zeigt sie am Ende mit deinem Servernamen, der Adresse und deinem Benutzer an; unten stehen `SERVER` (Name), `ADRESSE` (IP) und `BENUTZER` (dein Login auf dem Server) als Platzhalter.
+
+**1. Name auf den Server zeigen lassen:** im DNS eintragen. Ohne DNS auf Mac oder Linux: `echo 'ADRESSE SERVER' | sudo tee -a /etc/hosts`.
+
+**2. Zertifikat und Wiederherstellungsschlüssel auf deinen Rechner holen.** Den Schlüssel darf auf dem Server nur root lesen, deshalb erst eine Kopie für deinen Benutzer anlegen:
+
+```sh
+# auf dem Server
+sudo install -m 0600 -o BENUTZER -t ~BENUTZER /etc/dbcm/tls/ca.crt /etc/dbcm/recovery.key
+# auf deinem Rechner
+scp BENUTZER@ADRESSE:ca.crt BENUTZER@ADRESSE:recovery.key .
+# wieder auf dem Server: Kopien entfernen
+sudo rm ~BENUTZER/ca.crt ~BENUTZER/recovery.key
+```
+
+Meldest du dich direkt als `root` an, genügt auf deinem Rechner: `scp root@ADRESSE:/etc/dbcm/tls/ca.crt root@ADRESSE:/etc/dbcm/recovery.key .`
+
+**3. Dem Zertifikat vertrauen** (ohne das geht die Anmeldung mit Passkey nicht):
+
+- Mac (Safari, Chrome): im Ordner mit der Datei `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt`
+- Windows: als Administrator `certutil -addstore -f Root ca.crt`
+- iPhone und iPad: `ca.crt` hinschicken (AirDrop), unter Einstellungen > Allgemein > VPN und Geräteverwaltung installieren, danach unter Einstellungen > Allgemein > Info > Zertifikatsvertrauenseinstellungen einschalten. Der Servername muss dort über DNS auflösbar sein.
+
+**4. `recovery.key` sicher aufheben,** an einem Ort außerhalb des Servers, zum Beispiel im Passwortmanager. Ohne ihn lässt sich keine Sicherung lesen.
+
+Das Setup-Token für den ersten Administrator steht ebenfalls am Ende der Ausgabe von `setup.sh`.
+
+Ein erneuter Aufruf von `setup.sh` mit derselben Version ist unbedenklich: `rollback` führt weiterhin zur Version vor dem letzten Update. Beim Zurückrollen bleiben die Daten; Einstellungen, die du nach dem Update geändert hast, gehen verloren. Sicherungen des Managers liegen in `/var/backups/dbcm`. Sicherungen aus v0.2.0 werden nach dem Update abgelehnt; das Update sichert deshalb sofort neu. Zurückspielen: [englische Anleitung](../../INSTALL.md#one-server-with-setupsh). Noch ist keine Version mit `setup.sh` veröffentlicht.
 
 ## Prüfstufen
 

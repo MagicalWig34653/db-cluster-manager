@@ -5,7 +5,7 @@
 # systemd, reachable over HTTPS. Run as root from an unpacked release archive:
 #
 #   sudo ./deploy/setup.sh                 install, or update if installed
-#   sudo ./deploy/setup.sh rollback        back to the state before the update
+#   sudo ./deploy/setup.sh rollback        back to the version before the last update
 #
 # Options: --host NAME           name users open the UI with (install only;
 #                                default: this server's full host name)
@@ -208,11 +208,13 @@ find_release() {
 	die "no manager binary found; run this script from an unpacked release archive"
 }
 
+release_id() { echo "$("$1/manager" -version)-$(sha256sum "$1/manager" | cut -c1-12)"; }
+
 # install_release DIR: copy the binaries and make them current.
 install_release() {
 	local src=$1 id
 	"$src/manager" -version >/dev/null || die "$src/manager does not run on this machine"
-	id="$("$src/manager" -version)-$(sha256sum "$src/manager" | cut -c1-12)"
+	id=$(release_id "$src")
 	install -d -m 0755 $OPT $OPT/releases "$OPT/releases/$id"
 	local c
 	for c in manager agent cli; do
@@ -268,7 +270,7 @@ do_install() {
 	ORIGIN_KEY=""
 	INSTALLATION="i$(openssl rand -hex 4)"
 	local src
-	src=$(find_release)
+	src=$(find_release) || exit 1
 
 	id dbcm >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir $DATA --shell /usr/sbin/nologin dbcm
 	install -d -o root -g dbcm -m 0751 $ETC
@@ -303,23 +305,46 @@ do_install() {
 }
 
 report_installed() {
-	local ip token
+	local ip token login
 	ip=$(primary_ip)
+	ip=${ip:-SERVER-ADDRESS}
+	login=${SUDO_USER:-root}
 	say ""
 	say "cluster-manager $($OPT/current/manager -version) is running: $(origin_url)"
 	say ""
 	say "Before you open it, once:"
-	say "  1. The name $DBCM_HOST must point to this server (${ip:-its IP address}) in your DNS or hosts file."
-	say "  2. Import $ETC/tls/ca.crt as a trusted certificate authority on your computer."
-	say "  3. Copy $ETC/recovery.key to a safe place away from this server; without it no backup can be read."
+	say ""
+	say "1. Point the name $DBCM_HOST to this server ($ip) in your DNS. Without DNS,"
+	say "   on a Mac or Linux computer:  echo '$ip $DBCM_HOST' | sudo tee -a /etc/hosts"
+	say ""
+	say "2. Fetch the certificate and the recovery key."
+	if [ "$login" != root ]; then
+		say "   On this server:    sudo install -m 0600 -o $login -t ~$login $ETC/tls/ca.crt $ETC/recovery.key"
+		say "   On your computer:  scp $login@$ip:ca.crt $login@$ip:recovery.key ."
+		say "   On this server:    sudo rm ~$login/ca.crt ~$login/recovery.key"
+	else
+		say "   On your computer:  scp root@$ip:$ETC/tls/ca.crt root@$ip:$ETC/recovery.key ."
+	fi
+	say ""
+	say "3. Trust the certificate, otherwise passkey login does not work."
+	say "   Mac:     sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt"
+	say "   Windows: certutil -addstore -f Root ca.crt   (as administrator)"
+	say "   iPhone:  send ca.crt to it (AirDrop), install it under Settings > General > VPN & Device Management,"
+	say "            then switch it on under Settings > General > About > Certificate Trust Settings."
+	say ""
+	say "4. Move recovery.key to a safe place away from this server, for example a password"
+	say "   manager. Without it no backup can be read."
 	say ""
 	token=$(journalctl -u $SERVICE --no-pager 2>/dev/null | sed -n 's/.*First-run setup token.*: //p' | tail -1)
 	[ -z "$token" ] || say "Setup token for the first administrator: $token"
 	say "Backups go to $BACKUP_DIR. Change settings with: sudo $OPT/settings.sh"
 }
 
+# snapshot copies the running state to previous.new. keep_snapshot makes it the
+# rollback point only if the release changed, so running setup.sh again with the
+# same version keeps the way back to the earlier one.
 snapshot() {
-	local p=$STATE/previous
+	local p=$STATE/previous.new
 	rm -rf $p
 	install -d -m 0700 $p
 	cp -p $ETC/setup.conf $ETC/manager.json $ETC/backend.json $p/
@@ -330,20 +355,30 @@ snapshot() {
 	readlink $OPT/current >$p/release
 }
 
+keep_snapshot() {
+	local new=$STATE/previous.new
+	if [ -f $new/release ] && [ "$(cat $new/release)" != "$(readlink $OPT/current)" ]; then
+		rm -rf $STATE/previous
+		mv $new $STATE/previous
+	else
+		rm -rf $new
+	fi
+}
+
 # Whatever stops an update, the manager must not stay down.
 abort_update() {
 	trap - EXIT ERR
 	say "setup: the update stopped; bringing the previous version back" >&2
-	if [ -f $STATE/previous/release ]; then
-		restore_previous || die "the previous version did not start; see: journalctl -u $SERVICE"
+	if [ -f $STATE/previous.new/release ]; then
+		restore_from $STATE/previous.new || die "the previous version did not start; see: journalctl -u $SERVICE"
 	else
 		systemctl start $SERVICE
 	fi
 }
 
-restore_previous() {
-	local p=$STATE/previous
-	[ -f $p/release ] || die "nothing to roll back to"
+# restore_from DIR: the release, configuration and unit saved in DIR.
+restore_from() {
+	local p=$1
 	systemctl stop $SERVICE
 	ln -sfn "$(cat $p/release)" $OPT/current
 	cp -p $p/setup.conf $p/manager.json $p/backend.json $ETC/
@@ -355,19 +390,22 @@ restore_previous() {
 
 do_rollback() {
 	load_conf
-	restore_previous || die "the previous version did not start; see: journalctl -u $SERVICE"
+	[ -f $STATE/previous/release ] || die "nothing to roll back to"
+	restore_from $STATE/previous || die "the previous version did not start; see: journalctl -u $SERVICE"
 	mv $STATE/previous/data.tar.gz $STATE/data-before-update.tar.gz
 	rm -rf $STATE/previous
-	say "rolled back to $($OPT/current/manager -version); data is unchanged: $(origin_url)"
+	say "rolled back to $($OPT/current/manager -version): $(origin_url)"
+	say "data is kept; settings are those from before the update, later changes to them are undone"
 }
 
 do_update() {
 	load_conf
 	local src had_origin=$ORIGIN_KEY
-	src=$(find_release)
+	src=$(find_release) || exit 1
 	"$src/manager" -version >/dev/null || die "$src/manager does not run on this machine"
 	say "updating $($OPT/current/manager -version) to $("$src/manager" -version)"
-	rm -rf $STATE/previous
+	# Left over if an earlier update was cut off, for example by a power loss.
+	keep_snapshot
 	trap abort_update EXIT
 	systemctl stop $SERVICE
 	snapshot
@@ -379,6 +417,7 @@ do_update() {
 	mark_backups
 	start_checked || die "the new version did not start"
 	trap - EXIT
+	keep_snapshot
 	# Backups without the origin proof are refused from now on, so the first
 	# update that adds the proof waits for a new one.
 	if [ -z "$had_origin" ] && [ -n "$ORIGIN_KEY" ]; then
@@ -387,7 +426,8 @@ do_update() {
 		say "new backup: ${NEW_BACKUP%.record.json}"
 	fi
 	say "updated to $($OPT/current/manager -version): $(origin_url)"
-	say "undo with: sudo $OPT/setup.sh rollback"
+	[ ! -f $STATE/previous/release ] ||
+		say "back to $("$(cat $STATE/previous/release)/manager" -version): sudo $OPT/setup.sh rollback"
 }
 
 main() {
@@ -400,7 +440,8 @@ main() {
 		--host) HOST_ARG=${2:?--host needs a name} && shift ;;
 		--recovery-key-file) RECOVERY_KEY_FILE=${2:?--recovery-key-file needs a file} && shift ;;
 		-h | --help)
-			sed -n '3,16p' "${BASH_SOURCE[0]}"
+			# The comment block at the top, without the "#".
+			awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"
 			return 0
 			;;
 		*) die "unknown argument '$1' (see --help)" ;;

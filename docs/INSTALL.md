@@ -14,12 +14,29 @@ For one manager on its own Linux server (systemd, amd64 or arm64), ideally a sma
 sudo ./deploy/setup.sh                  # install; run it again from a newer archive to update
 sudo /opt/dbcm/settings.sh              # show settings
 sudo /opt/dbcm/settings.sh port 8443    # change one: port, backup-dir, backup-hours, backup-keep
-sudo /opt/dbcm/setup.sh rollback        # back to the state before the last update
+sudo /opt/dbcm/setup.sh rollback        # back to the version before the last update
 ```
 
-Defaults: HTTPS on port 443 under the server's full host name (`.internal` is appended to a name without a dot; `--host NAME` chooses another one at installation, later changes would orphan every passkey), backups of the manager's own data in `/var/backups/dbcm` every 24 hours, 14 kept. `setup.sh` creates the recovery key, the `origin_key` and a private certificate authority. It prints three things to do once: point the name at the server, import `/etc/dbcm/tls/ca.crt` on your computer (browsers accept passkeys only with a trusted certificate) and copy `/etc/dbcm/recovery.key` to a safe place off the server. `openssl` and `useradd` must be present. The server certificate is valid for 825 days; running `setup.sh` again renews it in the last 60.
+Defaults: HTTPS on port 443 under the server's full host name (`.internal` is appended to a name without a dot; `--host NAME` chooses another one at installation, later changes would orphan every passkey), backups of the manager's own data in `/var/backups/dbcm` every 24 hours, 14 kept. `setup.sh` creates the recovery key, the `origin_key` and a private certificate authority. `openssl` and `useradd` must be present. The server certificate is valid for 825 days; running `setup.sh` again renews it in the last 60.
 
-An update takes a safety copy of the data, and the first update that introduces the origin proof waits for a new backup, because older backups are refused. A rollback restores the earlier binaries and configuration and keeps the current data; settings changed after the update are lost.
+Before the first login, once (`setup.sh` prints these with your host name, address and user; `SERVER`, `ADDRESS` and `USER` are placeholders here):
+
+1. Point `SERVER` to the server in DNS. Without DNS, on a Mac or Linux computer: `echo 'ADDRESS SERVER' | sudo tee -a /etc/hosts`.
+2. Fetch the CA certificate and the recovery key. The key is readable by root only, so hand a copy to your login user first (logged in as `root`, a plain `scp` of the two `/etc/dbcm` paths is enough):
+
+   ```sh
+   sudo install -m 0600 -o USER -t ~USER /etc/dbcm/tls/ca.crt /etc/dbcm/recovery.key   # on the server
+   scp USER@ADDRESS:ca.crt USER@ADDRESS:recovery.key .                                  # on your computer
+   sudo rm ~USER/ca.crt ~USER/recovery.key                                             # on the server
+   ```
+
+3. Trust the certificate; browsers accept passkeys only with a trusted one.
+   - Mac: `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt`
+   - Windows, as administrator: `certutil -addstore -f Root ca.crt`
+   - iPhone and iPad: send `ca.crt` to the device (AirDrop), install it under Settings > General > VPN & Device Management, then enable it under Settings > General > About > Certificate Trust Settings. The name must resolve through DNS there.
+4. Move `recovery.key` to a safe place off the server, for example a password manager.
+
+An update takes a safety copy of the data, and the first update that introduces the origin proof waits for a new backup, because older backups are refused. A rollback restores the binaries and configuration from before the last version change and keeps the current data; settings changed after that update are lost. Running `setup.sh` again with the same version, for example to renew the certificate, keeps this rollback point.
 
 Restoring a backup into an empty manager (the recovery key must be readable by the service user for this one command):
 

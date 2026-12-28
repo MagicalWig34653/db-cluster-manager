@@ -61,6 +61,8 @@ jobs:
       - name: Deploy smokes (new install, settings, update from v0.2.0, rollback)
         run: |
           set -o pipefail
+          # What already listens on the runner; 443 must be free.
+          sudo ss -ltnp
           sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh dist/new dist/old dist/e4client 2>&1 | tee dist/smoke-${{ matrix.arch }}.log
       - name: Sign in with a real browser on a new installation
         run: |
