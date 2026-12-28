@@ -130,11 +130,18 @@ Owner scope: install the manager, click through it, put agents on all servers an
 
 Planning decisions for the work cards (reason: smallest usable path, each step testable):
 
-- Order: fix open security review findings, then one-command install (with the inventory gaps alongside), agents, server pages, read-only MCP, vulnerabilities.
+- Order: one-command install (with the inventory gaps alongside), agents, server pages, read-only MCP, vulnerabilities, then Swarm and Galera pictures. The security review findings are fixed.
 - The server pages replace the hosts table; there is no second page for the same content.
 - amd64 install smokes run on hosted CI runners; no owner server is needed for them.
 
-Open owner decisions: how an agent reaches a server (command shown in the UI, recommended, or SSH by the manager), and where the manager runs.
+Corrected 2026-12-27:
+
+- An agent is added with one command shown in the UI, on every server (with or without Swarm, amd64 and arm64). It only observes and cannot change anything. This was already part of the owner input of 2026-12-25, not an open decision.
+- AI access extends the existing `cli mcp`, no second server: its own revocable key, for which the manager itself refuses every change. Reason: a CLI session carries all rights of the account, including the UPS write tools.
+
+Open owner decisions: where the manager runs, and approval of the visualization draft.
+
+- 2026-12-28: the outdated "no release" statements belong to the first-version gap card, not to a second cleanup card. Reason: one piece of work, one card.
 
 ## 2026-12-26: UPS devices through NUT (card AC8C82CB)
 
@@ -155,4 +162,4 @@ Open owner decisions: how an agent reaches a server (command shown in the UI, re
 - Certificate revocation is checked for every agent command, not only when the connection is opened. Reason: a revocation must take effect immediately, also for long-lived connections.
 - 2026-12-26: logical dumps are loaded with `mariadb --sandbox`. Reason: a dump needs SQL only, so client commands for the shell and files stay off as a second line behind the proof of origin. Needs a MariaDB client 11.4.2 or newer in the jobs image (shipped: 11.4.13).
 - 2026-12-27: a backup without any proof of origin is refused with its own reason (message "made before the update …", API reason `backup_no_origin`), a wrong proof keeps the old one. Reason: people with older backups must not be led to suspect a wrong key or an attack.
-- Open (owner): whether backups made before this change need a deliberate, logged way to be restored.
+- 2026-12-27 (owner): no way to restore backups made before this change; they stay refused and a new backup is made right after the update.
