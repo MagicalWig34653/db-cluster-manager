@@ -349,3 +349,9 @@ Done with fakes: see [status](STATUS.md#backup-origin-encrypted-import-and-certi
 Merged with the current main state on 2026-12-26.
 2026-12-27: upgrade guides and refusal reason for backups made before the change.
 Next: owner decision on older backups; a lab run of backup, restore and metadata import with `origin_key`.
+
+## First usable version: card plan (2026-12-28, card B9D62A0B)
+
+Planning only, no code. Order: K1 one-command installation (`setup.sh`, `settings.sh`) with K5 gaps from the inventory in parallel, then K2 add a server with one command from the UI, K3 server pictures (needs owner approval of the draft), K4 read-only key for `cli mcp`, K6 vulnerabilities per server, K7 Swarm and Galera pictures after the first version.
+
+Limitation: the cards are not on the board yet. Next action: create them on the board, then start K1 and K5.

@@ -141,6 +141,8 @@ Corrected 2026-12-27:
 
 Open owner decisions: where the manager runs, and approval of the visualization draft.
 
+- 2026-12-28: the outdated "no release" statements belong to the first-version gap card, not to a second cleanup card. Reason: one piece of work, one card.
+
 ## 2026-12-26: UPS devices through NUT (card AC8C82CB)
 
 - **Read-only by construction:** the client has no `SET`, `INSTCMD` or `FSD`. Reason: owner's approval covers reading only.
