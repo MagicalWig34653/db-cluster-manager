@@ -20,7 +20,7 @@ await cdp.send('WebAuthn.addVirtualAuthenticator', {
 
 // Pictures carry a labelled line with the address, which a screenshot lacks.
 async function picture(name, check) {
-	for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+	for (const [size, viewport] of [['desktop', { width: 1280, height: 800 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
 		for (const theme of ['light', 'dark']) {
 			await page.setViewportSize(viewport);
 			await page.emulateMedia({ colorScheme: theme });
