@@ -12,7 +12,8 @@
 #          --from DIR            directory holding the manager binary to
 #                                install (default: the release this script is in)
 #          --recovery-key-file F update only, if the key was moved off the server
-set -eu -o pipefail
+set -Eeu -o pipefail
+trap 'printf "setup: stopped at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 ETC=/etc/dbcm
 DATA=/var/lib/dbcm
@@ -278,10 +279,11 @@ do_install() {
 	if [ ! -f $ETC/recovery.key ]; then
 		rm -f $STATE/init.json
 		$OPT/current/manager init -rp-id "$DBCM_HOST" -manager-addr 127.0.0.1 -installation "$INSTALLATION" \
-			-backup -recovery-key-out $ETC/recovery.key -out $STATE/init.json 2>/dev/null
+			-backup -recovery-key-out $ETC/recovery.key -out $STATE/init.json 2>$STATE/init.log ||
+			die "could not create the recovery key: $(tail -1 $STATE/init.log)"
 		chmod 0400 $ETC/recovery.key
 		RECIPIENT_KEY=$(sed -n 's/.*"recipientKey": *"\([^"]*\)".*/\1/p' $STATE/init.json)
-		rm -f $STATE/init.json
+		rm -f $STATE/init.json $STATE/init.log
 		[ -n "$RECIPIENT_KEY" ] || die "could not create the recovery key"
 		echo "$RECIPIENT_KEY" >$STATE/recipient-key
 	else
