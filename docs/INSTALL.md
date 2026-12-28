@@ -4,7 +4,7 @@ title: Installation and packaging
 
 # Installation and packaging
 
-Technical guide for installing the manager. The arm64 manager image and single-instance stack ran on lab VMs in [E7](../tests/p0/results/e7-stack-deploy.md); the whole path below, including backups and a point-in-time restore, was followed from this page and the linked guides in [E16](../tests/p0/results/e16-install-walkthrough.md), by a reader who also knew the code, (three lab VMs, arm64, Docker 29.9.2). The three-service HA stack ran on lab Swarms in [E9](../tests/p0/results/e9-ha-proxy-writer.md) and [E12](../tests/p0/results/e12-recovery-autofailover-rolling.md) through test scripts; a deploy by hand from this page has not been run (the [independent walkthrough](INSTALL-WALKTHROUGH.md) stopped before it). Native amd64 deployment, Compose and the updated CI/release workflows remain unverified. Static deployment checks do not prove image builds or runtime compatibility. No release image or signature exists yet; manager configuration backup has no scheduler or API.
+Technical guide for installing the manager. The arm64 manager image and single-instance stack ran on lab VMs in [E7](../tests/p0/results/e7-stack-deploy.md); the whole path below, including backups and a point-in-time restore, was followed from this page and the linked guides in [E16](../tests/p0/results/e16-install-walkthrough.md), by a reader who also knew the code, (three lab VMs, arm64, Docker 29.9.2). The three-service HA stack ran on lab Swarms in [E9](../tests/p0/results/e9-ha-proxy-writer.md) and [E12](../tests/p0/results/e12-recovery-autofailover-rolling.md) through test scripts; a deploy by hand from this page has not been run (the [independent walkthrough](INSTALL-WALKTHROUGH.md) stopped before it). Native amd64 deployment, Compose and the updated CI/release workflows remain unverified. Static deployment checks do not prove image builds or runtime compatibility. Release archives and images are published ([v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0), 2026-12-24); the steps on this page build from the repository, installing from a release image has not been tested and the image signatures have not been verified. Manager configuration backup has no scheduler or API.
 
 ## One server with setup.sh
 
@@ -50,12 +50,12 @@ sudo runuser -u dbcm -- /opt/dbcm/current/manager metastore-import -config /etc/
 sudo rm /var/lib/dbcm.key && sudo systemctl start dbcm-manager
 ```
 
-Limits: no version containing `setup.sh` is published yet; agents, Swarm features and database backups are not configured by it. Tested by `tests/install/smoke.sh` (new installation, setting, update from v0.2.0, rollback) on fresh Ubuntu 24.04 machines; other distributions are untested.
+Limits: the published versions (up to v0.2.0) do not contain `setup.sh` yet, so build the release directory from this repository; agents, Swarm features and database backups are not configured by it. Tested by `tests/install/smoke.sh` (new installation, setting, update from v0.2.0, rollback) on fresh Ubuntu 24.04 machines; other distributions are untested.
 
 ## Before you start
 
 - **A Docker Swarm that you own**, at least three nodes for a three-node Galera cluster (the manager does not create the Swarm): `docker swarm init --advertise-addr <ip>` on the first node, then on each other node the `docker swarm join ...` command that `docker swarm join-token manager` (or `worker`) prints on the first node (managers if you want a redundant Swarm; the HA stack needs three managers). Docker 29.x with Buildx (`docker buildx version`) on the node that builds the images.
-- **The repository** (a `git clone` or an unpacked source archive) on the node where you build the images and deploy the stack: the commands below use `deploy/Dockerfile`, `deploy/Dockerfile.jobs` and `deploy/stack.yaml` from it. There is no release image yet.
+- **The repository** (a `git clone` or an unpacked source archive) on the node where you build the images and deploy the stack: the commands below use `deploy/Dockerfile`, `deploy/Dockerfile.jobs` and `deploy/stack.yaml` from it. The steps below build the images from it; the published release images have not been tried with them.
 - **Rootful Docker.** The stacks mount `/var/run/docker.sock` and rely on Swarm's host networking; rootless Docker (for example the default of Lima's `docker` template) is not supported. The lab enabled the system daemon instead.
 - **Docker access.** The commands assume your user may run `docker` (group `docker`). With `sudo`, environment variables are dropped: write `sudo env DBCM_MANAGER_NODE=... docker stack deploy ...` (step 5), not `VAR=... sudo docker ...`.
 - **Internet access** from every node to pull the database image, or a registry/`docker save | docker load` path (the manager never pulls images).
@@ -198,7 +198,7 @@ The renewal loop checks on start and every 12 hours, renews within 30 days of ex
 
 ## Binary install (without containers)
 
-No release archive has been published yet, so this section applies only after a first release (until then use `make build` from the repository). Without `-config` the binary starts in prototype mode: UI, health and version only, no state (see "What the manager does today"). Download the archive for your platform, verify, extract, run:
+Release archives for linux amd64 and arm64 are published ([v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0)); `main` is ahead of them (use `make build` from the repository for the current state). Without `-config` the binary starts in prototype mode: UI, health and version only, no state (see "What the manager does today"). Download the archive for your platform, verify, extract, run:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing

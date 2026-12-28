@@ -4,7 +4,7 @@
 
 # cluster-manager
 
-An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation, not production software.** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) is published (2026-12-06), but nothing has been installed from its archives or images yet.
+An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation, not production software.** [v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0) is published (2026-12-24); its archive is the starting point of the install test, its images have not been installed.
 
 [![Build](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml)
 [![Docs](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml)
@@ -18,7 +18,7 @@ An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB 
 - **Only tested against fakes or invented data:** logical (SQL export) backups, services, image builds, vulnerabilities, key rotation, notification delivery, dashboards, and most newer web pages, including those for patching and host backups.
 - **Missing:** any run on an amd64 server, more users and roles, database and database-user management, adopting existing clusters, an observe-only mode for servers.
 
-Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.1.0.
+Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.2.0.
 
 ![Cluster detail page of the web UI](docs/assets/screenshots/real/real-cluster-detail.png)
 

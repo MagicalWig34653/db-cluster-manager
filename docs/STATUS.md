@@ -1,8 +1,16 @@
 # Current status
 
-Updated: 2026-12-26.
+Updated: 2026-12-28.
 
-Start of a new session: read the summary below, then [the hand-off](handoffs/NEXT-SESSION.md) (lab rules, open owner decisions).
+Start of a new session: read the summary below; lab rules are in [TESTING](TESTING.md), decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
+
+## Unverified pages marked, click-through against the real manager (2026-12-28; no Swarm, no VM)
+
+- **Marked:** every page without a run against a real manager shows "unverified" in the navigation and on the page; unverified actions on proven pages (maintenance, agent runtimes, host revoke, node replacement, scaling and database update, drift, writer switch) say so too. One list: `web/src/lib/verification.ts`; a new page starts out marked.
+- **Click-through:** `web/e2e-real/core.spec.ts` (setup, sign-in, hosts, events, notifications, settings) passed against the real manager binary on linux/amd64 in a container. The Docker API and the NUT server were small stand-ins written into the test; no Docker, Swarm or agent ran.
+- **Fixed on the way:** a manager with nothing to observe filled its inbox with "no usable data" notifications (rules about backups, certificates, disk and proxy have no collector wired in `cmd/manager`); events and alerts appeared in English in the German UI.
+- **Open:** backup age, certificate expiry, disk and proxy alerts never fire in the shipped manager, because nothing collects those metrics. Other manager sentences (backups, recovery, keys, services) are still English in the German UI.
+- **Release:** the latest published version is v0.2.0 (2026-12-24); it does not contain `setup.sh`.
 
 ## One-command installation (2026-12-28; arm64 lab VM and CI runners)
 
@@ -35,13 +43,13 @@ The audit's blocker B1 and high findings H-1 to H-6 are fixed in the web UI: tab
 
 This section and the [README feature table](../README.md#features-and-verification-status) win over older sections below, which are a dated history and partly outdated.
 
-- **Release:** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) was published on 2026-12-06 (tag `97226a5`; archives for linux amd64/arm64, SBOMs, images on `ghcr.io`, the manager image manifest is readable anonymously and lists amd64 and arm64). Nothing has been installed from these artifacts. `main` is ahead of the tag.
+- **Release:** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) was published on 2026-12-06 (v0.2.0 followed on 2026-12-24) (tag `97226a5`; archives for linux amd64/arm64, SBOMs, images on `ghcr.io`, the manager image manifest is readable anonymously and lists amd64 and arm64). Nothing has been installed from these artifacts. `main` is ahead of the tag.
 - **Real manager on arm64 lab VMs:** Galera create and rolling restart (API and UI), outage detection and full-outage recovery (API), backup, inspection restore and point-in-time recovery (API and UI), cluster deletion (API), three replicas with leader loss and rolling redeploy, fresh-server setup, patch reports and an approved apt apply on Debian (API, E17), restic host backups to S3 (API).
 - **Fakes or mock data only:** account recovery, scale and database update, node replacement, restore of a copy into a new cluster, manager configuration backup, logical (SQL export) backups, dnf apply and reboot handling in patching, host and agent revocation, services, registries, image build and update, vulnerabilities, notification delivery, dashboards, maintenance, drift, key and membership operations, Kubernetes and SSH provisioning. Most of their UI pages have never run against a real manager.
 - **Missing:** further users and roles (no API), database and database-user management (library only), adoption of existing clusters, observe-only server mode, UI for zero-UUID recovery, creating backup copies and restic sources.
 - **Not verified:** any real amd64 host, a version upgrade of a running manager, load or production-sized data, an independent security review, an installation by a reader without code knowledge including the HA stack.
 
-Next, in this order: correct the remaining outdated "no release" statements in the docs; hide or label unfinished pages; security review; amd64 run from the release image; VM checks from [the hand-off](handoffs/NEXT-SESSION.md) (copy restore into a new cluster, UI against the real manager, cluster changes, bootstrap with container agent and `join-manager`, manager backup and upgrade); independent installation walkthrough.
+Next, in this order: security review; amd64 run from the release image; VM checks (copy restore into a new cluster, UI against the real manager, cluster changes, bootstrap with container agent and `join-manager`, manager backup and upgrade); independent installation walkthrough.
 
 ## Shared document store package (2026-12-22; refactoring)
 

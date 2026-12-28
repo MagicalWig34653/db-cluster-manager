@@ -45,3 +45,16 @@ test('unverified actions on proven pages are marked', async ({ page }) => {
 	await page.getByRole('button', { name: 'Runtimes' }).first().click();
 	await expect(page.getByTestId('unverified-panel').first()).toContainText('Unverified');
 });
+
+test('the marks fit into the navigation on a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page, '/services', 'de');
+	await page.screenshot({ path: 'e2e-results/shots/unverified-phone-page.png' });
+	await page.getByRole('button', { name: /Navigation/ }).click();
+	const mark = page.getByRole('dialog').getByTestId('unverified-mark').first();
+	await expect(mark).toBeVisible();
+	const overflow = await page.getByRole('dialog').evaluate((d) => d.scrollWidth - d.clientWidth);
+	expect(overflow).toBeLessThanOrEqual(0);
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: 'e2e-results/shots/unverified-phone-nav.png' });
+});

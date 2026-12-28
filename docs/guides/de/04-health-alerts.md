@@ -24,7 +24,7 @@ Beobachtet nach `docker kill` eines Containers: nach 10 s `degraded` und Knoten 
 
 ## Alarmregeln und Metriken
 
-Es gibt vorgeschlagene Standardregeln: Galera-Größendefizit (1 min), keine Primary-Komponente (30 s), Flow Control über 0,1 für 2 min, Host-Datenträger über 90 %, Backup-Alter über Plan, Zertifikatsablauf unter 14 und 3 Tagen, Ziel nicht erreichbar, Proxy ohne Schreibknoten. Jede Regel hat Schweregrad und Wiederholsperre. Nur [Fakes]: Engine, eigener Zeitreihenspeicher und Dashboard-API sind unit-getestet; die Sammler für viele dieser Reihen sind nicht an echte Hosts angeschlossen, daher können mehrere Regeln in einer echten Installation noch nicht auslösen. Aufbewahrungsgrenzen und ein Langzeitarchiv auf S3/SFTP sind Bibliothekscode [Fakes].
+Es gibt vorgeschlagene Standardregeln: Galera-Größendefizit (1 min), keine Primary-Komponente (30 s), Flow Control über 0,1 für 2 min, Host-Datenträger über 90 %, Backup-Alter über Plan, Zertifikatsablauf unter 14 und 3 Tagen, Ziel nicht erreichbar, Proxy ohne Schreibknoten. Jede Regel hat Schweregrad und Wiederholsperre. Nur [Fakes]: Engine, eigener Zeitreihenspeicher und Dashboard-API sind unit-getestet; die Sammler für viele dieser Reihen sind nicht an echte Hosts angeschlossen, daher können mehrere Regeln in einer echten Installation noch nicht auslösen. Solange nichts Werte liefern kann (kein Sammler oder noch kein Cluster), bleibt eine solche Regel unbekannt und erzeugt keine Meldung. Aufbewahrungsgrenzen und ein Langzeitarchiv auf S3/SFTP sind Bibliothekscode [Fakes].
 
 Dashboards (`/api/v1/dashboards`, `/api/v1/metrics/query`) zeigen SVG-Diagramme in der Oberfläche. Einmal in headless Chromium gegen Fakes dargestellt [Fakes].
 
