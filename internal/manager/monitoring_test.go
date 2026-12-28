@@ -397,3 +397,28 @@ func TestMonitoringWithoutDataDirOnlyServesDashboards(t *testing.T) {
 		t.Fatal("invalid rules must be rejected")
 	}
 }
+
+// A new manager has nothing to observe. Its inbox must not fill with "no usable
+// data" for clusters that do not exist or for metrics nothing collects.
+func TestNothingToObserveRaisesNoNotification(t *testing.T) {
+	rules := alerts.DefaultRules()
+	for i := range rules {
+		rules[i].For = 0
+	}
+	c, mons := monCluster(t, 1, &fakeStatusSrc{primary: true}, func(_ string, cfg *MonitoringConfig) { cfg.Rules = rules })
+	m := mons[c.leader().cfg.NodeID]
+	waitFor(t, "rules evaluated", func() bool { return len(m.Status().Alerts) > 0 })
+	time.Sleep(200 * time.Millisecond)
+	notes, err := m.Notifications(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) != 0 {
+		t.Fatalf("notifications without anything to observe: %+v", notes)
+	}
+	for _, i := range m.Status().Alerts {
+		if i.State == alerts.StateOK {
+			t.Fatalf("no data must not be ok: %+v", i)
+		}
+	}
+}
