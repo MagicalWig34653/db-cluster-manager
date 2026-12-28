@@ -103,7 +103,7 @@ import() {
 }
 
 step "case 1: new installation with defaults"
-"$NEW/deploy/setup.sh" || die "setup.sh"
+"$NEW/deploy/setup.sh" | tee "$WORK/setup.out" || die "setup.sh"
 healthy || die "not healthy over HTTPS"
 ok "setup.sh, healthy over HTTPS, version $(running_version)"
 runuser -u nobody -- cat $ETC/tls/ca.crt >/dev/null || die "the CA file cannot be fetched without root"
@@ -111,6 +111,24 @@ for f in recovery.key setup.conf backend.json manager.json tls/ca.key tls/server
 	! runuser -u nobody -- cat "$ETC/$f" >/dev/null 2>&1 || die "$f is readable by everyone"
 done
 ok "CA file readable, secrets are not"
+help=$("$NEW/deploy/setup.sh" --help)
+[[ $help == *rollback* && $help != *pipefail* && $help != *trap* ]] || die "--help shows code: $help"
+missing=$("$NEW/deploy/setup.sh" update --from "$WORK" 2>&1) && die "an update without a binary reported success"
+[[ $missing != *"stopped at line"* ]] || die "unclear error: $missing"
+ok "help and errors contain no code"
+# The closing output says how the two files reach the user's computer: run the
+# server-side lines exactly as printed. The scp line needs a second machine.
+for f in "scp " "ca.crt" "recovery.key" "add-trusted-cert"; do
+	grep -q -- "$f" "$WORK/setup.out" || die "closing output lacks '$f'"
+done
+if [ "${SUDO_USER:-root}" != root ]; then
+	bash -c "$(grep -o 'sudo install .*' "$WORK/setup.out")" || die "the printed copy command failed"
+	home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+	runuser -u "$SUDO_USER" -- cat "$home/ca.crt" "$home/recovery.key" >/dev/null || die "the copies are not readable by $SUDO_USER"
+	bash -c "$(grep -o 'sudo rm .*' "$WORK/setup.out")" || die "the printed clean-up command failed"
+	[ ! -e "$home/recovery.key" ] || die "the recovery key copy was left behind"
+	ok "printed commands hand the files to $SUDO_USER"
+fi
 create_admin
 login
 api_backup
@@ -132,6 +150,9 @@ ok "account and backups kept"
 healthy || die "the update lost the port setting"
 login
 ok "running setup.sh again updates and keeps the setting"
+! /opt/dbcm/setup.sh rollback || die "rollback reported success without an earlier version"
+healthy || die "the refused rollback broke the manager"
+ok "no rollback offered without an earlier version"
 /opt/dbcm/settings.sh backup-dir /srv/dbcm-backups || die "settings.sh backup-dir"
 for _ in $(seq 90); do
 	[ -n "$(find /srv/dbcm-backups -name '*.record.json')" ] && break
@@ -181,11 +202,17 @@ import "$new_backup" $MANAGER || die "restore the backup made by the update"
 ok "new backup restored"
 login
 
-step "case 4: rollback"
+step "case 4: update, setup.sh again, a failed update, rollback"
+"$NEW/deploy/setup.sh" || die "setup.sh again after the update"
+! "$NEW/deploy/setup.sh" --from "$WORK/broken" || die "a broken update reported success"
+healthy || die "not healthy after the failed update"
 /opt/dbcm/setup.sh rollback || die "rollback"
 [ "$(running_version)" = "$old_version" ] || die "rollback left $(running_version)"
 healthy || die "not healthy after the rollback"
 ok "rollback to $old_version"
+! /opt/dbcm/setup.sh rollback || die "a second rollback reported success"
+[ "$(running_version)" = "$old_version" ] && healthy || die "the refused rollback changed something"
+ok "a second rollback is refused"
 login
 api_backup
 import "$(newest_backup)" $MANAGER || die "restore a backup made after the rollback"
