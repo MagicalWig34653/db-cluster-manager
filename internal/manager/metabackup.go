@@ -312,6 +312,9 @@ type MetaRecord struct {
 	Collections  int       `json:"collections"`
 	Revision     uint64    `json:"revision"`
 	By           string    `json:"by"`
+	// OriginProof marks an export that carries the origin proof (ADR 0033).
+	// Records written before it exist without the field.
+	OriginProof bool `json:"originProof,omitempty"`
 }
 
 func metaObjectName(created time.Time, installation string) string {
@@ -456,7 +459,7 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	}
 	sum := sha256.Sum256(sealed)
 	rec := MetaRecord{Name: name, Created: now.UTC(), Installation: st.InstallationID, Size: int64(len(sealed)), SHA256: hex.EncodeToString(sum[:]),
-		Documents: len(exp.Docs), Collections: exp.Collections(), Revision: exp.Revision, By: actor.ID}
+		Documents: len(exp.Docs), Collections: exp.Collections(), Revision: exp.Revision, By: actor.ID, OriginProof: true}
 	payload, err := json.Marshal(rec)
 	if err != nil {
 		return api.MetastoreBackup{}, err
@@ -522,12 +525,13 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 		return
 	}
 	if be, recs, err := b.metaRecords(ctx); err == nil {
-		// Only a backup whose content verifies postpones the next one.
+		// Only a backup that can be imported postpones the next one: its
+		// content verifies and it carries an origin proof.
 		for _, rec := range recs {
 			if b.now().Sub(rec.Created) >= b.MetaInterval {
 				break
 			}
-			if b.metaVerified(ctx, be, rec) {
+			if rec.OriginProof && b.metaVerified(ctx, be, rec) {
 				return
 			}
 		}

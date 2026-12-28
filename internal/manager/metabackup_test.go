@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -212,5 +213,53 @@ func TestScheduledMetastoreBackupRetentionAndFailureNotice(t *testing.T) {
 	}
 	if n.ev[0].Severity != notify.SeverityCritical {
 		t.Fatalf("severity %v", n.ev[0].Severity)
+	}
+}
+
+// A backup recorded before backups carried an origin proof (v0.2.0) cannot be
+// imported any more, so it must not postpone the next scheduled one.
+func TestScheduledMetastoreBackupReplacesRecordWithoutOriginProof(t *testing.T) {
+	env, _, _, _ := metaEnv(t)
+	ctx := context.Background()
+	env.b.MetaInterval = 24 * time.Hour
+	if _, err := EnsureSystemBinding(env.ops.Authorizer.Policy()); err != nil {
+		t.Fatal(err)
+	}
+	env.clock.Set(time.Date(2026, 10, 22, 1, 0, 0, 0, time.UTC))
+	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
+	list, err := env.b.MetastoreBackups(ctx)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	// Rewrite the record in the old form: same fields, no originProof.
+	rec, err := env.b.readMetaRecord(ctx, env.be, list[0].Name+metaRecordSuffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old map[string]any
+	if err := json.Unmarshal(payload, &old); err != nil {
+		t.Fatal(err)
+	}
+	delete(old, "originProof")
+	payload, _ = json.Marshal(old)
+	signed, err := backup.Sign(env.b.Keys, metaSignPurpose, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, err := backup.EncodeSigned(signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.be.Put(ctx, rec.Name+metaRecordSuffix, bytes.NewReader(enc)); err != nil {
+		t.Fatal(err)
+	}
+	env.clock.Set(time.Date(2026, 10, 22, 2, 0, 0, 0, time.UTC))
+	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
+	if list, _ := env.b.MetastoreBackups(ctx); len(list) != 2 {
+		t.Fatalf("no new backup after a record without origin proof: %+v", list)
 	}
 }
