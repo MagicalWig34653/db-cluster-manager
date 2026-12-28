@@ -162,7 +162,7 @@ wait_for_backup() {
 
 ensure_certificates() {
 	local t=$ETC/tls ip san
-	install -d -o root -g dbcm -m 0750 $t
+	install -d -o root -g dbcm -m 0751 $t
 	if [ ! -f $t/ca.crt ]; then
 		openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
 			-subj "/CN=cluster-manager CA $INSTALLATION" \
@@ -271,7 +271,7 @@ do_install() {
 	src=$(find_release)
 
 	id dbcm >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir $DATA --shell /usr/sbin/nologin dbcm
-	install -d -o root -g dbcm -m 0750 $ETC
+	install -d -o root -g dbcm -m 0751 $ETC
 	install -d -m 0700 $STATE
 	install -d -o dbcm -g dbcm -m 0700 $DATA
 	install -d -m 0755 "$(dirname /var/backups/dbcm)"

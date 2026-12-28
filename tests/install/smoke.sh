@@ -106,6 +106,11 @@ step "case 1: new installation with defaults"
 "$NEW/deploy/setup.sh" || die "setup.sh"
 healthy || die "not healthy over HTTPS"
 ok "setup.sh, healthy over HTTPS, version $(running_version)"
+runuser -u nobody -- cat $ETC/tls/ca.crt >/dev/null || die "the CA file cannot be fetched without root"
+for f in recovery.key setup.conf backend.json manager.json tls/ca.key tls/server.key; do
+	! runuser -u nobody -- cat "$ETC/$f" >/dev/null 2>&1 || die "$f is readable by everyone"
+done
+ok "CA file readable, secrets are not"
 create_admin
 login
 api_backup
