@@ -5,6 +5,18 @@ import type { MessageKey, Params } from './i18n';
 type Translate = (key: MessageKey, params?: Params) => string;
 
 const rules: [RegExp, MessageKey][] = [
+	// internal/manager: events
+	[/^manager (?<node>\S+) is now in charge; (?<count>\d+) unfinished operation\(s\) taken over$/, 'mtLeader'],
+	[/^(?<actor>\S+) deployed agents: service (?<service>\S*), (?<enrolled>\d+) enrolled, (?<revoked>\d+) revoked, (?<failed>\d+) failed$/, 'mtAgentsDeployed'],
+	[/^(?<actor>\S+) changed the notification settings$/, 'mtNotifyChanged'],
+	[/^(?<actor>\S+) put host (?<host>\S+) into maintenance \((?<count>\d+) operation\(s\)\); replacement on it is paused$/, 'mtMaintOn'],
+	[/^(?<actor>\S+) ended maintenance of host (?<host>\S+) \((?<count>\d+) operation\(s\) start its nodes\)$/, 'mtMaintOff'],
+	[/^operation (?<id>\S+) \((?<kind>[^)]+)\) succeeded$/, 'mtOpOk'],
+	[/^operation (?<id>\S+) \((?<kind>[^)]+)\) failed$/, 'mtOpFailed'],
+	[/^operation (?<id>\S+) \((?<kind>[^)]+)\) aborted$/, 'mtOpAborted'],
+	[/^(?<actor>\S+) requested cluster (?<name>.+) \((?<count>\d+) nodes\), operation (?<id>\S+)$/, 'mtClusterRequested'],
+	[/^(?<actor>\S+) requested replacement of (?<name>.+), operation (?<id>\S+)$/, 'mtReplaceRequested'],
+	[/^(?<actor>\S+) aborted operation (?<id>\S+)$/, 'mtAbortedBy'],
 	// internal/alerts/defaults.go, internal/manager/ups.go
 	[/^(?<name>.+): Power failure, running on battery$/, 'mtUpsOutage'],
 	[/^(?<name>.+): Power is back$/, 'mtUpsBack'],
@@ -82,7 +94,31 @@ const rules: [RegExp, MessageKey][] = [
 	[/^A daemon restart affects all containers on this host: they stop and restart/, 'mtRestartStops']
 ];
 
+// internal/alerts/defaults.go: an alert reads "<summary>: <what> (value <v>)".
+const summaries: Record<string, MessageKey> = {
+	'Galera cluster has fewer nodes than expected': 'mtSumSize',
+	'Galera node is not part of the Primary component': 'mtSumPrimary',
+	'Galera flow control is pausing replication': 'mtSumFlow',
+	'Database volume is almost full': 'mtSumDisk',
+	'Newest backup is older than the policy allows': 'mtSumBackup',
+	'Certificate expires within 14 days': 'mtSumCert14',
+	'Certificate expires within 3 days': 'mtSumCert3',
+	'A monitored target cannot be observed': 'mtSumTarget',
+	'Routing proxy has no writer': 'mtSumProxy'
+};
+const happened: Record<string, MessageKey> = {
+	'no usable data; state unknown': 'mtAlertUnknown',
+	'condition met': 'mtAlertMet',
+	'still firing': 'mtAlertStill',
+	'condition cleared': 'mtAlertCleared'
+};
+
 export function managerText(text: string, t: Translate): string {
+	const alert = /^(?<summary>[^:]+): (?<what>[^(]+?)(?: \(value (?<value>[^)]+)\))?$/.exec(text)?.groups;
+	if (alert && Object.hasOwn(summaries, alert.summary) && Object.hasOwn(happened, alert.what)) {
+		const parts = { summary: t(summaries[alert.summary]), what: t(happened[alert.what]) };
+		return alert.value === undefined ? t('mtAlert', parts) : t('mtAlertValue', { ...parts, value: alert.value });
+	}
 	// internal/alerts/eval.go counts short interruptions behind the sentence.
 	const again = /^(?<text>.+) \(after (?<count>\d+) more short interruptions?\)$/.exec(text)?.groups;
 	if (again) return t(again.count === '1' ? 'mtUpsAfterOne' : 'mtUpsAfterMany', { text: managerText(again.text, t), count: again.count });
