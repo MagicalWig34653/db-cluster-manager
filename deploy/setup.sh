@@ -165,7 +165,7 @@ ensure_certificates() {
 	install -d -o root -g dbcm -m 0750 $t
 	if [ ! -f $t/ca.crt ]; then
 		openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
-			-subj "/CN=cluster-manager CA ($DBCM_HOST)" \
+			-subj "/CN=cluster-manager CA $INSTALLATION" \
 			-addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
 			-keyout $t/ca.key -out $t/ca.crt 2>/dev/null
 		chmod 0600 $t/ca.key
@@ -178,7 +178,8 @@ ensure_certificates() {
 	san="DNS:$DBCM_HOST,DNS:localhost,IP:127.0.0.1"
 	ip=$(primary_ip)
 	[ -z "$ip" ] || san="$san,IP:$ip"
-	openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=$DBCM_HOST" \
+	# The name is in the SAN only: a common name ends at 64 characters.
+	openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=cluster-manager" \
 		-keyout $t/server.key -out $t/server.csr 2>/dev/null
 	printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' "$san" >$t/server.ext
 	openssl x509 -req -in $t/server.csr -CA $t/ca.crt -CAkey $t/ca.key -CAcreateserial -days 825 \
