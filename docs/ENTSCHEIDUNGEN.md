@@ -2,6 +2,10 @@
 
 Updated: 2026-10-26. [Requirements](KONZEPT.md) are the canonical detailed record of confirmed user choices. [ADR 0001](decisions/0001-product-direction.md) records the resulting product direction.
 
+## One-command installation (2026-12-28, card 2E277CF9)
+
+`deploy/setup.sh` installs the release binaries as a systemd service with HTTPS from a private CA; `deploy/settings.sh` changes settings. Rejected: a container install (needs Docker on a fresh server and published images) and a self-signed certificate without CA (browsers refuse passkeys). `/etc/dbcm/setup.conf` is the only source; all other files are generated from it. A host name without a dot gets `.internal`, because the passkey library rejects single labels. A rollback restores binaries and configuration and keeps the current data. A metadata backup recorded without an origin proof no longer postpones the next one, and none is written before the data key has its recovery envelope (both would otherwise leave only backups that cannot be imported).
+
 ## Review correction mechanisms (2026-11-17; static evidence only)
 
 Backup inspection pins and retention reservations now contend through the same backup record version in replicated transactions. A process-local mutex was rejected because it would not fence another manager after a leadership change. Reservations remain durable until cleanup finishes. Metrics archive readers use copied metadata plus Store-lock-protected file pins; pending uploads also block retention, with sample admission refusing work when the disk budget is exhausted. Holding the Store lock across remote uploads was rejected because it would block ingestion and queries for network latency. SFTP publication now requires atomic `posix-rename`; deleting the destination before ordinary rename was rejected because a disconnect destroys the previous backup. These mechanisms follow the existing safety requirements; they do not introduce new product permissions or automatic recovery. Regression tests were authored but not executed under the owner's command restrictions. [The report](../BERICHT-FIXES.md) lists limitations and the caller's verification steps.

@@ -6,6 +6,35 @@ title: Installation and packaging
 
 Technical guide for installing the manager. The arm64 manager image and single-instance stack ran on lab VMs in [E7](../tests/p0/results/e7-stack-deploy.md); the whole path below, including backups and a point-in-time restore, was followed from this page and the linked guides in [E16](../tests/p0/results/e16-install-walkthrough.md), by a reader who also knew the code, (three lab VMs, arm64, Docker 29.9.2). The three-service HA stack ran on lab Swarms in [E9](../tests/p0/results/e9-ha-proxy-writer.md) and [E12](../tests/p0/results/e12-recovery-autofailover-rolling.md) through test scripts; a deploy by hand from this page has not been run (the [independent walkthrough](INSTALL-WALKTHROUGH.md) stopped before it). Native amd64 deployment, Compose and the updated CI/release workflows remain unverified. Static deployment checks do not prove image builds or runtime compatibility. No release image or signature exists yet; manager configuration backup has no scheduler or API.
 
+## One server with setup.sh
+
+For one manager on its own Linux server (systemd, amd64 or arm64), ideally a small VM that is not one of the watched servers. No Docker or Swarm is needed. Unpack a release archive of this version on the server and run:
+
+```sh
+sudo ./deploy/setup.sh                  # install; run it again from a newer archive to update
+sudo /opt/dbcm/settings.sh              # show settings
+sudo /opt/dbcm/settings.sh port 8443    # change one: port, backup-dir, backup-hours, backup-keep
+sudo /opt/dbcm/setup.sh rollback        # back to the state before the last update
+```
+
+Defaults: HTTPS on port 443 under the server's full host name (`.internal` is appended to a name without a dot; `--host NAME` chooses another one at installation, later changes would orphan every passkey), backups of the manager's own data in `/var/backups/dbcm` every 24 hours, 14 kept. `setup.sh` creates the recovery key, the `origin_key` and a private certificate authority. It prints three things to do once: point the name at the server, import `/etc/dbcm/tls/ca.crt` on your computer (browsers accept passkeys only with a trusted certificate) and copy `/etc/dbcm/recovery.key` to a safe place off the server. `openssl` and `useradd` must be present.
+
+An update takes a safety copy of the data, and the first update that introduces the origin proof waits for a new backup, because older backups are refused. A rollback restores the earlier binaries and configuration and keeps the current data; settings changed after the update are lost.
+
+Restoring a backup into an empty manager (the recovery key must be readable by the service user for this one command):
+
+```sh
+sudo systemctl stop dbcm-manager
+sudo mv /var/lib/dbcm /var/lib/dbcm.old
+sudo install -d -o dbcm -g dbcm -m 0700 /var/lib/dbcm
+sudo install -o dbcm -m 0400 /etc/dbcm/recovery.key /var/lib/dbcm.key
+sudo runuser -u dbcm -- /opt/dbcm/current/manager metastore-import -config /etc/dbcm/manager.json \
+  -in /var/backups/dbcm/metastore-NAME.dbcms -recovery-key-file /var/lib/dbcm.key
+sudo rm /var/lib/dbcm.key && sudo systemctl start dbcm-manager
+```
+
+Limits: no version containing `setup.sh` is published yet; agents, Swarm features and database backups are not configured by it. Tested by `tests/install/smoke.sh` (new installation, setting, update from v0.2.0, rollback) on fresh Ubuntu 24.04 machines; other distributions are untested.
+
 ## Before you start
 
 - **A Docker Swarm that you own**, at least three nodes for a three-node Galera cluster (the manager does not create the Swarm): `docker swarm init --advertise-addr <ip>` on the first node, then on each other node the `docker swarm join ...` command that `docker swarm join-token manager` (or `worker`) prints on the first node (managers if you want a redundant Swarm; the HA stack needs three managers). Docker 29.x with Buildx (`docker buildx version`) on the node that builds the images.

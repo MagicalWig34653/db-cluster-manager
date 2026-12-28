@@ -1,0 +1,88 @@
+name: Install smoke
+# deploy/setup.sh and deploy/settings.sh on a fresh runner with systemd.
+on:
+  pull_request:
+    paths:
+      - deploy/setup.sh
+      - deploy/settings.sh
+      - tests/install/**
+      - web/e2e-install/**
+      - cmd/manager/**
+      - internal/manager/metabackup.go
+      - .github/workflows/install.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    name: Install ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            old_sha256: 237fd4b1ab263348c20401125bb9884749c20975c354ec7dced5bd2b7e33eac4
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            old_sha256: 3de1e6575e3d2962e75bbc963e07490a62180db430d116902d6a27f580a26fbc
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the release directory and fetch v0.2.0
+        env:
+          ARCH: ${{ matrix.arch }}
+          OLD_SHA256: ${{ matrix.old_sha256 }}
+        run: |
+          set -eu
+          (cd web && npm ci && npm run build)
+          mkdir -p dist/new/deploy dist/old
+          cp deploy/setup.sh deploy/settings.sh dist/new/deploy/
+          PKG=github.com/MagicalWig34653/db-cluster-manager/internal/version
+          for c in manager agent cli; do
+            CGO_ENABLED=0 go build -trimpath -ldflags "-X ${PKG}.Version=0.3.0-dev" -o "dist/new/$c" "./cmd/$c"
+          done
+          CGO_ENABLED=0 go build -o dist/e4client ./tests/p0/e4client
+          name="db-cluster-manager_0.2.0_linux_${ARCH}"
+          curl -fsSL -o dist/old.tar.gz "https://github.com/MagicalWig34653/db-cluster-manager/releases/download/v0.2.0/${name}.tar.gz"
+          echo "${OLD_SHA256}  dist/old.tar.gz" | sha256sum -c -
+          tar -xzf dist/old.tar.gz -C dist/old --strip-components=1
+      - name: Deploy smokes (new install, settings, update from v0.2.0, rollback)
+        run: |
+          set -o pipefail
+          sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh dist/new dist/old dist/e4client 2>&1 | tee dist/smoke-${{ matrix.arch }}.log
+      - name: Sign in with a real browser on a new installation
+        run: |
+          set -eu
+          sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh purge
+          sudo dist/new/deploy/setup.sh | tee dist/setup.log
+          sed -n 's/^Setup token for the first administrator: //p' dist/setup.log >dist/token
+          sed -i '/^Setup token/d' dist/setup.log
+          sudo apt-get install -y -q libnss3-tools >/dev/null
+          mkdir -p "$HOME/.pki/nssdb"
+          certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password 2>/dev/null || true
+          certutil -d "sql:$HOME/.pki/nssdb" -A -t C,, -n dbcm -i /etc/dbcm/tls/ca.crt
+          url=$(sed -n 's/^cluster-manager .* is running: //p' dist/setup.log)
+          cd web
+          npx playwright install --with-deps chromium >/dev/null
+          node e2e-install/browser.mjs "$url" ../dist/token ../dist/pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: install-smoke-${{ matrix.arch }}
+          path: |
+            dist/pictures
+            dist/smoke-${{ matrix.arch }}.log
+            dist/setup.log
+          if-no-files-found: warn

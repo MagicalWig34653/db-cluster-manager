@@ -10,6 +10,19 @@ English version: [User guides (English)](../en/index.md). Technische Details (en
 
 Für veröffentlichte Versionen gilt die [Release- und Prüfregel](../../RELEASING.md). Die Pipeline ist eingerichtet, wurde aber noch für kein Release ausgeführt.
 
+## Manager auf einem Server installieren
+
+Ein eigener kleiner Linux-Server (systemd, amd64 oder arm64), möglichst keiner der beobachteten. Release-Archiv dort entpacken, dann:
+
+```sh
+sudo ./deploy/setup.sh                  # installieren; aus einem neueren Archiv: aktualisieren
+sudo /opt/dbcm/settings.sh              # Einstellungen ansehen
+sudo /opt/dbcm/settings.sh port 8443    # eine ändern: port, backup-dir, backup-hours, backup-keep
+sudo /opt/dbcm/setup.sh rollback        # zurück auf den Stand vor dem letzten Update
+```
+
+Danach einmalig, so wie es `setup.sh` am Ende anzeigt: den Servernamen im DNS oder in der Hosts-Datei eintragen, die Datei `/etc/dbcm/tls/ca.crt` auf deinem Rechner als vertrauenswürdig einspielen (ohne das geht die Anmeldung mit Passkey nicht) und den Wiederherstellungsschlüssel `/etc/dbcm/recovery.key` an einem sicheren Ort außerhalb des Servers aufheben. Sicherungen des Managers liegen in `/var/backups/dbcm`. Sicherungen aus v0.2.0 werden nach dem Update abgelehnt; das Update sichert deshalb sofort neu. Zurückspielen: [englische Anleitung](../../INSTALL.md#one-server-with-setupsh). Noch ist keine Version mit `setup.sh` veröffentlicht.
+
 ## Prüfstufen
 
 | Stufe | Bedeutung |

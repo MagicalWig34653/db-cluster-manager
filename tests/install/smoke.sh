@@ -6,12 +6,24 @@
 # or a dbcm-lab VM) and wipes the installation between the two parts.
 #
 #   sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh NEW_DIR OLD_DIR E4CLIENT
+#   sudo DBCM_SMOKE_DISPOSABLE=1 tests/install/smoke.sh purge
 #
 # NEW_DIR: unpacked release archive of this tree; OLD_DIR: unpacked v0.2.0
 # archive; E4CLIENT: tests/p0/e4client built for this machine.
 set -eu -o pipefail
 
 [ "${DBCM_SMOKE_DISPOSABLE:-}" = 1 ] || { echo "refusing: set DBCM_SMOKE_DISPOSABLE=1 on a throw-away machine" >&2; exit 1; }
+purge() {
+	systemctl disable --now dbcm-manager >/dev/null 2>&1 || true
+	rm -rf /etc/systemd/system/dbcm-manager.service /etc/dbcm /var/lib/dbcm /var/lib/dbcm-setup /var/backups/dbcm /opt/dbcm
+	systemctl daemon-reload
+	journalctl --rotate >/dev/null 2>&1 && journalctl --vacuum-time=1s >/dev/null 2>&1
+	sleep 2
+}
+if [ "$1" = purge ]; then
+	purge
+	exit 0
+fi
 NEW=$(cd "$1" && pwd)
 OLD=$(cd "$2" && pwd)
 CLIENT=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
@@ -90,14 +102,6 @@ import() {
 	die "manager not healthy after import"
 }
 
-purge() {
-	systemctl disable --now dbcm-manager >/dev/null 2>&1 || true
-	rm -rf /etc/systemd/system/dbcm-manager.service $ETC /var/lib/dbcm /var/lib/dbcm-setup $BACKUPS /opt/dbcm
-	systemctl daemon-reload
-	journalctl --rotate >/dev/null 2>&1 && journalctl --vacuum-time=1s >/dev/null 2>&1
-	sleep 2
-}
-
 step "case 1: new installation with defaults"
 "$NEW/deploy/setup.sh" || die "setup.sh"
 healthy || die "not healthy over HTTPS"
@@ -119,6 +123,10 @@ ok "port 8443 in effect, 443 closed"
 login
 [[ $(client req GET /api/v1/settings/metastore-backups) == *metastore-* ]] || die "backups gone after settings.sh"
 ok "account and backups kept"
+"$NEW/deploy/setup.sh" || die "setup.sh on an installed manager (update to the same version)"
+healthy || die "the update lost the port setting"
+login
+ok "running setup.sh again updates and keeps the setting"
 
 step "case 3: update from v0.2.0 with an existing backup"
 purge
