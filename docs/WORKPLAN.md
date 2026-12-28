@@ -355,3 +355,7 @@ Next: owner decision on older backups; a lab run of backup, restore and metadata
 Planning only, no code. Order: K1 one-command installation (`setup.sh`, `settings.sh`) with K5 gaps from the inventory in parallel, then K2 add a server with one command from the UI, K3 server pictures (needs owner approval of the draft), K4 read-only key for `cli mcp`, K6 vulnerabilities per server, K7 Swarm and Galera pictures after the first version.
 
 Limitation: the cards are not on the board yet. Next action: create them on the board, then start K1 and K5.
+
+## K1 one-command installation (2026-12-28, card 2E277CF9)
+
+Built and tested, see [status](STATUS.md#one-command-installation-2026-12-28-arm64-lab-vm-and-ci-runners). Next: merge after acceptance; publishing a version needs the owner's yes (card 71C4C8D6); then K2 (the installation must then enable the agent enrollment).

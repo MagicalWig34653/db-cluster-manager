@@ -312,6 +312,9 @@ type MetaRecord struct {
 	Collections  int       `json:"collections"`
 	Revision     uint64    `json:"revision"`
 	By           string    `json:"by"`
+	// OriginProof marks an export that carries the origin proof (ADR 0033).
+	// Records written before it exist without the field.
+	OriginProof bool `json:"originProof,omitempty"`
 }
 
 func metaObjectName(created time.Time, installation string) string {
@@ -444,6 +447,9 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	if err := b.Ops.Svc.node.Barrier(b.Ops.Svc.cfg.BarrierTimeout); err != nil {
 		return api.MetastoreBackup{}, err
 	}
+	if !b.recoverable(pub) {
+		return api.MetastoreBackup{}, fmt.Errorf("%w: the data key has no envelope for the recovery key yet; try again in a minute", ErrSettingsIncomplete)
+	}
 	now := b.now()
 	exp, err := ExportMetastore(b.store(), now, st.InstallationID)
 	if err != nil {
@@ -456,7 +462,7 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	}
 	sum := sha256.Sum256(sealed)
 	rec := MetaRecord{Name: name, Created: now.UTC(), Installation: st.InstallationID, Size: int64(len(sealed)), SHA256: hex.EncodeToString(sum[:]),
-		Documents: len(exp.Docs), Collections: exp.Collections(), Revision: exp.Revision, By: actor.ID}
+		Documents: len(exp.Docs), Collections: exp.Collections(), Revision: exp.Revision, By: actor.ID, OriginProof: true}
 	payload, err := json.Marshal(rec)
 	if err != nil {
 		return api.MetastoreBackup{}, err
@@ -482,6 +488,24 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	}
 	return api.MetastoreBackup{Name: name, Target: b.MetaTarget, CreatedAt: rec.Created, Size: rec.Size, Documents: rec.Documents,
 		Collections: rec.Collections, By: rec.By, Verified: true}, nil
+}
+
+// recoverable reports whether the recovery key behind pub opens every data
+// key of the keyring. Without a keyring there is nothing to open.
+func (b *Backups) recoverable(pub backup.StreamPublicKey) bool {
+	ring, ok, err := Get[KeyringRecord](b.store(), CollKeys, KeyringKey)
+	if err != nil {
+		return false
+	}
+	if !ok {
+		return true
+	}
+	for _, w := range ring.Value.Keys {
+		if len(w.Recovery) == 0 || w.RecoveryKeyID != pub.ID() {
+			return false
+		}
+	}
+	return true
 }
 
 // pruneMetastoreBackups keeps the newest MetaKeep backups. Records of
@@ -522,14 +546,25 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 		return
 	}
 	if be, recs, err := b.metaRecords(ctx); err == nil {
-		// Only a backup whose content verifies postpones the next one.
+		// The newest backup whose content verifies decides: it postpones the
+		// next one only if it can be imported, that is, has an origin proof.
 		for _, rec := range recs {
 			if b.now().Sub(rec.Created) >= b.MetaInterval {
 				break
 			}
 			if b.metaVerified(ctx, be, rec) {
-				return
+				if rec.OriginProof {
+					return
+				}
+				break
 			}
+		}
+	}
+	// Right after a fresh start the keyring reconciler has yet to add the
+	// recovery envelope; the next pass tries again.
+	if st, err := b.Ops.settings(); err == nil {
+		if pub, err := backup.ParseStreamPublicKey(st.Backup.RecipientKey); err == nil && !b.recoverable(pub) {
+			return
 		}
 	}
 	b.metaMu.Lock()

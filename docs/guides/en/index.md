@@ -10,6 +10,8 @@ German version: [Benutzerhandbuch (Deutsch)](../de/index.md). Technical details:
 
 When a version is published, use the [release and verification policy](../../RELEASING.md). The pipeline is configured but has not run for a release.
 
+**Installing one manager:** `sudo ./deploy/setup.sh` from an unpacked release archive, see [One server with setup.sh](../../INSTALL.md#one-server-with-setupsh).
+
 ## Verification labels
 
 | Label | Meaning |
