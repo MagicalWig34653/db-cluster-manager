@@ -447,6 +447,9 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	if err := b.Ops.Svc.node.Barrier(b.Ops.Svc.cfg.BarrierTimeout); err != nil {
 		return api.MetastoreBackup{}, err
 	}
+	if !b.recoverable(pub) {
+		return api.MetastoreBackup{}, fmt.Errorf("%w: the data key has no envelope for the recovery key yet; try again in a minute", ErrSettingsIncomplete)
+	}
 	now := b.now()
 	exp, err := ExportMetastore(b.store(), now, st.InstallationID)
 	if err != nil {
@@ -485,6 +488,24 @@ func (b *Backups) createMetastoreBackup(ctx context.Context, actor authz.Subject
 	}
 	return api.MetastoreBackup{Name: name, Target: b.MetaTarget, CreatedAt: rec.Created, Size: rec.Size, Documents: rec.Documents,
 		Collections: rec.Collections, By: rec.By, Verified: true}, nil
+}
+
+// recoverable reports whether the recovery key behind pub opens every data
+// key of the keyring. Without a keyring there is nothing to open.
+func (b *Backups) recoverable(pub backup.StreamPublicKey) bool {
+	ring, ok, err := Get[KeyringRecord](b.store(), CollKeys, KeyringKey)
+	if err != nil {
+		return false
+	}
+	if !ok {
+		return true
+	}
+	for _, w := range ring.Value.Keys {
+		if len(w.Recovery) == 0 || w.RecoveryKeyID != pub.ID() {
+			return false
+		}
+	}
+	return true
 }
 
 // pruneMetastoreBackups keeps the newest MetaKeep backups. Records of
@@ -537,6 +558,13 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 				}
 				break
 			}
+		}
+	}
+	// Right after a fresh start the keyring reconciler has yet to add the
+	// recovery envelope; the next pass tries again.
+	if st, err := b.Ops.settings(); err == nil {
+		if pub, err := backup.ParseStreamPublicKey(st.Backup.RecipientKey); err == nil && !b.recoverable(pub) {
+			return
 		}
 	}
 	b.metaMu.Lock()

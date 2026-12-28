@@ -292,3 +292,43 @@ func TestScheduledMetastoreBackupReplacesRecordWithoutOriginProof(t *testing.T) 
 		t.Fatalf("no new backup after a newer record without origin proof: %+v", now)
 	}
 }
+
+// Shortly after a fresh start the data key has no recovery envelope yet. An
+// export taken then could never be imported, so none is written.
+func TestMetastoreBackupWaitsForTheRecoveryEnvelope(t *testing.T) {
+	env, _, _, n := metaEnv(t)
+	ctx := context.Background()
+	env.b.MetaInterval = 24 * time.Hour
+	if _, err := EnsureSystemBinding(env.ops.Authorizer.Policy()); err != nil {
+		t.Fatal(err)
+	}
+	var ready KeyringRecord
+	setRing := func(f func(KeyringRecord) KeyringRecord) {
+		_, _, err := Update(env.svc.Store(), CollKeys, KeyringKey, func(r KeyringRecord, _ bool) (KeyringRecord, error) {
+			return f(r), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRing(func(r KeyringRecord) KeyringRecord {
+		ready = r
+		bare := r
+		bare.Keys = []WrappedDataKey{r.Keys[0]}
+		bare.Keys[0].Recovery, bare.Keys[0].RecoveryKeyID = nil, ""
+		return bare
+	})
+	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
+	if list, _ := env.b.MetastoreBackups(ctx); len(list) != 0 {
+		t.Fatalf("backup without a recovery envelope: %+v", list)
+	}
+	if len(n.kinds()) != 0 {
+		t.Fatalf("waiting is not a failure: %v", n.kinds())
+	}
+	// The next pass takes it at once, without the failure retry delay.
+	setRing(func(KeyringRecord) KeyringRecord { return ready })
+	env.b.RunMetastoreBackup(ctx, collect.SystemSubject)
+	if list, _ := env.b.MetastoreBackups(ctx); len(list) != 1 {
+		t.Fatalf("no backup once the envelope exists: %+v", list)
+	}
+}

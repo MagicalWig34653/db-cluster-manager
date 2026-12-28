@@ -18,6 +18,9 @@ CLIENT=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 WORK=$(mktemp -d)
 chmod 0755 "$WORK"
 HOST=$(hostname -f | tr '[:upper:]' '[:lower:]')
+[[ $HOST == *.* ]] || HOST="$HOST.internal"
+# The one manual step of a real user: the name points to the server.
+grep -qw "$HOST" /etc/hosts || echo "127.0.0.1 $HOST" >>/etc/hosts
 ETC=/etc/dbcm
 BACKUPS=/var/backups/dbcm
 MANAGER=/opt/dbcm/current/manager
@@ -47,7 +50,15 @@ create_admin() {
 	client setup -token-file "$WORK/token" || die "create the first administrator over HTTPS"
 }
 
-login() { client login >/dev/null || die "login over HTTPS"; ok "passkey login over $(origin)"; }
+# The API answers a few seconds after /health: the manager has to lead first.
+login() {
+	for _ in $(seq 30); do
+		client login >/dev/null 2>&1 && break
+		sleep 1
+	done
+	client login >/dev/null || die "login over HTTPS"
+	ok "passkey login over $(origin)"
+}
 
 # newest_backup prints the newest metastore backup object.
 newest_backup() { find $BACKUPS -name 'metastore-*.dbcms' | sort | tail -1; }

@@ -132,12 +132,26 @@ healthy() {
 start_checked() {
 	systemctl enable --quiet $SERVICE
 	systemctl restart $SERVICE
-	local i
-	for i in $(seq 60); do
+	local _
+	for _ in $(seq 60); do
 		if healthy && systemctl is-active --quiet $SERVICE; then return 0; fi
 		sleep 1
 	done
 	journalctl -u $SERVICE -n 20 --no-pager >&2 || true
+	return 1
+}
+
+# mark_backups remembers this moment; wait_for_backup waits for a backup
+# written after it (its record is written last).
+mark_backups() { touch $STATE/backup-mark; }
+
+wait_for_backup() {
+	local _
+	for _ in $(seq 120); do
+		NEW_BACKUP=$(find "$BACKUP_DIR" -name 'metastore-*.dbcms.record.json' -newer $STATE/backup-mark | head -1)
+		[ -z "$NEW_BACKUP" ] || return 0
+		sleep 1
+	done
 	return 1
 }
 
@@ -238,8 +252,11 @@ require_tools() {
 do_install() {
 	DBCM_HOST=${HOST_ARG:-$(hostname -f 2>/dev/null || hostname)}
 	DBCM_HOST=$(printf '%s' "$DBCM_HOST" | tr '[:upper:]' '[:lower:]')
-	if ! [[ $DBCM_HOST =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$ ]] ||
-		[[ $DBCM_HOST =~ (^|\.)[0-9]+$ ]] || [ "$DBCM_HOST" = localhost ]; then
+	# Passkeys need a domain name: a bare server name gets the suffix reserved
+	# for private networks.
+	[[ $DBCM_HOST == *.* || $DBCM_HOST == localhost ]] || DBCM_HOST="$DBCM_HOST.internal"
+	if ! [[ $DBCM_HOST =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
+		[[ $DBCM_HOST =~ \.[0-9]+$ ]]; then
 		die "'$DBCM_HOST' cannot be used for passkey logins; pass --host NAME (a host name, not an IP address)"
 	fi
 	PORT=443
@@ -275,7 +292,10 @@ do_install() {
 	save_conf
 	ensure_certificates
 	render
+	mark_backups
 	start_checked || die "the manager did not start; see: journalctl -u $SERVICE"
+	say "waiting for the first backup"
+	wait_for_backup || die "installed, but no backup appeared in $BACKUP_DIR; see: journalctl -u $SERVICE"
 	report_installed
 }
 
@@ -342,7 +362,7 @@ do_update() {
 	save_conf
 	ensure_certificates
 	render
-	touch $STATE/update-started
+	mark_backups
 	if ! start_checked; then
 		restore_previous || die "update failed and the previous version did not start either"
 		die "update failed; the previous version is running again"
@@ -351,14 +371,8 @@ do_update() {
 	# update that adds the proof waits for a new one.
 	if [ -z "$had_origin" ] && [ -n "$ORIGIN_KEY" ]; then
 		say "older backups cannot be restored by this version; taking a new one"
-		local found=""
-		for _ in $(seq 120); do
-			found=$(find "$BACKUP_DIR" -name 'metastore-*.dbcms.record.json' -newer $STATE/update-started | head -1)
-			[ -z "$found" ] || break
-			sleep 1
-		done
-		[ -n "$found" ] || die "the update is installed, but no new backup appeared in $BACKUP_DIR; see: journalctl -u $SERVICE, or roll back with: sudo $OPT/setup.sh rollback"
-		say "new backup: ${found%.record.json}"
+		wait_for_backup || die "the update is installed, but no new backup appeared in $BACKUP_DIR; see: journalctl -u $SERVICE, or roll back with: sudo $OPT/setup.sh rollback"
+		say "new backup: ${NEW_BACKUP%.record.json}"
 	fi
 	say "updated to $($OPT/current/manager -version): $(origin_url)"
 	say "undo with: sudo $OPT/setup.sh rollback"
