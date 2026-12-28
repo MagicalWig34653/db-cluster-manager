@@ -322,11 +322,23 @@ snapshot() {
 	local p=$STATE/previous
 	rm -rf $p
 	install -d -m 0700 $p
-	readlink $OPT/current >$p/release
 	cp -p $ETC/setup.conf $ETC/manager.json $ETC/backend.json $p/
 	cp -p $UNIT $p/unit
 	# A safety copy only: a rollback keeps the current data.
 	tar -C "$(dirname $DATA)" -czf $p/data.tar.gz "$(basename $DATA)"
+	# Written last: it marks the copy as complete.
+	readlink $OPT/current >$p/release
+}
+
+# Whatever stops an update, the manager must not stay down.
+abort_update() {
+	trap - EXIT ERR
+	say "setup: the update stopped; bringing the previous version back" >&2
+	if [ -f $STATE/previous/release ]; then
+		restore_previous || die "the previous version did not start; see: journalctl -u $SERVICE"
+	else
+		systemctl start $SERVICE
+	fi
 }
 
 restore_previous() {
@@ -355,21 +367,18 @@ do_update() {
 	src=$(find_release)
 	"$src/manager" -version >/dev/null || die "$src/manager does not run on this machine"
 	say "updating $($OPT/current/manager -version) to $("$src/manager" -version)"
+	rm -rf $STATE/previous
+	trap abort_update EXIT
 	systemctl stop $SERVICE
 	snapshot
 	install_release "$src"
-	if ! set_origin_key; then
-		restore_previous || true
-		die "$ETC/recovery.key is missing; nothing was changed. Run again with --recovery-key-file FILE"
-	fi
+	set_origin_key || die "no origin key from the recovery key (${RECOVERY_KEY_FILE:-$ETC/recovery.key}); if it was moved away, run again with --recovery-key-file FILE"
 	save_conf
 	ensure_certificates
 	render
 	mark_backups
-	if ! start_checked; then
-		restore_previous || die "update failed and the previous version did not start either"
-		die "update failed; the previous version is running again"
-	fi
+	start_checked || die "the new version did not start"
+	trap - EXIT
 	# Backups without the origin proof are refused from now on, so the first
 	# update that adds the proof waits for a new one.
 	if [ -z "$had_origin" ] && [ -n "$ORIGIN_KEY" ]; then

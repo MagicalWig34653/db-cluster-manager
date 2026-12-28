@@ -15,7 +15,7 @@ set -eu -o pipefail
 [ "${DBCM_SMOKE_DISPOSABLE:-}" = 1 ] || { echo "refusing: set DBCM_SMOKE_DISPOSABLE=1 on a throw-away machine" >&2; exit 1; }
 purge() {
 	systemctl disable --now dbcm-manager >/dev/null 2>&1 || true
-	rm -rf /etc/systemd/system/dbcm-manager.service /etc/dbcm /var/lib/dbcm /var/lib/dbcm-setup /var/backups/dbcm /opt/dbcm
+	rm -rf /etc/systemd/system/dbcm-manager.service /etc/dbcm /var/lib/dbcm /var/lib/dbcm-setup /var/backups/dbcm /opt/dbcm /srv/dbcm-backups
 	systemctl daemon-reload
 	journalctl --rotate >/dev/null 2>&1 && journalctl --vacuum-time=1s >/dev/null 2>&1
 	sleep 2
@@ -132,6 +132,14 @@ ok "account and backups kept"
 healthy || die "the update lost the port setting"
 login
 ok "running setup.sh again updates and keeps the setting"
+/opt/dbcm/settings.sh backup-dir /srv/dbcm-backups || die "settings.sh backup-dir"
+for _ in $(seq 90); do
+	[ -n "$(find /srv/dbcm-backups -name '*.record.json')" ] && break
+	sleep 1
+done
+[ -n "$(find /srv/dbcm-backups -name '*.record.json')" ] || die "no backup in the new directory"
+ok "new backup directory in use"
+! /opt/dbcm/settings.sh port 99999 2>/dev/null || die "an invalid port was accepted"
 
 step "case 3: update from v0.2.0 with an existing backup"
 purge
@@ -143,6 +151,21 @@ ok "old state installed: $old_version"
 create_admin
 api_backup
 old_backup=$(newest_backup)
+
+# A release that does not start, and one whose installation breaks half way.
+mkdir -p "$WORK/broken"
+printf '#!/bin/sh\n# backup-origin-key\ncase "$1" in -version) echo 9.9.9 ;; backup-origin-key) "%s" "$@" ;; *) exit 1 ;; esac\n' "$NEW/manager" >"$WORK/broken/manager"
+chmod 0755 "$WORK/broken/manager"
+! "$NEW/deploy/setup.sh" --from "$WORK/broken" || die "a broken update reported success"
+[ "$(running_version)" = "$old_version" ] && healthy || die "a failed update did not restore $old_version"
+ok "an update that does not start is undone by itself"
+# A directory in the way of the new configuration stops the update mid-way.
+mkdir $ETC/manager.json.new
+! "$NEW/deploy/setup.sh" || die "a half-way failure reported success"
+rmdir $ETC/manager.json.new
+for _ in $(seq 30); do healthy 2>/dev/null && break; sleep 1; done
+[ "$(running_version)" = "$old_version" ] && healthy || die "a half-way failure left the manager down"
+ok "an update that stops half way leaves $old_version running"
 "$NEW/deploy/setup.sh" || die "update"
 healthy || die "not healthy after the update"
 ok "update: $old_version -> $(running_version)"
