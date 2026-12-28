@@ -19,6 +19,8 @@
 //   - Absence rules (Absent) fire when a series that should exist has no data;
 //     a series that never existed cannot be detected and is reported by the
 //     rule-level instance "(no series)" as unknown.
+//   - The rule-level instance emits no event while Config.Expected says that
+//     nothing could deliver data for the rule.
 //   - Re-notification of a still firing instance happens at most once per
 //     Cooldown (0 disables repeats).
 //   - Reads go through the metric store's Query with the Authorizer given to
