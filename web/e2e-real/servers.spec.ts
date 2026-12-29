@@ -116,7 +116,9 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	}
 
 	// Services and connections.
-	await expect(main).toContainText(`${first} ↔ ${second}: gemeinsames Netz shopnet`);
+	// The page names a pair in the order it lists the servers: by name.
+	const [left, right] = [first, second].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+	await expect(main).toContainText(`${left} ↔ ${right}: gemeinsames Netz shopnet`);
 	await expect(main).toContainText(`Netzwerk → ${first}: erreichbar auf Port ${PORT}`);
 	await expect(page.locator('path[data-link="network"]').first()).toBeAttached();
 	await expect(page.locator('path[data-link="outside"]').first()).toBeAttached();
