@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '../../../../lib/components/ui/button/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
@@ -72,6 +73,13 @@
 	{#if host.reporting === 'silent' && host.report}<p class="mt-3 rounded-lg border border-destructive p-3 text-sm">{t('srvOldData', { time: dateTime(host.reportedAt, locale.value) ?? '' })}</p>{/if}
 	{#if host.reporting === 'outdated'}<p class="mt-3 rounded-lg border p-3 text-sm">{t('srvOutdatedHelp')}</p>{/if}
 	{#if host.enrollment === 'discovered'}<p class="mt-3 rounded-lg border p-3 text-sm">{t('srvNotSetUpHelp')}</p>{/if}
+	{#if host.enrollment === 'enrolled' && !host.agentIdentity}
+		<!-- "Set up" only allows the agent; it is delivered from the Swarms page. -->
+		<div class="mt-3 rounded-lg border p-3 text-sm">
+			<p>{t('srvDeployHelp')}</p>
+			<Button class="mt-2" href="/swarms">{t('toSwarms')}</Button>
+		</div>
+	{/if}
 	{#if host.maintenance}<p class="mt-3 text-sm font-medium text-amber-700 dark:text-amber-400">{t(host.maintenance.ready ? 'mntReady' : 'mntInProgress')}</p>{/if}
 
 	<div class="mt-5 grid items-start gap-4 lg:grid-cols-2">

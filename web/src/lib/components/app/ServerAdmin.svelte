@@ -43,7 +43,7 @@
 </p>
 <div class="mt-2 flex flex-wrap gap-2">
 	{#if canEnroll(host)}
-		<Button variant="outline" disabled={busy} onclick={() => act('enroll')}>{t('enrollAction')}</Button>
+		<Button disabled={busy} onclick={() => act('enroll')}>{t('enrollAction')}</Button>
 	{/if}
 	{#if canEnterMaintenance(host) || canLeaveMaintenance(host)}
 		<Button variant="outline" aria-expanded={panel === 'maintenance'} onclick={() => (panel = panel === 'maintenance' ? undefined : 'maintenance')}>{t('mntAction')}</Button>

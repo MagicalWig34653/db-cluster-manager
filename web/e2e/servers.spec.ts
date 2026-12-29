@@ -185,6 +185,16 @@ for (const theme of themes) {
 				await expect(history.getByRole('img').first().locator('text', { hasText: /^100$/ })).toBeVisible();
 			});
 
+			test('setting up a server says which step comes next', async ({ page }) => {
+				const fresh = { ...server('mole'), agentIdentity: false, agents: [], agentVersion: undefined, agentSeenAt: undefined, reporting: undefined, reportedAt: undefined, report: undefined };
+				await open(page, '/hosts/n-mole', theme, world([fresh, kran]));
+				await expect(main(page)).toContainText('Noch ein Schritt: Drücke auf der Seite Swarms „Agents bereitstellen“.');
+				await expect(main(page).getByRole('link', { name: 'Zu den Swarms' })).toBeVisible();
+				await shot(page, 'server-waiting');
+				await page.goto('/hosts/n-kran');
+				await expect(page.getByRole('button', { name: 'Einrichten' })).toHaveClass(/(^| )bg-primary( |$)/);
+			});
+
 			test('the load view shows when each server is busy', async ({ page }) => {
 				await open(page, '/hosts', theme, world([hafen, mole, werft]));
 				await page.getByRole('button', { name: 'Auslastung' }).click();
