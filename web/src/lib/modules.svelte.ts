@@ -5,8 +5,13 @@
 import { api, type ModuleInfo } from './api';
 
 let list = $state<ModuleInfo[]>([]);
+let loaded = $state(false);
 
 export const modules = {
+	/** False until the first answer (or failure): do not claim yet that a module is off. */
+	get loaded() {
+		return loaded;
+	},
 	get list() {
 		return list;
 	},
@@ -22,5 +27,6 @@ export const modules = {
 			// Without an answer no optional entry is offered.
 			list = [];
 		}
+		loaded = true;
 	}
 };

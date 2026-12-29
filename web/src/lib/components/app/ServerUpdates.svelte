@@ -16,16 +16,18 @@
 		const summary = (await api.patchHosts()).find((s) => s.host.id === nodeId);
 		return summary && { summary, view: await api.patchHost(nodeId) };
 	});
-	// The module list may arrive after this page did.
+	// The module list may arrive after this page did; until then there is nothing to claim.
 	$effect(() => {
 		// refresh reads the state it writes: keep it out of the effect.
-		if (enabled) untrack(patch.refresh);
+		if (enabled) untrack(patch.reload);
 	});
 	$effect(() => onsummary?.(patch.state.status === 'ok' ? patch.state.value?.summary : undefined));
 	const listed = 8;
 </script>
 
-{#if !enabled}
+{#if !modules.loaded}
+	<Loading />
+{:else if !enabled}
 	<p class="text-sm text-muted-foreground">{t('srvUpdatesOff')}</p>
 	<Button class="mt-2" variant="outline" href="/settings/modules">{t('srvModulesOpen')}</Button>
 {:else if patch.state.status === 'loading'}

@@ -250,6 +250,16 @@ for (const theme of themes) {
 				await shot(page, 'server');
 			});
 
+			for (const [what, held] of [['the module list', 'GET /api/v1/modules'], ['the update state', 'GET /api/v1/patch/hosts']] as const)
+				test(`the update box waits for ${what} instead of claiming something`, async ({ page }) => {
+					await open(page, '/hosts/n-hafen', theme, world(undefined, { [held]: { status: 200, body: {}, hold: true } }));
+					const box = page.getByRole('region', { name: 'Offene Updates' });
+					await expect(page.getByRole('region', { name: 'Zustand' })).toContainText('Prozessor');
+					await expect(box.getByRole('status')).toBeVisible();
+					await expect(box).not.toContainText('nicht eingerichtet');
+					await expect(box).not.toContainText('ausgeschaltet');
+				});
+
 			test('a fresh server, its disturbed agent and the percent charts read plainly', async ({ page }) => {
 				const fresh = server('mole', {}, { uptimeSeconds: 90, containers: [agent({ state: 'restarting' })] });
 				const one = summary('n-mole', { updatesPending: 1 });
