@@ -37,7 +37,8 @@ const werft = server('werft', { role: 'worker' }, {
 	containers: [running('dbcm-shop-node-3', { image: 'mariadb:11.4', networks: ['dbcm-shop'] }), agent()]
 });
 const kran = { swarm: 'produktion', nodeId: 'n-kran', hostname: 'kran', enrollment: 'discovered', state: 'ready', availability: 'active' };
-const silentWerft = { ...werft, reporting: 'silent', reportedAt: ago(7) };
+// Built inside the test: an age fixed when this file loads is older by the time a late test reads it.
+const silentWerft = () => ({ ...werft, reporting: 'silent', reportedAt: ago(7) });
 
 const summary = (id: string, over: Record<string, unknown>) => ({
 	host: { id, name: id }, collectedAt: ago(30), stale: false, updatesPending: 0, securityPending: 0, rebootRequired: 'no', securityKnown: true, ...over
@@ -157,7 +158,7 @@ for (const theme of themes) {
 			});
 
 			test('a silent server is named on the map and on its page', async ({ page }) => {
-				await open(page, '/hosts', theme, world([hafen, mole, silentWerft]));
+				await open(page, '/hosts', theme, world([hafen, mole, silentWerft()]));
 				const card = page.getByRole('link', { name: /werft/ }).first();
 				await expect(card).toContainText('meldet sich nicht (zuletzt vor 7 Minuten)');
 				await expect(card).not.toContainText('Speicher');
