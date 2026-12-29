@@ -5,7 +5,8 @@ import { relativeAge } from './format';
 import { locale, t } from './locale.svelte';
 import type { Problem, ServiceRow } from './servers';
 
-export function problemText(p: Problem): string {
+/** `rows` are the server's services; they give a disturbed one the name shown elsewhere. */
+export function problemText(p: Problem, rows: ServiceRow[] = []): string {
 	switch (p.kind) {
 		case 'down':
 			return t('srvDown');
@@ -16,7 +17,10 @@ export function problemText(p: Problem): string {
 		case 'outdated':
 			return t('srvOutdated');
 		case 'unhealthy':
-			return t('srvUnhealthy', { names: p.services.join(', ') });
+			return t('srvUnhealthy', { names: [...new Set(p.services.map((key) => {
+				const row = rows.find((r) => r.key === key);
+				return row ? serviceName(row) : key;
+			}))].join(', ') });
 		case 'disk':
 			return t('srvDiskFull', { percent: p.percent });
 		case 'memory':

@@ -54,7 +54,7 @@
 		{#each history.state.value as r, i (metrics[i][0])}
 			<figure class="min-w-0">
 				<figcaption class="mb-1 text-sm font-medium">{t('srvPercentOf', { label: t(metrics[i][1]) })}</figcaption>
-				<LineChart series={percentSeries(r)} gaps={r.gaps} from={r.start} to={r.end} step={r.stepSeconds * 1000} label={t(metrics[i][1])} />
+				<LineChart series={percentSeries(r)} gaps={r.gaps} from={r.start} to={r.end} step={r.stepSeconds * 1000} label={t(metrics[i][1])} percent />
 			</figure>
 		{/each}
 	</div>

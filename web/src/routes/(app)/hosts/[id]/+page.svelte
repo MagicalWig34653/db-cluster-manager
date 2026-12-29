@@ -37,7 +37,7 @@
 		s.state === 'problem' ? t('srvDisturbed') : s.state === 'stopped' ? t('srvStopped') : s.total > 1 ? t('srvRunningOf', { running: s.running, total: s.total }) : t('srvRunning');
 	const kindText = { database: 'srvKindDatabase', service: 'srvKindService', container: 'srvKindContainer', manager: 'srvKindService' } as const;
 	const uptime = (s: number) =>
-		s >= 2 * 86400 ? t('srvUpDays', { count: Math.floor(s / 86400) }) : s >= 2 * 3600 ? t('srvUpHours', { count: Math.floor(s / 3600) }) : t('srvUpMinutes', { count: Math.max(1, Math.floor(s / 60)) });
+		s >= 2 * 86400 ? t('srvUpDays', { count: Math.floor(s / 86400) }) : s >= 2 * 3600 ? t('srvUpHours', { count: Math.floor(s / 3600) }) : s >= 120 ? t('srvUpMinutes', { count: Math.floor(s / 60) }) : t('srvUpMinute');
 </script>
 
 <a href="/hosts" class="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"><ArrowLeft class="size-4" aria-hidden="true" />{t('srvBack')}</a>
@@ -65,7 +65,7 @@
 			</p>
 		{:else}
 			{#each problems as p (p.kind)}
-				<p class="flex items-start gap-1.5 font-medium text-destructive"><TriangleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />{problemText(p)}</p>
+				<p class="flex items-start gap-1.5 font-medium text-destructive"><TriangleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />{problemText(p, servicesOf(host, clusters.state.status === 'ok' ? clusters.state.value : []))}</p>
 			{/each}
 		{/if}
 	</div>

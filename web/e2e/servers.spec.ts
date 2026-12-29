@@ -151,6 +151,18 @@ for (const theme of themes) {
 				await shot(page, 'server');
 			});
 
+			test('a fresh server, its disturbed agent and the percent charts read plainly', async ({ page }) => {
+				const fresh = server('mole', {}, { uptimeSeconds: 90, containers: [agent({ state: 'restarting' })] });
+				await open(page, '/hosts', theme, world([fresh]));
+				await expect(page.getByRole('link', { name: /mole/ }).first()).toContainText('Dienst gestört: Cluster-Manager (Verwaltung)');
+				await page.getByRole('link', { name: /mole/ }).first().click();
+				await expect(main(page)).toContainText('Dienst gestört: Cluster-Manager (Verwaltung)');
+				await expect(page.getByRole('region', { name: 'Zustand' }).getByText('Läuft seit 1 Minute', { exact: true })).toBeVisible();
+				const history = page.getByRole('region', { name: 'Auslastung im Verlauf' });
+				await expect(history.getByRole('img', { name: /^Prozessor: zwischen \d+(,\d+)? % und \d+(,\d+)? %\.$/ })).toBeVisible();
+				await expect(history.getByRole('img').first().locator('text', { hasText: /^100$/ })).toBeVisible();
+			});
+
 			test('the load view shows when each server is busy', async ({ page }) => {
 				await open(page, '/hosts', theme, world([hafen, mole, werft]));
 				await page.getByRole('button', { name: 'Auslastung' }).click();

@@ -160,12 +160,12 @@
 							</span>
 						{:else}
 							{#each problems as p (p.kind)}
-								<span class="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-destructive"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 break-words">{problemText(p)}</span></span>
+								<span class="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-destructive"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 break-words">{problemText(p, services)}</span></span>
 							{/each}
 						{/if}
 						{#if h.reporting === 'current' && h.report && !h.report.containersUnknown}
 							<span class="mt-1 block text-sm text-muted-foreground">
-								{servicesCount(services.filter((s) => s.running > 0).length)}{#if memory !== undefined}, {t('srvMemoryShare', { percent: memory })}{/if}
+								{servicesCount(services.filter((s) => s.running > 0 || s.state === 'problem').length)}{#if memory !== undefined}, {t('srvMemoryShare', { percent: memory })}{/if}
 							</span>
 						{/if}
 						{#if h.maintenance}<span class="mt-1 block text-sm font-medium text-amber-700 dark:text-amber-400">{t(h.maintenance.ready ? 'mntReady' : 'mntInProgress')}</span>{/if}

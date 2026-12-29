@@ -27,6 +27,8 @@ export interface ChartInput {
 	from: number; // unix milliseconds
 	to: number;
 	step: number; // milliseconds
+	/** Fixed value range; without it the range follows the data. */
+	domain?: [number, number];
 	width: number;
 	height: number;
 	pad: { l: number; r: number; t: number; b: number };
@@ -39,6 +41,9 @@ export interface Chart {
 	xTicks: { x: number; time: number }[];
 	yMin: number;
 	yMax: number;
+	/** Smallest and largest value drawn. */
+	dataMin: number;
+	dataMax: number;
 	hasData: boolean;
 	valuePoints: number;
 }
@@ -90,13 +95,16 @@ export function buildChart(input: ChartInput): Chart {
 			xTicks,
 			yMin: 0,
 			yMax: 0,
+			dataMin: 0,
+			dataMax: 0,
 			hasData: false,
 			valuePoints: 0
 		};
 	}
 
-	let lo = Math.min(...real.map((p) => p.v));
-	let hi = Math.max(...real.map((p) => p.v));
+	const dataMin = Math.min(...real.map((p) => p.v));
+	const dataMax = Math.max(...real.map((p) => p.v));
+	let [lo, hi] = input.domain ?? [dataMin, dataMax];
 	const ticks = niceTicks(lo, hi);
 	if (ticks.length > 0) {
 		lo = Math.min(lo, ticks[0]);
@@ -151,6 +159,8 @@ export function buildChart(input: ChartInput): Chart {
 		xTicks,
 		yMin: lo,
 		yMax: hi,
+		dataMin,
+		dataMax,
 		hasData: true,
 		valuePoints: i
 	};

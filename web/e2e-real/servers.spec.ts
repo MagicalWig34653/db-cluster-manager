@@ -122,6 +122,21 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	await expect(page.locator('path[data-link="outside"]').first()).toBeAttached();
 	await pictures(page, '2-map', () => expect(card(first)).toContainText('Speicher'));
 
+	// The English guide shows the map too.
+	const show = async (locale: string) => {
+		await page.evaluate((l) => {
+			localStorage.setItem('locale', l);
+			localStorage.setItem('theme', 'light');
+		}, locale);
+		await page.reload();
+		await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+		await expect(card(first)).toBeVisible();
+	};
+	await show('en');
+	await expect(main).toContainText('Connections');
+	await page.screenshot({ path: 'e2e-results/shots/real-servers-2-map-desktop-light-en.png', fullPage: true, animations: 'disabled' });
+	await show('de');
+
 	// One server: condition, what runs, updates and the load over time.
 	await openServer(first);
 	const state = page.getByRole('region', { name: 'Zustand' });
@@ -146,7 +161,7 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	await page.getByRole('button', { name: 'Auslastung' }).click();
 	await expect(main.getByRole('img', { name: new RegExp(`^${first}:`) })).toBeVisible();
 	await expect(main).toContainText(/Spitze \d+ % gegen \d\d:\d\d Uhr/);
-	await page.screenshot({ path: 'e2e-results/shots/real-servers-4-load-desktop.png', fullPage: true });
+	await page.screenshot({ path: 'e2e-results/shots/real-servers-4-load-desktop.png', fullPage: true, animations: 'disabled' });
 
 	// The second server stops answering.
 	execSync(SILENCE!, { stdio: 'inherit' });
