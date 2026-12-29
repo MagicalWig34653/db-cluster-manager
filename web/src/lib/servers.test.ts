@@ -41,6 +41,20 @@ describe('problemsOf', () => {
 	});
 });
 
+describe('servicesOf: ports Swarm publishes for a service', () => {
+	// Only a manager node can list services, so a worker's ports come from there.
+	const published = [{ service: 'shop_web', published: 8088, protocol: 'tcp' }];
+	const worker = host('a', { report: report({ containers: [container('shop_web')] }) });
+	const manager = host('b', { report: report({ servicePorts: published }) });
+	it('shows them on the service, wherever it runs', () => {
+		expect(servicesOf(worker, [], [worker, manager])[0].ports).toEqual([{ published: 8088, protocol: 'tcp' }]);
+	});
+	it('takes nothing from another Swarm or from a server that stopped reporting', () => {
+		expect(servicesOf(worker, [], [worker, { ...manager, swarm: 's2' }])[0].ports).toEqual([]);
+		expect(servicesOf(worker, [], [worker, { ...manager, reporting: 'silent' }])[0].ports).toEqual([]);
+	});
+});
+
 describe('servicesOf', () => {
 	const clusters: Cluster[] = [{ id: 'c1', swarm: 's1', name: 'shop', state: 'healthy', nodes: [{ id: 'node-1', host: 'a', state: 'healthy' }] }];
 	it('groups containers into services with readable kinds', () => {

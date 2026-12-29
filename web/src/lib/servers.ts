@@ -67,8 +67,12 @@ export interface ServiceRow {
 	ports: HostPort[];
 }
 
+function addPort(ports: HostPort[], p: HostPort) {
+	if (!ports.some((x) => x.published === p.published && x.protocol === p.protocol)) ports.push(p);
+}
+
 /** The containers of a host grouped by what a person would call one service. */
-export function servicesOf(h: Host, clusters: Cluster[]): ServiceRow[] {
+export function servicesOf(h: Host, clusters: Cluster[], hosts: Host[] = []): ServiceRow[] {
 	const databases = new Map<string, string>();
 	for (const c of clusters) {
 		if (c.swarm === h.swarm) for (const n of c.nodes) databases.set(databaseService(c.name, n.id), c.name);
@@ -87,8 +91,15 @@ export function servicesOf(h: Host, clusters: Cluster[]): ServiceRow[] {
 		row.total++;
 		if (c.state === 'running') row.running++;
 		row.broken ||= broken(c);
-		for (const p of c.ports ?? []) {
-			if (!row.ports.some((x) => x.published === p.published && x.protocol === p.protocol)) row.ports.push(p);
+		for (const p of c.ports ?? []) addPort(row.ports, p);
+	}
+	// Swarm publishes a service's port on the service, not on its containers, and
+	// only a manager node can list it: take it from any server of this Swarm.
+	for (const other of hosts) {
+		if (other.swarm !== h.swarm || other.reporting !== 'current') continue;
+		for (const { service, ...port } of other.report?.servicePorts ?? []) {
+			const row = rows.get(service);
+			if (row) addPort(row.ports, port);
 		}
 	}
 	return [...rows.values()].map(({ broken, ...row }) => ({ ...row, state: broken ? 'problem' : row.running === 0 ? 'stopped' : 'ok' }));

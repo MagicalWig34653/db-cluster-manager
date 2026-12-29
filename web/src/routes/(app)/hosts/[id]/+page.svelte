@@ -109,7 +109,7 @@
 				{:else if report.containersUnknown}
 					<p class="mt-2 text-sm text-muted-foreground">{t('srvServicesUnreadable')}</p>
 				{:else}
-					{@const services = servicesOf(host, clusters.state.status === 'ok' ? clusters.state.value : [])}
+					{@const services = servicesOf(host, clusters.state.status === 'ok' ? clusters.state.value : [], hosts.state.value)}
 					{#if services.length === 0}
 						<p class="mt-2 text-sm text-muted-foreground">{t('srvNothingRuns')}</p>
 					{:else}
