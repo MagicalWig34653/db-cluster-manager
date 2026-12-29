@@ -13,6 +13,7 @@ Built after the owner approved the visualization draft on 2026-12-28 (question D
 - **Silent after one minute** without a report; the last values are marked as old. An agent without the capability is reported as outdated, not as silent.
 - **Host metrics are now recorded** from these reports, so the existing "disk almost full" default alert receives data for the first time.
 - **No MCP tools here**; read-only server list and detail for assistants belong to card K4.
+- **The agent service switches the image health check off.** It runs the product image, whose check probes a manager, so Swarm replaced every agent about every 45 s (found while testing these pages). Rejected: a health check for the agent, which needs a listener or a state file it does not have. Existing services are not changed by "Deploy agents"; the fix for them is in the troubleshooting guide.
 
 ## One-command installation (2026-12-28, card 2E277CF9)
 
