@@ -32,7 +32,8 @@
 
 <!-- Colors come from tokens. Gaps differ from the line by pattern; unavailable differs from no data by a cross pattern, not only by color. -->
 <div bind:clientWidth={width}>
-<svg viewBox="0 0 {W} {H}" class="h-auto w-full text-primary" role="img" aria-label={summary}>
+<!-- A fixed height: a height that follows the measured width makes the measuring run in circles. -->
+<svg viewBox="0 0 {W} {H}" height={H} class="block w-full text-primary" role="img" aria-label={summary}>
 	<defs>
 		<pattern id="gap-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
 			<line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1.5" class="text-muted-foreground" opacity="0.5" />

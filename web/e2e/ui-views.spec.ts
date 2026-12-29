@@ -124,9 +124,8 @@ for (const theme of themes) {
 
 	test.describe(`agent runtimes (${theme})`, () => {
 		test('slots show identity, certificate expiry and capabilities; one slot can be revoked', async ({ page }) => {
-			await open(page, '/hosts', theme);
-			const row = page.getByRole('row', { name: /mock-host-1/ });
-			await row.getByRole('button', { name: 'Runtimes' }).click();
+			await open(page, '/hosts/mock-host-1', theme);
+			await page.getByRole('button', { name: 'Runtimes', exact: true }).click();
 			const panel = page.getByRole('region', { name: 'Agent runtimes of mock-host-1' });
 			const native = panel.getByRole('row', { name: /Native agent/ });
 			await expect(native).toContainText('Certificate recorded');
@@ -146,8 +145,8 @@ for (const theme of themes) {
 		});
 
 		test('a host without agent slots says so', async ({ page }) => {
-			await open(page, '/hosts', theme);
-			await page.getByRole('row', { name: /mock-host-3/ }).getByRole('button', { name: 'Runtimes' }).click();
+			await open(page, '/hosts/mock-host-3', theme);
+			await page.getByRole('button', { name: 'Runtimes', exact: true }).click();
 			await expect(page.getByRole('region', { name: 'Agent runtimes of mock-host-3' })).toContainText('No agent runtime reported');
 		});
 	});
@@ -159,8 +158,8 @@ test('German texts of the three views', async ({ page }) => {
 	await expect(page.getByRole('form', { name: /Quelle bearbeiten/ })).toBeVisible();
 	await page.getByRole('row', { name: /mock-worker-1 \/etc/ }).getByRole('button', { name: 'Wiederherstellen' }).click();
 	await expect(page.getByRole('form', { name: /Quelle wiederherstellen/ })).toBeVisible();
-	await page.goto('/hosts');
-	await page.getByRole('row', { name: /mock-host-1/ }).getByRole('button', { name: 'Laufzeiten' }).click();
+	await page.goto('/hosts/mock-host-1');
+	await page.getByRole('button', { name: 'Laufzeiten', exact: true }).click();
 	await expect(page.getByRole('region', { name: /Agent-Laufzeiten von mock-host-1/ })).toContainText('Nativer Agent');
 	await page.goto('/patch');
 	await page.getByRole('row', { name: /docker-ce/ }).filter({ hasText: 'Vorgeschlagen' }).getByRole('button', { name: 'Guard-Details' }).click();
