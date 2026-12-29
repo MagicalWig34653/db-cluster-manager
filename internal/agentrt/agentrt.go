@@ -41,6 +41,8 @@ const (
 	GaleraSteps Capability = "galera-steps"
 	// Restic: host filesystem backups with restic (either runtime).
 	Restic Capability = "restic"
+	// HostReport: read-only host load and container list (container agent).
+	HostReport Capability = "host-report"
 	// Patch: OS package reports, simulation, apply and reboot (native only).
 	Patch Capability = "patch"
 	// HostMaintenance and Diagnostics are reserved names. No agent claims
@@ -52,7 +54,7 @@ const (
 
 // allowed is which runtime may claim which capability.
 var allowed = map[Runtime]map[Capability]bool{
-	Container: {DockerObjects: true, GaleraSteps: true, Restic: true, Diagnostics: true},
+	Container: {DockerObjects: true, GaleraSteps: true, HostReport: true, Restic: true, Diagnostics: true},
 	Native:    {Patch: true, Restic: true, HostMaintenance: true, Diagnostics: true},
 }
 
@@ -74,7 +76,7 @@ type Info struct {
 // ContainerInfo is the report of the Docker container agent; withRestic is
 // true when restic allow-list roots are configured.
 func ContainerInfo(withRestic bool) Info {
-	c := []Capability{DockerObjects, GaleraSteps}
+	c := []Capability{DockerObjects, GaleraSteps, HostReport}
 	if withRestic {
 		c = append(c, Restic)
 	}
@@ -185,6 +187,7 @@ var table = func() map[string]Requirement {
 	add(GaleraSteps, containerOnly,
 		"init-identity", "verify-identity", "collect-health", "read-grastate", "init-volume-dirs",
 		"exec-sql", "mark-safe-to-bootstrap", "wsrep-recover", "snapshot-data")
+	add(HostReport, containerOnly, "collect-host")
 	add(Restic, nativeFirst,
 		"restic-backup", "restic-snapshots", "restic-forget", "restic-check", "restic-restore", "restic-stats")
 	add(Patch, nativeOnly,

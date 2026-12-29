@@ -89,6 +89,9 @@ const (
 	KindResticCheck     Kind = "restic-check"
 	KindResticRestore   Kind = "restic-restore"
 	KindResticStats     Kind = "restic-stats"
+	// KindCollectHost reports the load of the host and its containers (args:
+	// CollectHostArgs). Read-only like KindCollectHealth.
+	KindCollectHost Kind = "collect-host"
 )
 
 // AllKinds lists every command kind the executor decodes. A test keeps it
@@ -101,7 +104,7 @@ func AllKinds() []Kind {
 		KindResticBackup, KindResticSnapshots, KindResticForget, KindResticCheck, KindResticRestore, KindResticStats,
 		KindCreateConfig, KindRemoveConfig, KindWsrepRecover, KindSetDenyList, KindRunBackup, KindRunRestore,
 		KindRemoveJob, KindAwaitStopped, KindStartService, KindMarkSafeToBootstrap, KindRemoveClusterService,
-		KindRemoveSecret, KindCheckRestoreTarget, KindSnapshotData,
+		KindRemoveSecret, KindCheckRestoreTarget, KindSnapshotData, KindCollectHost,
 	}
 }
 
@@ -119,7 +122,9 @@ const (
 // ReadOnly reports kinds without effect. They pass the fencing guard like
 // every command but are not recorded: a re-sent read returns a fresh
 // observation, and frequent polling does not grow the state file.
-func ReadOnly(k Kind) bool { return k == KindCollectHealth || k == KindReadGrastate }
+func ReadOnly(k Kind) bool {
+	return k == KindCollectHealth || k == KindReadGrastate || k == KindCollectHost
+}
 
 // Command is one fenced instruction from the manager leader.
 type Command struct {
@@ -400,6 +405,8 @@ func decodeCommand(cmd Command, volumeBase string) (decoded, error) {
 		args = &CollectHealthArgs{}
 	case KindReadGrastate:
 		args = &ReadGrastateArgs{}
+	case KindCollectHost:
+		args = &CollectHostArgs{}
 	case KindInitVolumeDirs:
 		args = &InitVolumeDirsArgs{}
 	case KindExecSQL:
