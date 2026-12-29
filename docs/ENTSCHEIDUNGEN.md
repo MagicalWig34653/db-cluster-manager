@@ -2,6 +2,18 @@
 
 Updated: 2026-10-26. [Requirements](KONZEPT.md) are the canonical detailed record of confirmed user choices. [ADR 0001](decisions/0001-product-direction.md) records the resulting product direction.
 
+## Server map and server pages (2026-12-29, card 00CFF02C)
+
+Built after the owner approved the visualization draft on 2026-12-28 (question D2C0362B). Colours and navigation stay (ADC0A84B).
+
+- **The host table is replaced**, not supplemented: the route stays `/hosts`, the entry is called "Server", with a map tab, a load tab and one page per server. Reason: one way to each thing.
+- **Read-only host report** (`collect-host`, capability `host-report`): load, memory, disk, uptime, containers with published ports and networks. No environment variables, commands, mounts or labels, so no secret can travel. Alternative: extend the metrics collector with Docker inspect output; rejected because it carries all of those.
+- **Unknown is never zero.** A value the agent could not read is shown as "unbekannt".
+- **Reports live in the leader's memory**, not in the replicated store. Reason: a report every few seconds would grow the Raft log for data that is replaced by the next poll. Limit: after a leader change the pages wait for the next poll.
+- **Silent after one minute** without a report; the last values are marked as old. An agent without the capability is reported as outdated, not as silent.
+- **Host metrics are now recorded** from these reports, so the existing "disk almost full" default alert receives data for the first time.
+- **No MCP tools here**; read-only server list and detail for assistants belong to card K4.
+
 ## One-command installation (2026-12-28, card 2E277CF9)
 
 `deploy/setup.sh` installs the release binaries as a systemd service with HTTPS from a private CA; `deploy/settings.sh` changes settings. Rejected: a container install (needs Docker on a fresh server and published images) and a self-signed certificate without CA (browsers refuse passkeys). `/etc/dbcm/setup.conf` is the only source; all other files are generated from it. A host name without a dot gets `.internal`, because the passkey library rejects single labels. A rollback restores binaries and configuration and keeps the current data; the rollback point moves only when the release changes, so running `setup.sh` again (certificate renewal) keeps it. Rejected: keeping several earlier states, which nobody asked for. A metadata backup recorded without an origin proof no longer postpones the next one, and none is written before the data key has its recovery envelope (both would otherwise leave only backups that cannot be imported).

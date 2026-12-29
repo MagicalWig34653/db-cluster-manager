@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { Cluster, Host, HostReport } from './api';
-import { connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, servicesOf, upsOf } from './servers';
+import { byName, connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, serverName, servicesOf, upsOf } from './servers';
 
 const report = (over: Partial<HostReport> = {}): HostReport => ({ cpus: 2, memoryUsedBytes: 4, memoryTotalBytes: 10, diskUsedBytes: 1, diskTotalBytes: 10, ...over });
 const host = (id: string, over: Partial<Host> = {}): Host => ({ swarm: 's1', nodeId: id, hostname: id, enrollment: 'enrolled', state: 'ready', reporting: 'current', report: report(), ...over });
 const container = (service: string | undefined, over = {}) => ({ name: (service ?? 'tool') + '.1', service, state: 'running', ...over });
+
+describe('byName', () => {
+	it('orders servers by name, numbers by value, and leaves the list as it was', () => {
+		const list = [host('a', { hostname: 'node10' }), host('b', { hostname: 'node2' }), host('c', { hostname: 'Mole' })];
+		expect(byName(list).map(serverName)).toEqual(['Mole', 'node2', 'node10']);
+		expect(list.map(serverName)).toEqual(['node10', 'node2', 'Mole']);
+	});
+});
 
 describe('problemsOf', () => {
 	it('is empty for a healthy server and for one that is not set up', () => {

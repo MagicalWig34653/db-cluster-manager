@@ -16,6 +16,9 @@ export function percent(used: number | undefined, total: number | undefined): nu
 
 export const serverName = (h: Host) => h.hostname || h.nodeId;
 
+/** Servers in the order a person looks them up; the API lists them by node ID. */
+export const byName = (hosts: Host[]) => [...hosts].sort((a, b) => serverName(a).localeCompare(serverName(b), undefined, { numeric: true, sensitivity: 'base' }));
+
 export type Problem =
 	| { kind: 'down' }
 	| { kind: 'silent'; since?: string }

@@ -4,7 +4,7 @@
 	import { load } from '../../../lib/load.svelte';
 	import { t } from '../../../lib/locale.svelte';
 	import { modules } from '../../../lib/modules.svelte';
-	import { problemsOf } from '../../../lib/servers';
+	import { byName, problemsOf } from '../../../lib/servers';
 	import ApiGate from '../../../lib/components/app/ApiGate.svelte';
 	import LoadHeatmap from '../../../lib/components/app/LoadHeatmap.svelte';
 	import Loading from '../../../lib/components/app/Loading.svelte';
@@ -56,7 +56,7 @@
 {:else if hosts.state.value.length === 0}
 	<StateView kind="empty" message="srvEmpty" hint="hostsEmptyNext" action={{ href: '/swarms', label: 'toSwarms' }} />
 {:else}
-	{@const all = hosts.state.value}
+	{@const all = byName(hosts.state.value)}
 	{@const managed = all.filter((h) => h.enrollment === 'enrolled')}
 	{@const notSetUp = all.length - managed.length}
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
