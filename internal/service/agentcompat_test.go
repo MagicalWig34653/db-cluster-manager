@@ -79,6 +79,7 @@ var domainOnly = map[string]bool{}
 
 // agentUnused are agent leaves the service framework does not set.
 var agentUnused = map[string]bool{
+	"NoHealthcheck":             true, // only the agent service switches it off
 	"Hostname":                  true,
 	"EndpointMode":              true,
 	"RestartPolicy.DelayNS":     true,
