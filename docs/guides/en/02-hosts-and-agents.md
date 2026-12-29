@@ -40,9 +40,9 @@ The manager does not create or check these yet. Missing items give confusing fai
 
 Observed: three agents enrolled within 2 s and reported `agentIdentity: true` [Lab VMs]. The server pages of the UI ran against a real manager and real agents on three lab VMs [Lab VMs].
 
-![Hosts page with enrollment state](../../assets/screenshots/real/real-hosts.png)
+![Servers page: map of three servers with their services and connections](../../assets/screenshots/real/real-hosts.png)
 
-*Real screenshot: the UI against a real manager on lab VMs (2026-10-30).*
+*Real screenshot: the UI against a real manager and real agents on three lab VMs (E23, 2026-12-29).*
 
 ## Revoke a host
 

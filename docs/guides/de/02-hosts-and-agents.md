@@ -40,9 +40,9 @@ Der Manager legt sie noch nicht an und prüft sie nicht. Fehlendes führt zu ver
 
 Beobachtet: drei Agenten innerhalb von 2 s eingebunden, `agentIdentity: true` [Lab-VMs]. Die Server-Seiten der Oberfläche liefen mit echtem Manager und echten Agenten auf drei Lab-VMs [Lab-VMs].
 
-![Host-Seite mit Einbindungsstatus (deutsch, nach "Agents bereitstellen")](../../assets/screenshots/real/real-de-hosts.png)
+![Seite „Server“: Karte mit drei Servern, ihren Diensten und Verbindungen](../../assets/screenshots/real/real-de-hosts.png)
 
-*Echter Screenshot der deutschen Oberfläche: Manager auf Lab-VMs (E16, 2026-10-31).*
+*Echter Screenshot der deutschen Oberfläche: echter Manager und echte Agenten auf drei Lab-VMs (E23, 2026-12-29).*
 
 ## Host sperren
 

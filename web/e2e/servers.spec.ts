@@ -67,6 +67,26 @@ const world = (hosts: unknown[] = [hafen, mole, werft, kran], extra: Record<stri
 	...extra
 });
 
+/** One server's curves as the manager would answer them: a different shape per value, over the range asked for. */
+async function serverHistory(page: Page) {
+	await page.addInitScript(() => {
+		const g = globalThis as any;
+		Object.defineProperty((g.__mockOverrides ??= {}), 'POST /api/v1/metrics/query', {
+			get() {
+				const { selector, start, end, stepSeconds } = g.__mockCalls.at(-1).body;
+				const [now, swing] = selector.includes('cpu') ? [0.18, 0.14] : selector.includes('memory') ? [0.61, 0.08] : [0.38, 0.03];
+				const points = [];
+				for (let t = start; t <= end; t += stepSeconds * 1000) {
+					const age = (end - t) / 3_600_000;
+					const wave = Math.sin((age / 24) * Math.PI * 4) + 0.4 * Math.sin(age * 9);
+					points.push({ t, v: selector.includes('disk') ? now - swing * (age / 24) : Math.max(0.01, now + swing * wave), state: 'ok' });
+				}
+				return { status: 200, body: { start, end, stepSeconds, windowSeconds: stepSeconds, series: [{ labels: {}, points }], gaps: [] } };
+			}
+		});
+	});
+}
+
 async function open(page: Page, path: string, theme: string, overrides: Record<string, Override>, locale = 'de') {
 	await page.addInitScript(
 		([th, loc, over]) => {
@@ -150,6 +170,8 @@ for (const theme of themes) {
 
 			test('one server: condition, services, updates, load over time and administration', async ({ page }) => {
 				await open(page, '/hosts/n-hafen', theme, world());
+				await serverHistory(page);
+				await page.reload();
 				await expect(page.getByRole('heading', { name: 'hafen', level: 1 })).toBeVisible();
 				const state = page.getByRole('region', { name: 'Zustand' });
 				await expect(state).toContainText('18 %');
@@ -168,7 +190,8 @@ for (const theme of themes) {
 				await admin.getByRole('button', { name: 'Widerrufen', exact: true }).click();
 				await expect(admin.getByRole('alert')).toContainText('Agent von hafen widerrufen');
 				await admin.getByRole('button', { name: 'Abbrechen' }).click();
-				// The charts load again after the range changed.
+				// The charts load again after the range changed. The picture shows the default, a full day.
+				await history.getByRole('button', { name: '24 Stunden' }).click();
 				await expect(history.getByRole('img')).toHaveCount(3);
 				await shot(page, 'server');
 			});
@@ -187,7 +210,10 @@ for (const theme of themes) {
 
 			test('setting up a server says which step comes next', async ({ page }) => {
 				const fresh = { ...server('mole'), agentIdentity: false, agents: [], agentVersion: undefined, agentSeenAt: undefined, reporting: undefined, reportedAt: undefined, report: undefined };
-				await open(page, '/hosts/n-mole', theme, world([fresh, kran]));
+				// A server that never reported has no history either.
+				const none = ok({ ...load(end, hour, 0), series: [] });
+				await open(page, '/hosts/n-mole', theme, world([fresh, kran], { 'POST /api/v1/metrics/query': none }));
+				await expect(main(page)).toContainText('Noch kein Verlauf aufgezeichnet');
 				await expect(main(page)).toContainText('Noch ein Schritt: Drücke auf der Seite Swarms „Agents bereitstellen“.');
 				await expect(main(page).getByRole('link', { name: 'Zu den Swarms' })).toBeVisible();
 				await shot(page, 'server-waiting');
