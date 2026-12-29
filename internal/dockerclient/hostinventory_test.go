@@ -20,6 +20,8 @@ func TestHostContainers(t *testing.T) {
 	  "NetworkSettings":{"Networks":{"shop_net":{},"bridge":{},"ingress":{},"docker_gwbridge":{}}}},
 	 {"Id":"b","Names":["/old"],"Image":"sha256:deadbeef","State":"exited","Status":"Exited (1) 3 hours ago","Labels":{}},
 	 {"Id":"c","Names":["/shop_web.1.old"],"Image":"nginx:1.29","State":"exited","Status":"Exited (0) 1 day ago",
+	  "Labels":{"com.docker.swarm.service.name":"shop_web"}},
+	 {"Id":"d","Names":["/shop_web.1.stuck"],"Image":"nginx:1.29","State":"dead","Status":"Dead",
 	  "Labels":{"com.docker.swarm.service.name":"shop_web"}}]`})
 	c := f.client(Options{})
 	got, err := c.HostContainers(context.Background())

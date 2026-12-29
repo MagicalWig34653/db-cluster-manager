@@ -27,7 +27,8 @@ const (
 )
 
 // HostContainers lists the containers of this host. Stopped tasks of a Swarm
-// service are left out: Swarm keeps them after replacing them. Of all labels
+// service are left out: Swarm keeps them after replacing them, and a dead one
+// is a leftover Docker could not remove. Of all labels
 // only the service and stack names are read.
 func (c *Client) HostContainers(ctx context.Context) ([]agent.HostContainer, error) {
 	var list []struct {
@@ -53,7 +54,7 @@ func (c *Client) HostContainers(ctx context.Context) ([]agent.HostContainer, err
 			Stack:   cmp.Or(x.Labels[labelStack], x.Labels[labelComposeStack]),
 			State:   x.State,
 		}
-		if x.Labels[labelService] != "" && (x.State == "exited" || x.State == "created" || x.State == "removing") {
+		if x.Labels[labelService] != "" && slices.Contains([]string{"created", "exited", "dead", "removing"}, x.State) {
 			continue
 		}
 		if len(x.Names) > 0 {
