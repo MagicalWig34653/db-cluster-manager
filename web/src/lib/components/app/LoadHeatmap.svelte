@@ -71,7 +71,8 @@
 								type="button"
 								class={cn(
 									'h-11 rounded-sm border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-									v === null ? 'border-dashed border-muted-foreground/60' : 'border-foreground/20',
+									'border-border',
+									v === null && 'border-dashed',
 									chosen.row === key && chosen.i === i && 'relative z-10 border-foreground ring-2 ring-foreground'
 								)}
 								style={v === null ? undefined : `background: color-mix(in oklab, var(--primary) ${Math.max(share(v), 6)}%, var(--muted))`}

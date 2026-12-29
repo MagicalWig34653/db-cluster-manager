@@ -137,6 +137,21 @@ test.describe('servers (touch)', () => {
 		const hours = main(page).getByRole('group', { name: 'mole' }).getByRole('button');
 		const box = (await hours.first().boundingBox())!;
 		expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(28);
+		// A quiet hour is still recognisable as something to tap (WCAG 1.4.11: 3 : 1).
+		expect(
+			await hours.nth(2).evaluate((cell) => {
+				const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+				const paint = (colour: string) => {
+					ctx.fillStyle = colour;
+					ctx.fillRect(0, 0, 1, 1);
+					const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+					return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+				};
+				const page = paint(getComputedStyle(document.body).backgroundColor);
+				const edge = paint(getComputedStyle(cell).borderTopColor);
+				return Math.max(page, edge) / Math.min(page, edge);
+			})
+		).toBeGreaterThanOrEqual(3);
 		await hours.nth(17).tap();
 		await expect(main(page)).toContainText(/mole, \d\d:\d\d bis \d\d:\d\d Uhr: \d+ %/);
 		await page.screenshot({ path: `e2e-results/shots/servers/load-tapped-phone-${theme}.png`, fullPage: true });
