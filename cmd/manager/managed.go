@@ -538,10 +538,13 @@ type managedRuntime struct {
 	proxyWriters map[string]proxyWriterConfig
 
 	// Command services of the current leadership's API.
-	keys        manager.KeyProvider
-	keyring     *manager.Keyring  // nil without manager.keyring
-	pki         *manager.AgentPKI // nil without manager.agentTransport
-	ups         *manager.UPSService
+	keys    manager.KeyProvider
+	keyring *manager.Keyring  // nil without manager.keyring
+	pki     *manager.AgentPKI // nil without manager.agentTransport
+	ups     *manager.UPSService
+	// hostReports collects what the agents report about their hosts; nil
+	// without an agent transport.
+	hostReports *manager.HostReports
 	swarms      *manager.Swarms
 	monitoring  *manager.Monitoring
 	backend     backup.Backend
@@ -778,6 +781,8 @@ func newManagedRuntime(cfg fileConfig, log *slog.Logger, tokenOut io.Writer) (*m
 	monCfg := manager.MonitoringConfig{DataDir: mc.monitoringDir(), Checker: rt, Keys: keys, Logger: log, UPS: rt.ups}
 	if agents {
 		monCfg.Status = manager.AgentStatusSource{Svc: svc}
+		rt.hostReports = &manager.HostReports{Svc: svc}
+		monCfg.Stats = rt.hostReports
 	}
 	if rt.monitoring, err = manager.NewMonitoring(svc, monCfg); err != nil {
 		_ = svc.Close()
@@ -1170,7 +1175,7 @@ func (rt *managedRuntime) commandServices(st *manager.AuthStack) (commandSet, er
 	}
 	set := commandSet{
 		images:  images,
-		control: &manager.Control{Ops: ops, Swarms: &sw},
+		control: &manager.Control{Ops: ops, Swarms: &sw, Reports: rt.hostReports},
 		backups: rt.newBackups(ops, &sw),
 		hostSources: &manager.HostSources{Ops: ops, Keys: rt.keys, Notify: func(ctx context.Context, e notify.Event) bool {
 			if rt.monitoring == nil {
