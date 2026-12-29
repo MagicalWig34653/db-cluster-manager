@@ -122,8 +122,11 @@ export interface Outside {
 /** Which servers talk to each other, and which answer on a port. Only current reports count. */
 export function connectionsOf(hosts: Host[], clusters: Cluster[]): { between: Link[]; outside: Outside[] } {
 	const links = new Map<string, Link>();
+	// Pairs and their list follow the order the servers are shown in.
+	const position = new Map(hosts.map((h, i) => [h.nodeId, i]));
+	const at = (id: string) => position.get(id) ?? 0;
 	const link = (x: string, y: string) => {
-		const [a, b] = x < y ? [x, y] : [y, x];
+		const [a, b] = at(x) < at(y) ? [x, y] : [y, x];
 		let l = links.get(a + ' ' + b);
 		if (!l) links.set(a + ' ' + b, (l = { a, b, databases: [], networks: [] }));
 		return l;
@@ -167,7 +170,7 @@ export function connectionsOf(hosts: Host[], clusters: Cluster[]): { between: Li
 		const ports = [...new Set([...(swarmPorts.get(h.swarm) ?? []), ...(h.report?.containers ?? []).flatMap((c) => (c.ports ?? []).map((p) => p.published))])];
 		return ports.length > 0 ? [{ host: h.nodeId, ports: ports.sort((a, b) => a - b) }] : [];
 	});
-	return { between: [...links.values()], outside };
+	return { between: [...links.values()].sort((x, y) => at(x.a) - at(y.a) || at(x.b) - at(y.b)), outside };
 }
 
 /** Names of the UPS that power a server, by the server names entered for them. */

@@ -14,6 +14,14 @@ describe('byName', () => {
 	});
 });
 
+describe('connectionsOf: order', () => {
+	it('follows the order of the servers, not of their IDs', () => {
+		const on = (id: string, hostname: string) => host(id, { hostname, report: report({ containers: [container('web', { networks: ['shopnet'] })] }) });
+		const { between } = connectionsOf([on('z', 'hafen'), on('y', 'mole'), on('x', 'werft')], []);
+		expect(between.map((l) => [l.a, l.b])).toEqual([['z', 'y'], ['z', 'x'], ['y', 'x']]);
+	});
+});
+
 describe('chartRange', () => {
 	// The store puts each point on a full step and counts only what came before it.
 	it('ends on the next full step, so that the newest data is in the chart', () => {

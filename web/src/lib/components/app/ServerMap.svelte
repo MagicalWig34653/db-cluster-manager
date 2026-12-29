@@ -19,6 +19,8 @@
 	const links = $derived(connectionsOf(hosts, clusters));
 	const name = (id: string) => serverName(hosts.find((h) => h.nodeId === id)!);
 	const blocksShown = 14;
+	// Ribbed like a shipping container, so a block does not read as a button.
+	const ribs = 'bg-[image:repeating-linear-gradient(90deg,transparent_0_3px,color-mix(in_oklab,var(--card)_40%,transparent)_3px_4px)]';
 
 	// Cards sit side by side when there is room, otherwise below each other; the
 	// lines run below the row or along the right edge, never behind a card.
@@ -145,7 +147,7 @@
 						{#if services.length > 0}
 							<span class={cn('mb-2 flex flex-wrap gap-1', stale && 'opacity-40')} aria-hidden="true">
 								{#each services.slice(0, blocksShown) as s (s.key)}
-									<span title={serviceName(s)} class={cn('h-4 w-7 rounded-sm', s.state === 'ok' ? 'bg-primary' : s.state === 'problem' ? 'bg-destructive' : 'border border-dashed border-muted-foreground')}></span>
+									<span title={serviceName(s)} class={cn('h-4 w-7 rounded-sm', s.state !== 'stopped' && ribs, s.state === 'ok' ? 'bg-primary' : s.state === 'problem' ? 'bg-destructive' : 'border border-dashed border-muted-foreground')}></span>
 								{/each}
 								{#if services.length > blocksShown}<span class="text-xs text-muted-foreground">+{services.length - blocksShown}</span>{/if}
 							</span>
@@ -188,10 +190,11 @@
 				<li><span class="font-medium">{t('srvNetwork')} → {name(o.host)}</span>: {t('srvReachable', { ports: o.ports.join(', ') })}</li>
 			{/each}
 		</ul>
-		<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-			{#if links.between.some((l) => l.databases.length > 0)}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-[3px] border-primary" aria-hidden="true"></span>{t('srvLegendDatabase')}</li>{/if}
-			{#if links.between.some((l) => l.databases.length === 0)}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-2 border-dashed border-primary" aria-hidden="true"></span>{t('srvLegendNetwork')}</li>{/if}
-			{#if links.outside.length > 0}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-2 border-muted-foreground" aria-hidden="true"></span>{t('srvLegendOutside')}</li>{/if}
-		</ul>
 	{/if}
+	<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+		{#if links.between.some((l) => l.databases.length > 0)}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-[3px] border-primary" aria-hidden="true"></span>{t('srvLegendDatabase')}</li>{/if}
+		{#if links.between.some((l) => l.databases.length === 0)}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-2 border-dashed border-primary" aria-hidden="true"></span>{t('srvLegendNetwork')}</li>{/if}
+		{#if links.outside.length > 0}<li class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-2 border-muted-foreground" aria-hidden="true"></span>{t('srvLegendOutside')}</li>{/if}
+		{#if hosts.some((h) => h.enrollment === 'enrolled' && servicesOf(h, clusters).length > 0)}<li class="flex items-center gap-1.5"><span class={cn('h-3 w-5 rounded-sm bg-primary', ribs)} aria-hidden="true"></span>{t('srvLegendService')}</li>{/if}
+	</ul>
 </section>

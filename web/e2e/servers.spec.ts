@@ -106,6 +106,7 @@ for (const theme of themes) {
 				await expect(page.getByRole('link', { name: /kran/ })).toContainText('noch nicht eingerichtet');
 				await expect(main(page)).toContainText('hafen ↔ mole: Datenbank shop gleicht sich ab · gemeinsames Netz shop_front');
 				await expect(main(page)).toContainText('Netzwerk → hafen: erreichbar auf Port 80, 443');
+				await expect(main(page)).toContainText('Ein Kästchen je Dienst');
 				await expect(page.locator('path[data-link="database"]')).toHaveCount(3);
 				await expect(page.locator('path[data-link="outside"]')).toHaveCount(1);
 				await shot(page, 'map');
