@@ -825,6 +825,11 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/Host" }
+                  withheld:
+                    type: boolean
+                    description: >-
+                      Present and true when servers exist and the caller may
+                      read none of them.
         "401": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /hosts/{id}/enroll:

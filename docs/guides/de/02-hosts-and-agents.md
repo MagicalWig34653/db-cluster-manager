@@ -16,7 +16,9 @@ In der Oberfläche: Seite **Swarms**, Abschnitt „Swarm verbinden“: Anzeigena
 
 ## Die Seite Server
 
-Die Seite **Server** (früher „Hosts“) zeigt alle Server als Karte mit ihren Diensten und Verbindungen: gemeinsames Netz, Datenbank-Abgleich und von außen erreichbare Ports. Der Reiter **Auslastung** zeigt, wann die Server in den letzten 24 Stunden zu tun hatten. Ein Klick auf einen Server öffnet seine Seite: Zustand, was darauf läuft, offene Updates, Verwaltung (Einrichten, Wartung, Zugang entziehen) und die Auslastung im Verlauf.
+Die Server sieht, wer mindestens die Rolle **Betrachter** hat. Ohne sie sagt die Seite das und wer die Rolle vergibt (`GET /api/v1/hosts` antwortet dann mit `withheld: true`).
+
+Die Seite **Server** (früher „Hosts“) zeigt alle Server als Karte mit ihren Diensten und Verbindungen: gemeinsames Netz, Datenbank-Abgleich und von außen erreichbare Ports. Ab fünf Servern steht statt einer Linie je Paar eine nummerierte Linie je Gruppe verbundener Server neben der Liste. Der Reiter **Auslastung** zeigt, wann die Server in den letzten 24 Stunden zu tun hatten; eine angetippte oder mit den Pfeiltasten gewählte Stunde nennt ihren Wert. Ein Klick auf einen Server öffnet seine Seite: Zustand, was darauf läuft, offene Updates, Verwaltung (Einrichten, Wartung, Agent anzeigen, Server trennen) und die Auslastung im Verlauf.
 
 Auslastung, Festplatte und Container meldet der Agent des Servers. Der Bericht ist rein lesend und enthält weder Umgebungsvariablen noch Startbefehle, Einhängepfade oder Labels. Kommt länger als eine Minute kein Bericht, steht am Server „meldet sich nicht“, und die letzten Werte sind als alt gekennzeichnet. Unbekannte Werte werden als „unbekannt“ gezeigt, nie als null. Die Berichte liegen nur im Speicher des führenden Managers; nach einem Führungswechsel kommen sie mit der nächsten Abfrage wieder. Ein Agent einer älteren Version kann nicht berichten; die Seite weist darauf hin.
 
@@ -34,7 +36,7 @@ Der Manager legt sie noch nicht an und prüft sie nicht. Fehlendes führt zu ver
 
 ## Server einrichten
 
-1. `POST /api/v1/hosts/{id}/enroll` je Host (`id` ist die Swarm-Knoten-ID). Erfordert die Berechtigung „Host ändern“, wird auditiert. In der Oberfläche öffnen Sie auf der Seite **Server** jeden Server, drücken unter „Verwaltung“ **Einrichten** und danach auf der Seite Swarms **Agents bereitstellen** (Schritt 2); die Meldung nennt den Agent-Dienst und wie viele Hosts das Label erhielten.
+1. `POST /api/v1/hosts/{id}/enroll` je Host (`id` ist die Swarm-Knoten-ID). Erfordert die Berechtigung „Host ändern“, wird auditiert. In der Oberfläche öffnen Sie auf der Seite **Server** jeden Server, drücken unter „Verwaltung“ **Einrichten** und danach auf der Seite Swarms **Agenten bereitstellen** (Schritt 2); die Meldung nennt den Agent-Dienst und wie viele Hosts das Label erhielten.
 2. `POST /api/v1/swarms/{id}/agents/deploy` legt bei Bedarf den Agent-Global-Service an und setzt das Einbindungs-Label je Host. Die Antwort listet `labeled`, `unlabeled` und `failed`.
 3. Jeder Agent bindet sich selbst ein: Einmal-Token als Swarm-Secret, Pinning des CA-Fingerabdrucks, Zertifikatsanforderung (CSR) und Prüfung der Quelladresse. Danach spricht der Manager per **mTLS 1.3** mit dem Agenten.
 
@@ -45,6 +47,8 @@ Beobachtet: drei Agenten innerhalb von 2 s eingebunden, `agentIdentity: true` [L
 *Echter Screenshot der deutschen Oberfläche: echter Manager und echte Agenten auf drei Lab-VMs (E23, 2026-12-29).*
 
 ## Host sperren
+
+In der Oberfläche heißt das auf der Seite eines Servers **Server trennen**.
 
 `POST /api/v1/hosts/{id}/revoke` markiert den Host als gesperrt und widerruft das Agentenzertifikat. Der Leader schiebt die replizierte Sperrliste (widerrufene und ersetzte Agentenzertifikate, widerrufene Manager-Zertifikate) jetzt mit dem Befehl `set-deny-list` an jeden eingebundenen Agenten; der Agent speichert sie, und sein mTLS-Listener weist gesperrte Zertifikate ab. Ein Ende-zu-Ende-Test auf Loopback (Einbindung, Erneuerung, Verteilung, ein widerrufenes Manager-Zertifikat im TLS-Handshake abgewiesen) bestand [Fakes]. Der Weg mit einem echten Agenten auf VMs und die Zertifikatserneuerung dort wurden **nicht** geprüft [Ungetestet]. Einträge der Sperrliste werden nie bereinigt.
 

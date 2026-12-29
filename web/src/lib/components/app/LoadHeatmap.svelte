@@ -3,6 +3,7 @@
 	import { load } from '../../load.svelte';
 	import { locale, t } from '../../locale.svelte';
 	import { hourlyLoad, serverName } from '../../servers';
+	import { cn } from '../../utils';
 	import ApiGate from './ApiGate.svelte';
 	import Loading from './Loading.svelte';
 	import StateView from './StateView.svelte';
@@ -16,8 +17,25 @@
 
 	const clock = (ms: number) => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(ms);
 	const share = (v: number) => Math.round(v * 100);
-	// Each cell is the hour that ends at its time.
-	const cellTitle = (i: number, v: number) => t('srvLoadHour', { time: clock(end - (24 - i) * hour), percent: share(v) });
+	// Each cell is one hour; the last one is the running hour.
+	const cellText = (server: string, i: number, v: number | null) => {
+		const range = { server, from: clock(end - (24 - i) * hour), to: clock(end - (23 - i) * hour) };
+		return v === null ? t('srvLoadCellNone', range) : t('srvLoadCell', { ...range, percent: share(v) });
+	};
+
+	// The hour whose value is written out. Until one is chosen: the busiest hour
+	// of the first server, so that the line shows what the cells offer.
+	let picked = $state<{ row: string; i: number }>();
+
+	// One tab stop per server; the arrows move through its day.
+	function move(e: KeyboardEvent, row: string, i: number) {
+		const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: 23 }[e.key];
+		if (to === undefined) return;
+		e.preventDefault();
+		if (to < 0 || to > 23) return;
+		picked = { row, i: to };
+		((e.currentTarget as HTMLElement).parentElement!.children[to] as HTMLElement).focus();
+	}
 </script>
 
 <h2 class="text-lg font-semibold">{t('srvLoadTitle')}</h2>
@@ -32,8 +50,13 @@
 	{#if rows.every((r) => !r.load.peak)}
 		<div class="mt-4"><StateView kind="empty" message="srvLoadNone" /></div>
 	{:else}
+		{@const busiest = (values: (number | null)[]) => Math.max(0, values.indexOf(Math.max(...values.map((v) => v ?? -1))))}
+		{@const first = rows.find((r) => r.load.peak)!}
+		{@const chosen = picked ?? { row: first.h.swarm + '/' + first.h.nodeId, i: busiest(first.load.values) }}
 		<ul class="mt-4 space-y-5">
 			{#each rows as r (r.h.swarm + '/' + r.h.nodeId)}
+				{@const key = r.h.swarm + '/' + r.h.nodeId}
+				{@const stop = chosen.row === key ? chosen.i : busiest(r.load.values)}
 				<li>
 					<div class="flex flex-wrap items-baseline justify-between gap-x-3">
 						<a href="/hosts/{encodeURIComponent(r.h.nodeId)}" class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{serverName(r.h)}</a>
@@ -41,20 +64,32 @@
 							{r.load.peak ? t('srvPeak', { percent: share(r.load.peak.value), time: clock(r.load.peak.time - hour) }) : t('srvLoadNone')}
 						</span>
 					</div>
-					<div class="grid gap-px" style="grid-template-columns: repeat(24, minmax(0, 1fr))" role="img" aria-label="{serverName(r.h)}: {r.load.values.map((v, i) => (v === null ? '' : cellTitle(i, v))).filter(Boolean).join(', ') || t('srvLoadNone')}">
+					<!-- Two rows of twelve on a phone: 24 cells side by side could not be tapped. -->
+					<div class="grid grid-cols-12 gap-px sm:grid-cols-[repeat(24,minmax(0,1fr))]" role="group" aria-label={serverName(r.h)}>
 						{#each r.load.values as v, i (i)}
-							{#if v === null}
-								<span class="h-9 rounded-sm border border-dashed border-border"></span>
-							{:else}
-								<span class="h-9 rounded-sm" title={cellTitle(i, v)} style="background: color-mix(in oklab, var(--primary) {Math.max(share(v), 6)}%, var(--muted))"></span>
-							{/if}
+							<button
+								type="button"
+								class={cn(
+									'h-11 rounded-sm border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+									v === null ? 'border-dashed border-muted-foreground/60' : 'border-foreground/20',
+									chosen.row === key && chosen.i === i && 'relative z-10 border-foreground ring-2 ring-foreground'
+								)}
+								style={v === null ? undefined : `background: color-mix(in oklab, var(--primary) ${Math.max(share(v), 6)}%, var(--muted))`}
+								aria-label={cellText(serverName(r.h), i, v)}
+								aria-pressed={chosen.row === key && chosen.i === i}
+								tabindex={i === stop ? 0 : -1}
+								onclick={() => (picked = { row: key, i })}
+								onkeydown={(e) => move(e, key, i)}
+							></button>
 						{/each}
 					</div>
+					<p role="status" class={cn('text-sm font-medium', chosen.row === key && 'mt-2')}>{chosen.row === key ? cellText(serverName(r.h), chosen.i, r.load.values[chosen.i]) : ''}</p>
 				</li>
 			{/each}
 		</ul>
-		<div class="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
+		<div class="mt-1 hidden justify-between text-xs text-muted-foreground sm:flex" aria-hidden="true">
 			<span>{clock(end - 24 * hour)}</span><span>{clock(end - 12 * hour)}</span><span>{clock(end)}</span>
 		</div>
+		<p class="mt-2 text-xs text-muted-foreground sm:hidden">{t('srvLoadRows', { from: clock(end - 24 * hour), middle: clock(end - 12 * hour), to: clock(end) })}</p>
 	{/if}
 {/if}

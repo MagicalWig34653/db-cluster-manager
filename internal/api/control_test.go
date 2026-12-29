@@ -369,6 +369,31 @@ func TestHostsFilteredAndNormalized(t *testing.T) {
 	}
 }
 
+// An account that may see none of the servers must not be told there are none.
+func TestHostsSaysWhenServersAreWithheld(t *testing.T) {
+	cf := newControlFixture(t)
+	hosts := func(c *client) (l HostList) {
+		t.Helper()
+		r := c.do("GET", "/api/v1/hosts", nil)
+		wantStatus(t, r, http.StatusOK)
+		r.decode(t, &l)
+		return l
+	}
+	noRole := cf.loggedIn("nobody", "", authz.Global)
+	if l := hosts(noRole); !l.Withheld || len(l.Items) != 0 || l.Items == nil {
+		t.Fatalf("no role: %+v", l)
+	}
+	viewer := cf.loggedIn("v", authz.RoleViewer, authz.SwarmScope("s1"))
+	if l := hosts(viewer); l.Withheld {
+		t.Fatalf("viewer: %+v", l)
+	}
+	// Nothing reported yet is not a matter of rights.
+	cf.ctl.hosts = nil
+	if l := hosts(noRole); l.Withheld {
+		t.Fatalf("no servers: %+v", l)
+	}
+}
+
 func TestHostEnrollmentAuthorization(t *testing.T) {
 	cf := newControlFixture(t)
 	viewer := cf.loggedIn("v", authz.RoleViewer, authz.SwarmScope("s1"))

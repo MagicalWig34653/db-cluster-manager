@@ -86,12 +86,12 @@ test.describe('B1 revoke confirmation shows name, whole warning and both buttons
 			test(`server ${size} ${theme}`, async ({ page }) => {
 				await open(page, '/hosts/mock-host-1', size, theme);
 				const admin = page.getByRole('region', { name: 'Verwaltung' });
-				await admin.getByRole('button', { name: 'Widerrufen', exact: true }).click();
+				await admin.getByRole('button', { name: 'Server trennen', exact: true }).click();
 				const confirm = admin.getByRole('alert');
-				await expectWhole(confirm.getByText(/Agent von mock-host-1 widerrufen/));
-				await expectWhole(confirm.getByRole('button', { name: 'Ja, widerrufen' }));
+				await expectWhole(confirm.getByText(/mock-host-1 trennen\?/));
+				await expectWhole(confirm.getByRole('button', { name: 'Ja, trennen' }));
 				await expectWhole(confirm.getByRole('button', { name: 'Abbrechen' }));
-				await confirm.getByRole('button', { name: 'Ja, widerrufen' }).scrollIntoViewIfNeeded();
+				await confirm.getByRole('button', { name: 'Ja, trennen' }).scrollIntoViewIfNeeded();
 				await shot(page, `b1-server-${size}-${theme}`);
 			});
 		}
@@ -175,8 +175,8 @@ test.describe('H-5 red on red reaches 4.5 : 1', () => {
 			await badge.scrollIntoViewIfNeeded();
 			await shot(page, `h5-badge-${theme}`);
 			await page.goto('/hosts/mock-host-1');
-			await page.getByRole('button', { name: 'Widerrufen', exact: true }).click();
-			const yes = page.getByRole('button', { name: 'Ja, widerrufen' });
+			await page.getByRole('button', { name: 'Server trennen', exact: true }).click();
+			const yes = page.getByRole('button', { name: 'Ja, trennen' });
 			await page.mouse.move(0, 0);
 			expect(await contrast(yes)).toBeGreaterThanOrEqual(4.5);
 			await yes.hover();

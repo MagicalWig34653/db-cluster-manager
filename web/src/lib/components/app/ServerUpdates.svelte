@@ -43,7 +43,7 @@
 	{:else if summary.updatesPending === 0}
 		<p class="text-sm">{t('srvUpdatesNone')}</p>
 	{:else}
-		<p class="text-sm font-medium">{t('srvUpdatesSome', { count: summary.updatesPending, security: summary.securityPending })}</p>
+		<p class="text-sm font-medium">{t(summary.updatesPending === 1 ? 'srvUpdatesOne' : 'srvUpdatesSome', { count: summary.updatesPending, security: summary.securityPending })}</p>
 		<ul class="mt-2 space-y-0.5 text-sm">
 			{#each [...view.updates].sort((a, b) => Number(!!b.security) - Number(!!a.security)).slice(0, listed) as u (u.name + (u.arch ?? ''))}
 				<li class="break-words">{u.name} <span class="text-muted-foreground">{u.available}</span></li>

@@ -1,5 +1,6 @@
 // The words for what servers.ts derives.
 
+import type { MessageKey } from './i18n';
 import type { Host } from './api';
 import { relativeAge } from './format';
 import { locale, t } from './locale.svelte';
@@ -48,3 +49,8 @@ export function bytes(n: number | undefined): string {
 	const gib = n / 2 ** 30;
 	return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: gib < 10 ? 1 : 0 }).format(gib)} GB`;
 }
+
+const capability: Record<string, MessageKey> = { 'docker-objects': 'capDockerObjects', 'galera-steps': 'capGaleraSteps', 'host-report': 'capHostReport', restic: 'capRestic', patch: 'capPatch' };
+
+/** What an agent can do, in words; reserved names that no agent claims yet are left out. */
+export const capabilityText = (codes: string[]) => codes.flatMap((c) => (capability[c] ? [t(capability[c])] : [])).join(', ');

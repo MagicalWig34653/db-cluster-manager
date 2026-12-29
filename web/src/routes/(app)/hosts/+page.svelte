@@ -13,7 +13,7 @@
 	import StateView from '../../../lib/components/app/StateView.svelte';
 	import { Button } from '../../../lib/components/ui/button/index.js';
 
-	const hosts = load(api.hosts);
+	const hosts = load(api.hostList);
 	// Databases, power and updates only add to the picture; without them the
 	// servers are still shown.
 	const clusters = load(api.clusters);
@@ -36,7 +36,7 @@
 
 	const summary = $derived.by(() => {
 		if (hosts.state.status !== 'ok') return '';
-		const all = hosts.state.value;
+		const all = hosts.state.value.items;
 		const count = all.length;
 		const managed = all.filter((h) => h.enrollment === 'enrolled');
 		if (managed.length === 0) return count === 1 ? t('srvNoneSetUpOne') : t('srvNoneSetUp', { count });
@@ -53,10 +53,12 @@
 	<Loading />
 {:else if hosts.state.status === 'error'}
 	<ApiGate error={hosts.state.error} retry={hosts.reload} />
-{:else if hosts.state.value.length === 0}
+{:else if hosts.state.value.withheld}
+	<StateView kind="empty" message="srvNoRight" hint="srvNoRightNext" />
+{:else if hosts.state.value.items.length === 0}
 	<StateView kind="empty" message="srvEmpty" hint="hostsEmptyNext" action={{ href: '/swarms', label: 'toSwarms' }} />
 {:else}
-	{@const all = byName(hosts.state.value)}
+	{@const all = byName(hosts.state.value.items)}
 	{@const managed = all.filter((h) => h.enrollment === 'enrolled')}
 	{@const notSetUp = all.length - managed.length}
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">

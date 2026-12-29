@@ -87,12 +87,12 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 		await expect(page.getByRole('region', { name: 'Verwaltung' })).toContainText('Dieser Server ist eingerichtet');
 	}
 	await page.goto(`${URL}/swarms`);
-	await page.getByRole('button', { name: 'Agents bereitstellen' }).click();
+	await page.getByRole('button', { name: 'Agenten bereitstellen' }).click();
 	await expect(main).toContainText('Agents für produktion');
 
 	// The agents enroll themselves and then answer with their reports.
 	await page.goto(`${URL}/hosts`);
-	for (const node of nodes) await expect(card(node)).toContainText(/Dienste?, \d+ % Speicher/, { timeout: 240_000 });
+	for (const node of nodes) await expect(card(node)).toContainText(/Dienste?, \d+ % Arbeitsspeicher/, { timeout: 240_000 });
 
 	if (START_UPDATES) {
 		execSync(START_UPDATES, { stdio: 'inherit' });

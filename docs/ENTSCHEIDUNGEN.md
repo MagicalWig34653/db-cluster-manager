@@ -180,3 +180,8 @@ Open owner decisions: where the manager runs, and approval of the visualization 
 - 2026-12-26: logical dumps are loaded with `mariadb --sandbox`. Reason: a dump needs SQL only, so client commands for the shell and files stay off as a second line behind the proof of origin. Needs a MariaDB client 11.4.2 or newer in the jobs image (shipped: 11.4.13).
 - 2026-12-27: a backup without any proof of origin is refused with its own reason (message "made before the update …", API reason `backup_no_origin`), a wrong proof keeps the old one. Reason: people with older backups must not be led to suspect a wrong key or an attack.
 - 2026-12-27 (owner): no way to restore backups made before this change; they stay refused and a new backup is made right after the update.
+
+## Server map and server pages (2026-12-29, card 00CFF02C)
+
+- **From five servers on, one numbered line per group of connected servers** replaces a line per pair; up to four servers the map stays as drafted. Reason: eight servers on one network make 28 pairs, which nobody can follow.
+- **`GET /hosts` answers `withheld: true`** when servers exist and the caller may read none. Reason: an empty list read as "there are no servers"; the pages now name the missing role. It tells only that servers exist, not which or how many. Alternative: answer 403, which would break clients that expect the filtered list.

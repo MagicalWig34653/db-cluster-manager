@@ -2216,6 +2216,8 @@ export function createClient(fetchFn: FetchFn) {
 		// --- Command and monitoring endpoints (api/openapi.yaml). 404/503
 		// without a coarse code are shown as "API not available".
 		hosts: () => items(call('GET', '/hosts', listOf(isHost))),
+		// The server pages also need to know whether servers are only hidden.
+		hostList: () => call('GET', '/hosts', (v): v is { items: Host[]; withheld?: boolean } => listOf(isHost)(v) && ((v as { withheld?: unknown }).withheld === undefined || isBool((v as { withheld?: unknown }).withheld))),
 		upsList: () => call('GET', '/ups', isUPSList),
 		probeUPS: (input: UPSConnection & { id?: string }) => call('POST', '/ups/probe', isUPSProbe, input),
 		createUPS: (input: UPSServerInput) => call('POST', '/ups', isUPSServer, input),

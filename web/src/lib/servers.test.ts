@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cluster, Host, HostReport } from './api';
-import { byName, chartRange, connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, serverName, servicesOf, upsOf } from './servers';
+import { byName, chartRange, connectionGroups, connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, serverName, servicesOf, upsOf } from './servers';
 
 const report = (over: Partial<HostReport> = {}): HostReport => ({ cpus: 2, memoryUsedBytes: 4, memoryTotalBytes: 10, diskUsedBytes: 1, diskTotalBytes: 10, ...over });
 const host = (id: string, over: Partial<Host> = {}): Host => ({ swarm: 's1', nodeId: id, hostname: id, enrollment: 'enrolled', state: 'ready', reporting: 'current', report: report(), ...over });
@@ -19,6 +19,22 @@ describe('connectionsOf: order', () => {
 		const on = (id: string, hostname: string) => host(id, { hostname, report: report({ containers: [container('web', { networks: ['shopnet'] })] }) });
 		const { between } = connectionsOf([on('z', 'hafen'), on('y', 'mole'), on('x', 'werft')], []);
 		expect(between.map((l) => [l.a, l.b])).toEqual([['z', 'y'], ['z', 'x'], ['y', 'x']]);
+	});
+});
+
+describe('connectionGroups', () => {
+	const clusters: Cluster[] = [{ id: 'c1', swarm: 's1', name: 'shop', state: 'healthy', nodes: [{ id: 'node-1', host: 'a', state: 'healthy' }, { id: 'node-2', host: 'b', state: 'healthy' }] }];
+	const on = (id: string, networks: string[], over: Partial<Host> = {}) => host(id, { report: report({ containers: [container('w', { networks })] }), ...over });
+	it('names each set of connected servers once, databases first', () => {
+		const hosts = [on('a', ['dbcm-shop', 'front', 'all']), on('b', ['dbcm-shop', 'front', 'all']), on('c', ['all']), on('d', ['all'], { reporting: 'silent' }), on('e', ['all'], { swarm: 's2' })];
+		expect(connectionGroups(hosts, clusters)).toEqual([
+			// The database's own network is the database link; what has the same servers shares a line.
+			{ databases: ['shop'], networks: ['front'], hosts: ['a', 'b'] },
+			{ databases: [], networks: ['all'], hosts: ['a', 'b', 'c'] }
+		]);
+	});
+	it('claims nothing without a connection', () => {
+		expect(connectionGroups([on('a', ['own']), on('b', ['other'])], [])).toEqual([]);
 	});
 });
 

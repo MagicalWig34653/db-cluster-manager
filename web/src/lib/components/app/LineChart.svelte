@@ -28,7 +28,9 @@
 		!chart.hasData
 			? t('chartNoData', { label })
 			: percent
-				? t('chartSummaryPercent', { label, min: fmt(chart.dataMin), max: fmt(chart.dataMax) })
+				? fmt(chart.dataMin) === fmt(chart.dataMax)
+					? t('chartSummaryPercentOne', { label, value: fmt(chart.dataMin) })
+					: t('chartSummaryPercent', { label, min: fmt(chart.dataMin), max: fmt(chart.dataMax) })
 				: t('chartSummary', { label, points: chart.valuePoints, min: fmt(chart.yMin), max: fmt(chart.yMax), gaps: chart.gaps.length })
 	);
 </script>

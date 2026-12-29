@@ -20,7 +20,7 @@
 	import StateView from '../../../../lib/components/app/StateView.svelte';
 
 	const id = $derived(page.params.id ?? '');
-	const hosts = load(api.hosts);
+	const hosts = load(api.hostList);
 	const clusters = load(api.clusters);
 	const ups = load(api.upsList);
 	onMount(() => {
@@ -31,7 +31,7 @@
 		return () => clearInterval(timer);
 	});
 
-	const host = $derived(hosts.state.status === 'ok' ? hosts.state.value.find((h) => h.nodeId === id) : undefined);
+	const host = $derived(hosts.state.status === 'ok' ? hosts.state.value.items.find((h) => h.nodeId === id) : undefined);
 	let updates = $state<PatchHostSummary | undefined>();
 
 	const stateText = (s: ServiceRow) =>
@@ -49,6 +49,9 @@
 {:else if hosts.state.status === 'error'}
 	<h1 id="page-title" tabindex="-1" class="mb-4 text-2xl font-semibold tracking-tight">{t('navHosts')}</h1>
 	<ApiGate error={hosts.state.error} retry={hosts.reload} />
+{:else if hosts.state.value.withheld}
+	<h1 id="page-title" tabindex="-1" class="mb-4 text-2xl font-semibold tracking-tight">{t('navHosts')}</h1>
+	<StateView kind="empty" message="srvNoRight" hint="srvNoRightNext" />
 {:else if !host}
 	<h1 id="page-title" tabindex="-1" class="mb-4 text-2xl font-semibold tracking-tight">{t('navHosts')}</h1>
 	<StateView kind="empty" message="srvNotFound" action={{ href: '/hosts', label: 'srvBack' }} />
@@ -98,7 +101,7 @@
 								<span class="h-3 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
 									<span class="block h-full rounded-full {m.value !== undefined && m.value > 90 ? 'bg-destructive' : 'bg-primary'}" style="width: {m.value ?? 0}%"></span>
 								</span>
-								<span class="w-16 shrink-0 text-right text-sm font-medium">{m.value === undefined ? t('srvUnknown') : `${m.value} %`}</span>
+								<span class="min-w-16 shrink-0 text-right text-sm font-medium">{m.value === undefined ? t('srvUnknown') : `${m.value} %`}</span>
 							</dd>
 						</div>
 					{/each}
@@ -117,7 +120,7 @@
 				{:else if report.containersUnknown}
 					<p class="mt-2 text-sm text-muted-foreground">{t('srvServicesUnreadable')}</p>
 				{:else}
-					{@const services = servicesOf(host, clusters.state.status === 'ok' ? clusters.state.value : [], hosts.state.value)}
+					{@const services = servicesOf(host, clusters.state.status === 'ok' ? clusters.state.value : [], hosts.state.value.items)}
 					{#if services.length === 0}
 						<p class="mt-2 text-sm text-muted-foreground">{t('srvNothingRuns')}</p>
 					{:else}

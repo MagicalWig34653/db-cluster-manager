@@ -119,6 +119,33 @@ export interface Outside {
 	ports: number[];
 }
 
+/** Node IDs on which each database cluster has a node. */
+function databaseMembers(hosts: Host[], clusters: Cluster[]) {
+	const known = new Set(hosts.map((h) => h.nodeId));
+	return clusters.map((c) => ({ database: c.name, on: [...new Set(c.nodes.flatMap((n) => (n.host && known.has(n.host) ? [n.host] : [])))] }));
+}
+
+/** Node IDs running a container on each network. Only current reports count. */
+function networkMembers(hosts: Host[]) {
+	const networks = new Map<string, { network: string; on: Set<string> }>();
+	for (const h of hosts) {
+		if (h.reporting !== 'current') continue;
+		for (const c of h.report?.containers ?? []) {
+			if (c.state !== 'running') continue;
+			for (const network of c.networks ?? []) {
+				const key = h.swarm + ' ' + network;
+				const n = networks.get(key) ?? { network, on: new Set<string>() };
+				n.on.add(h.nodeId);
+				networks.set(key, n);
+			}
+		}
+	}
+	return [...networks.values()];
+}
+
+// The manager's own networks only carry a database link that is already named.
+const managerNetwork = (network: string) => network.startsWith('dbcm-');
+
 /** Which servers talk to each other, and which answer on a port. Only current reports count. */
 export function connectionsOf(hosts: Host[], clusters: Cluster[]): { between: Link[]; outside: Outside[] } {
 	const links = new Map<string, Link>();
@@ -135,33 +162,17 @@ export function connectionsOf(hosts: Host[], clusters: Cluster[]): { between: Li
 	const add = (list: string[], v: string) => {
 		if (!list.includes(v)) list.push(v);
 	};
-	const known = new Set(hosts.map((h) => h.nodeId));
-	for (const c of clusters) {
-		const on = [...new Set(c.nodes.flatMap((n) => (n.host && known.has(n.host) ? [n.host] : [])))];
-		for (const [x, y] of pairs(on)) add(link(x, y).databases, c.name);
+	for (const { database, on } of databaseMembers(hosts, clusters)) {
+		for (const [x, y] of pairs(on)) add(link(x, y).databases, database);
+	}
+	for (const { network, on } of networkMembers(hosts)) {
+		for (const [x, y] of pairs([...on])) {
+			const l = link(x, y);
+			if (!(managerNetwork(network) && l.databases.length > 0)) add(l.networks, network);
+		}
 	}
 
 	const current = hosts.filter((h) => h.reporting === 'current');
-	const networks = new Map<string, { network: string; hosts: Set<string> }>();
-	for (const h of current) {
-		for (const c of h.report?.containers ?? []) {
-			if (c.state !== 'running') continue;
-			for (const network of c.networks ?? []) {
-				const key = h.swarm + ' ' + network;
-				const n = networks.get(key) ?? { network, hosts: new Set<string>() };
-				n.hosts.add(h.nodeId);
-				networks.set(key, n);
-			}
-		}
-	}
-	for (const { network, hosts: on } of networks.values()) {
-		for (const [x, y] of pairs([...on])) {
-			const l = link(x, y);
-			// The manager's own networks only carry the database link already named.
-			if (!(network.startsWith('dbcm-') && l.databases.length > 0)) add(l.networks, network);
-		}
-	}
-
 	const swarmPorts = new Map<string, number[]>();
 	for (const h of current) {
 		swarmPorts.set(h.swarm, [...(swarmPorts.get(h.swarm) ?? []), ...(h.report?.servicePorts ?? []).map((p) => p.published)]);
@@ -171,6 +182,37 @@ export function connectionsOf(hosts: Host[], clusters: Cluster[]): { between: Li
 		return ports.length > 0 ? [{ host: h.nodeId, ports: ports.sort((a, b) => a - b) }] : [];
 	});
 	return { between: [...links.values()].sort((x, y) => at(x.a) - at(y.a) || at(x.b) - at(y.b)), outside };
+}
+
+export interface Group {
+	databases: string[];
+	networks: string[];
+	/** Node IDs in the order the servers are shown in. */
+	hosts: string[];
+}
+
+/** The same connections as connectionsOf, one entry per set of connected
+ * servers, databases first: with many servers a line per pair cannot be followed. */
+export function connectionGroups(hosts: Host[], clusters: Cluster[]): Group[] {
+	const position = new Map(hosts.map((h, i) => [h.nodeId, i]));
+	const groups = new Map<string, Group>();
+	const group = (on: Iterable<string>) => {
+		const members = [...on].sort((a, b) => position.get(a)! - position.get(b)!);
+		const key = members.join(' ');
+		let g = groups.get(key);
+		if (!g) groups.set(key, (g = { databases: [], networks: [], hosts: members }));
+		return g;
+	};
+	for (const { database, on } of databaseMembers(hosts, clusters)) {
+		if (on.length > 1) group(on).databases.push(database);
+	}
+	for (const { network, on } of networkMembers(hosts)) {
+		if (on.size < 2) continue;
+		if (managerNetwork(network) && [...groups.values()].some((g) => g.databases.length > 0 && [...on].every((id) => g.hosts.includes(id)))) continue;
+		const g = group(on);
+		if (!g.networks.includes(network)) g.networks.push(network);
+	}
+	return [...groups.values()];
 }
 
 /** Names of the UPS that power a server, by the server names entered for them. */

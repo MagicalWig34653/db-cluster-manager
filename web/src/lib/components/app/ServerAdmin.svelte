@@ -5,6 +5,7 @@
 	import { locale, t } from '../../locale.svelte';
 	import { canEnroll, canRevoke } from '../../operations';
 	import { canEnterMaintenance, canLeaveMaintenance } from '../../platform';
+	import { capabilityText } from '../../server-text';
 	import { serverName } from '../../servers';
 	import * as Alert from '../ui/alert/index.js';
 	import { Button } from '../ui/button/index.js';
@@ -59,7 +60,7 @@
 		<Alert.Description class="space-y-2">
 			<p>{t('revokeConfirm', { host: serverName(host) })}</p>
 			<div class="flex flex-wrap gap-2">
-				<Button variant="destructive" disabled={busy} onclick={() => act('revoke')}>{t('revokeYes')}</Button>
+				<Button variant="destructive" disabled={busy} onclick={() => act('revoke')}>{t('srvDisconnectYes')}</Button>
 				<Button variant="ghost" onclick={() => (confirming = false)}>{t('cancel')}</Button>
 			</div>
 		</Alert.Description>
@@ -81,7 +82,7 @@
 		<dt>{t('colAgentRuntime')}</dt>
 		<dd>
 			{#each host.agents ?? [] as a (a.runtime)}
-				<span class="mr-1 inline-block rounded border px-1.5 py-0.5 text-xs" data-testid="runtime-badge">{t(a.runtime === 'native' ? 'runtimeNative' : 'runtimeContainer')}{#if a.capabilities.length > 0}: {a.capabilities.join(', ')}{/if}</span>
+				<span class="mr-1 inline-block rounded border px-1.5 py-0.5 text-xs" data-testid="runtime-badge">{t(a.runtime === 'native' ? 'runtimeNative' : 'runtimeContainer')}{#if capabilityText(a.capabilities)}: {capabilityText(a.capabilities)}{/if}</span>
 			{:else}
 				<span class="text-muted-foreground">{t('runtimeNone')}</span>
 			{/each}

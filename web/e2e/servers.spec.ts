@@ -57,6 +57,19 @@ const hour = 3600_000;
 const end = Math.ceil(Date.now() / hour) * hour;
 
 const ok = (body: unknown): Override => ({ status: 200, body });
+
+/** Eight servers on one shared network, three of them also with a database and a second network. */
+const eight = ['anker', 'boje', 'hafen', 'kai', 'leuchtturm', 'mole', 'pier', 'werft'].map((name) => {
+	const shop = ['hafen', 'mole', 'werft'].includes(name);
+	return server(name, {}, {
+		servicePorts: [{ service: 'shop_web', published: 8080, protocol: 'tcp' }],
+		containers: [
+			running('shop_web', { stack: 'shop', image: 'nginx:1.27', networks: shop ? ['shopnet', 'shop_front'] : ['shopnet'] }),
+			...(shop ? [running(`dbcm-shop-node-${['hafen', 'mole', 'werft'].indexOf(name) + 1}`, { image: 'mariadb:11.4', networks: ['dbcm-shop'] })] : []),
+			agent()
+		]
+	});
+});
 const world = (hosts: unknown[] = [hafen, mole, werft, kran], extra: Record<string, Override> = {}): Record<string, Override> => ({
 	'GET /api/v1/hosts': ok({ items: hosts }),
 	'GET /api/v1/clusters': ok({ items: [{ id: 'shop', swarm: 'produktion', name: 'shop', state: 'healthy', nodes: [1, 2, 3].map((i) => ({ id: `node-${i}`, host: ['n-hafen', 'n-mole', 'n-werft'][i - 1], state: 'healthy' })) }] }),
@@ -103,7 +116,18 @@ const noSideScroll = async (page: Page) => expect(await page.evaluate(() => docu
 const main = (page: Page) => page.locator('main');
 
 test.describe('servers (touch)', () => {
-	test.use({ viewport: sizes.phone });
+	test.use({ viewport: sizes.phone, hasTouch: true });
+
+	for (const theme of ['light', 'dark'] as const) test(`an hour can be tapped on a phone (${theme})`, async ({ page }) => {
+		await open(page, '/hosts', theme, world([hafen, mole, werft]));
+		await page.getByRole('button', { name: 'Auslastung' }).tap();
+		const hours = main(page).getByRole('group', { name: 'mole' }).getByRole('button');
+		const box = (await hours.first().boundingBox())!;
+		expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(28);
+		await hours.nth(17).tap();
+		await expect(main(page)).toContainText(/mole, \d\d:\d\d bis \d\d:\d\d Uhr: \d+ %/);
+		await page.screenshot({ path: `e2e-results/shots/servers/load-tapped-phone-${theme}.png`, fullPage: true });
+	});
 
 	test('everything that can be tapped is at least 28 px high (HIG H21)', async ({ page }) => {
 		const small = () =>
@@ -143,7 +167,7 @@ for (const theme of themes) {
 				const card = page.getByRole('link', { name: /hafen/ }).first();
 				await expect(card).toContainText('Dienst gestört: shop_web');
 				await expect(card).toContainText('2 Sicherheitsupdates offen');
-				await expect(card).toContainText('3 Dienste, 61 % Speicher');
+				await expect(card).toContainText('3 Dienste, 61 % Arbeitsspeicher');
 				await expect(card).toContainText('Strom von: USV Serverschrank');
 				await expect(page.getByRole('link', { name: /werft/ }).first()).toContainText('Festplatte zu 93 % voll');
 				await expect(page.getByRole('link', { name: /kran/ })).toContainText('noch nicht eingerichtet');
@@ -187,13 +211,27 @@ for (const theme of themes) {
 				await expect(page.getByRole('region', { name: 'Offene Updates' })).toContainText('3 Updates offen, davon 2 für die Sicherheit');
 				const history = page.getByRole('region', { name: 'Auslastung im Verlauf' });
 				await expect(history.getByRole('img')).toHaveCount(3);
+				const admin = page.getByRole('region', { name: 'Verwaltung' });
+				await admin.getByRole('button', { name: 'Server trennen', exact: true }).click();
+				await expect(admin.getByRole('alert')).toContainText('hafen trennen? Danach meldet der Server nichts mehr');
+				await expect(admin.getByRole('alert')).toContainText('Was auf dem Server läuft, läuft weiter.');
+				await expect(admin.getByRole('button', { name: 'Ja, trennen' })).toBeVisible();
+				await shot(page, 'server-disconnect');
+				await admin.getByRole('button', { name: 'Abbrechen' }).click();
+				await admin.getByText('Technische Angaben').click();
+				await expect(admin).toContainText('Datenbanken betreuen');
+				await admin.getByRole('button', { name: 'Agent anzeigen', exact: true }).click();
+				await expect(page.getByRole('region', { name: 'Agent auf hafen' })).toBeVisible();
+				await expect(main(page)).not.toContainText(/Laufzeit|Widerrufen|docker-objects|galera-steps|host-report|Quorum/);
+				await admin.getByRole('button', { name: 'Agent anzeigen', exact: true }).click();
+				await admin.getByRole('button', { name: 'Wartung', exact: true }).click();
+				await expect(page.getByRole('region', { name: 'Wartung von hafen' })).toBeVisible();
+				await expect(main(page)).not.toContainText(/Quorum|\bHosts?\b/);
+				await admin.getByRole('button', { name: 'Wartung', exact: true }).click();
+				await admin.getByText('Technische Angaben').click();
+				// The charts load again after the range changed. The picture shows the default, a full day.
 				await history.getByRole('button', { name: '1 Stunde' }).click();
 				await expect(history.getByRole('button', { name: '1 Stunde' })).toHaveAttribute('aria-pressed', 'true');
-				const admin = page.getByRole('region', { name: 'Verwaltung' });
-				await admin.getByRole('button', { name: 'Widerrufen', exact: true }).click();
-				await expect(admin.getByRole('alert')).toContainText('Agent von hafen widerrufen');
-				await admin.getByRole('button', { name: 'Abbrechen' }).click();
-				// The charts load again after the range changed. The picture shows the default, a full day.
 				await history.getByRole('button', { name: '24 Stunden' }).click();
 				await expect(history.getByRole('img')).toHaveCount(3);
 				await shot(page, 'server');
@@ -201,13 +239,20 @@ for (const theme of themes) {
 
 			test('a fresh server, its disturbed agent and the percent charts read plainly', async ({ page }) => {
 				const fresh = server('mole', {}, { uptimeSeconds: 90, containers: [agent({ state: 'restarting' })] });
-				await open(page, '/hosts', theme, world([fresh]));
+				const one = summary('n-mole', { updatesPending: 1 });
+				const sample = { ...load(end, hour, 1), series: [{ labels: {}, points: [{ t: end, v: 0.011, state: 'ok' }] }] };
+				await open(page, '/hosts', theme, world([fresh], {
+					'GET /api/v1/patch/hosts': ok([one]),
+					'GET /api/v1/patch/hosts/n-mole': ok({ summary: one, updates: [{ name: 'curl', available: '8' }], rebootReasons: [], warnings: [] }),
+					'POST /api/v1/metrics/query': ok(sample)
+				}));
 				await expect(page.getByRole('link', { name: /mole/ }).first()).toContainText('Dienst gestört: Cluster-Manager (Verwaltung)');
 				await page.getByRole('link', { name: /mole/ }).first().click();
 				await expect(main(page)).toContainText('Dienst gestört: Cluster-Manager (Verwaltung)');
 				await expect(page.getByRole('region', { name: 'Zustand' }).getByText('Läuft seit 1 Minute', { exact: true })).toBeVisible();
 				const history = page.getByRole('region', { name: 'Auslastung im Verlauf' });
-				await expect(history.getByRole('img', { name: /^Prozessor: zwischen \d+(,\d+)? % und \d+(,\d+)? %\.$/ })).toBeVisible();
+				await expect(history.getByRole('img', { name: 'Prozessor: 1,1 %.', exact: true })).toBeVisible();
+				await expect(page.getByRole('region', { name: 'Offene Updates' })).toContainText('1 Update offen, davon 0 für die Sicherheit.');
 				await expect(history.getByRole('img').first().locator('text', { hasText: /^100$/ })).toBeVisible();
 			});
 
@@ -217,7 +262,7 @@ for (const theme of themes) {
 				const none = ok({ ...load(end, hour, 0), series: [] });
 				await open(page, '/hosts/n-mole', theme, world([fresh, kran], { 'POST /api/v1/metrics/query': none }));
 				await expect(main(page)).toContainText('Noch kein Verlauf aufgezeichnet');
-				await expect(main(page)).toContainText('Noch ein Schritt: Drücke auf der Seite Swarms „Agents bereitstellen“.');
+				await expect(main(page)).toContainText('Noch ein Schritt: Drücke auf der Seite Swarms „Agenten bereitstellen“.');
 				await expect(main(page).getByRole('link', { name: 'Zu den Swarms' })).toBeVisible();
 				await shot(page, 'server-waiting');
 				await page.goto('/hosts/n-kran');
@@ -228,9 +273,71 @@ for (const theme of themes) {
 				await open(page, '/hosts', theme, world([hafen, mole, werft]));
 				await page.getByRole('button', { name: 'Auslastung' }).click();
 				await expect(page.getByRole('heading', { name: 'Wann haben die Server zu tun?' })).toBeVisible();
-				await expect(main(page).getByRole('img', { name: /^hafen:/ })).toBeVisible();
+				await expect(main(page).getByRole('group', { name: 'hafen' })).toBeVisible();
 				await expect(main(page)).toContainText(/Spitze \d+ % gegen \d\d:\d\d Uhr/);
 				await shot(page, 'load');
+				const row = main(page).getByRole('group', { name: 'hafen' });
+				const hours = row.getByRole('button');
+				await expect(hours).toHaveCount(24);
+				await hours.nth(10).click();
+				await expect(hours.nth(10)).toHaveAttribute('aria-pressed', 'true');
+				const value = row.locator('xpath=..').getByRole('status');
+				await expect(value).toContainText(/^hafen, \d\d:\d\d bis \d\d:\d\d Uhr: \d+ %$/);
+				const tenth = await value.textContent();
+				// Keyboard: one stop per server, arrows move through the day.
+				await expect(row.locator('button[tabindex="0"]')).toHaveCount(1);
+				await page.keyboard.press('ArrowRight');
+				await expect(hours.nth(11)).toBeFocused();
+				await expect(hours.nth(11)).toHaveAttribute('aria-pressed', 'true');
+				await expect(value).not.toHaveText(tenth!);
+				await page.keyboard.press('End');
+				await expect(hours.nth(23)).toBeFocused();
+				await page.keyboard.press('Home');
+				await expect(hours.nth(0)).toBeFocused();
+				await hours.nth(6).click();
+				await shot(page, 'load-hour');
+			});
+
+			test('an hour without measurements says so', async ({ page }) => {
+				await open(page, '/hosts', theme, world([hafen], { 'POST /api/v1/metrics/query': ok(load(end - 5 * hour, hour, 6)) }));
+				await page.getByRole('button', { name: 'Auslastung' }).click();
+				await main(page).getByRole('group', { name: 'hafen' }).getByRole('button').first().click();
+				await expect(main(page)).toContainText(/hafen, \d\d:\d\d bis \d\d:\d\d Uhr: keine Messwerte/);
+			});
+
+			test('eight servers stay a readable picture', async ({ page }) => {
+				await open(page, '/hosts', theme, world(eight));
+				await expect(page.getByRole('heading', { name: '8 Server, einer braucht dich' })).toBeVisible();
+				// One line per group of servers that are connected, not one per pair.
+				await expect(page.locator('[data-bus]')).toHaveCount(3);
+				await expect(page.locator('[data-bus-stop]')).toHaveCount(3 + 8 + 8);
+				const connections = page.getByRole('region', { name: 'Verbindungen' }).getByRole('list').first();
+				await expect(connections.getByRole('listitem')).toHaveCount(3);
+				await expect(connections).toContainText('Datenbank shop gleicht sich ab · gemeinsames Netz shop_front: hafen, mole, werft');
+				await expect(connections).toContainText('Gemeinsames Netz shopnet: alle 8 Server');
+				await expect(connections).toContainText('Von außen erreichbar auf Port 8080: alle 8 Server');
+				await expect(page.getByRole('link', { name: /hafen/ }).first()).toContainText('Verbunden über 1, 2, 3');
+				await expect(page.getByRole('link', { name: /anker/ }).first()).toContainText('Verbunden über 2, 3');
+				// The lines stand beside the cards and use the width there is.
+				const last = (await page.locator('[data-bus]').last().boundingBox())!;
+				const card = (await page.getByRole('link', { name: /anker/ }).first().boundingBox())!;
+				const area = (await page.locator('#main').boundingBox())!;
+				expect(card.x + card.width).toBeLessThanOrEqual(last.x + 1);
+				expect(card.width).toBeGreaterThanOrEqual(size === 'phone' ? 180 : 280);
+				expect(last.x + last.width).toBeGreaterThan(area.x + area.width * 0.85);
+				expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(size === 'phone' ? 1900 : 1500);
+				await shot(page, 'map-many');
+			});
+
+			test('very many connections are numbers on the cards, not columns beside them', async ({ page }) => {
+				// Twelve networks, each on a different pair of servers.
+				const names = ['anker', 'boje', 'hafen', 'kai', 'mole'];
+				const pairs = names.flatMap((x, i) => names.slice(i + 1).map((y) => [x, y]));
+				const extra = names.map((name) => server(name, {}, { containers: pairs.flatMap(([x, y]) => (x === name || y === name ? [running(`w_${x}_${y}`, { networks: [`net_${x}_${y}`] })] : [])) }));
+				await open(page, '/hosts', theme, world(extra));
+				await expect(page.getByRole('region', { name: 'Verbindungen' }).getByRole('list').first().getByRole('listitem')).toHaveCount(10);
+				await expect(page.locator('[data-bus]')).toHaveCount(size === 'phone' ? 0 : 10);
+				if (size === 'phone') await expect(page.getByText('Verbunden über 2, 3, 4, 5')).toBeVisible();
 			});
 
 			test('empty, loading, error and missing rights', async ({ page, browser }) => {
@@ -238,9 +345,9 @@ for (const theme of themes) {
 					['empty', '/hosts', world([]), /Noch keine Server gemeldet/],
 					['loading', '/hosts', world([], { 'GET /api/v1/hosts': { status: 200, body: {}, hold: true } }), /Wird geladen/],
 					['error', '/hosts', world([], { 'GET /api/v1/hosts': { status: 500, body: { error: 'internal' } } }), /Fehler|nicht/],
-					['forbidden', '/hosts', world([], { 'GET /api/v1/hosts': { status: 403, body: { error: 'forbidden' } } }), /Berechtigung|Rechte|nicht erlaubt/],
+					['forbidden', '/hosts', world([], { 'GET /api/v1/hosts': ok({ items: [], withheld: true }) }), /Du darfst die Server nicht sehen/],
 					['server-missing', '/hosts/n-nirgends', world(), /Diesen Server gibt es nicht/],
-					['server-forbidden', '/hosts/n-hafen', world([], { 'GET /api/v1/hosts': { status: 403, body: { error: 'forbidden' } } }), /Berechtigung|Rechte|nicht erlaubt/],
+					['server-forbidden', '/hosts/n-hafen', world([], { 'GET /api/v1/hosts': ok({ items: [], withheld: true }) }), /Du darfst die Server nicht sehen/],
 					['server-not-set-up', '/hosts/n-kran', world(), /Richte den Server unten ein/],
 					['server-no-history', '/hosts/n-mole', world(undefined, { 'POST /api/v1/metrics/query': ok({ ...load(end, hour, 0), series: [] }) }), /Noch kein Verlauf aufgezeichnet/]
 				];
@@ -254,6 +361,7 @@ for (const theme of themes) {
 						await expect(main(other).getByRole('button', { name: 'Einrichten', exact: true })).toBeVisible();
 						await expect(main(other).getByRole('region', { name: 'Verwaltung' })).toContainText('Noch nicht eingerichtet');
 					}
+					if (name.endsWith('forbidden')) await expect(main(other)).toContainText('mindestens die Rolle Betrachter. Die vergibt eine Person mit Administratorrechten.');
 					await shot(other, name);
 					await other.close();
 				}
