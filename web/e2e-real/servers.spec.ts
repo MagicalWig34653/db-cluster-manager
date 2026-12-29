@@ -40,6 +40,9 @@ async function pictures(page: Page, name: string, ready: () => Promise<unknown>)
 	await page.setViewportSize(sizes.desktop);
 }
 
+// A missing element fails after a minute instead of using up the whole test time.
+test.use({ actionTimeout: 60_000 });
+
 test('a real Swarm: services, connections, load and a silent server', async ({ page, context }) => {
 	test.setTimeout(900_000);
 	const [first, second] = nodes;

@@ -137,7 +137,7 @@ EOF
 limactl copy "$BIN/manager.json" "$M1:/tmp/manager.json"
 rec "start the manager on m1" vm_sh "$M1" "sudo install -m 0600 /tmp/manager.json $RUN/manager.json && rm -f /tmp/manager.json && sudo systemd-run --quiet --unit dbcm-e21 /usr/local/bin/dbcm-manager -listen 127.0.0.1:$PORT -config $RUN/manager.json"
 wait_until 90 "manager reachable from the host" curl -fsS "http://localhost:$PORT/api/v1/health"
-TOKEN=$(vm_sh "$M1" "sudo journalctl -u dbcm-e21 --no-pager -o cat | sed -n 's/.*[Ss]etup token[^:]*: \([^ ]*\).*/\1/p' | head -n 1")
+TOKEN=$(vm_sh "$M1" "sudo journalctl -u dbcm-e21 --no-pager -o cat | sed -n 's/.*[Ss]etup token[^:]*: \([^ ]*\).*/\1/p' | tail -n 1")
 [ -n "$TOKEN" ] || die "manager printed no setup token"
 
 # start_patch_agents: native patch agents (report only) on every server. They
