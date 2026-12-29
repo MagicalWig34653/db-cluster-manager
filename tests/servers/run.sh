@@ -40,8 +40,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-# Both servers reach each other and the manager over the default bridge.
-ip=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+# The machine's main address: the agent on this server connects from it, and
+# the manager only enrolls an agent that connects from its Swarm address. The
+# worker in the container reaches it over the default bridge.
+ip=$(ip -4 route get 192.0.2.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+[ -n "$ip" ] || { echo "no IPv4 address found" >&2; exit 1; }
 docker swarm init --advertise-addr "$ip" >/dev/null
 sudo mkdir -p /var/lib/dbcm-agent /var/lib/dbcm-e2e/volumes
 docker build -q -f "$root/deploy/Dockerfile" -t "$image" "$root" >/dev/null
