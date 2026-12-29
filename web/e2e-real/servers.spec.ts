@@ -2,7 +2,7 @@
 // least two servers, real agents deployed by the manager and a browser with a
 // virtual passkey. The environment is prepared by a harness:
 // tests/servers/run.sh (one machine, the second server is a Docker-in-Docker
-// worker) or tests/p0/e21-server-views.sh (lab VMs).
+// worker) or tests/p0/e23-server-views.sh (lab VMs).
 //
 // The harness starts the manager, creates the services shop_web (first server,
 // published port) and shop_api (second server) on the shared network shopnet
@@ -122,20 +122,16 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	await expect(page.locator('path[data-link="outside"]').first()).toBeAttached();
 	await pictures(page, '2-map', () => expect(card(first)).toContainText('Speicher'));
 
-	// The English guide shows the map too.
-	const show = async (locale: string) => {
-		await page.evaluate((l) => {
-			localStorage.setItem('locale', l);
-			localStorage.setItem('theme', 'light');
-		}, locale);
-		await page.reload();
-		await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
-		await expect(card(first)).toBeVisible();
-	};
-	await show('en');
+	// The English guide shows the map too. The language is switched with the
+	// button, because every load starts in German.
+	await page.evaluate(() => localStorage.setItem('theme', 'light'));
+	await page.reload();
+	await expect(card(first)).toContainText('Speicher');
+	await page.getByRole('button', { name: 'EN', exact: true }).click();
 	await expect(main).toContainText('Connections');
+	await page.waitForTimeout(500);
 	await page.screenshot({ path: 'e2e-results/shots/real-servers-2-map-desktop-light-en.png', fullPage: true, animations: 'disabled' });
-	await show('de');
+	await page.getByRole('button', { name: 'DE', exact: true }).click();
 
 	// One server: condition, what runs, updates and the load over time.
 	await openServer(first);

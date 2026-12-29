@@ -1,8 +1,12 @@
 # Current status
 
-Updated: 2026-12-26.
+Updated: 2026-12-29.
 
 Start of a new session: read the summary below, then [the hand-off](handoffs/NEXT-SESSION.md) (lab rules, open owner decisions).
+
+## Server map and server pages (2026-12-29; lab VMs and CI runner)
+
+The host table is gone. `/hosts` ("Server") shows a map of all servers with their services and connections and a load view; `/hosts/{id}` shows one server: condition, what runs on it, waiting updates, load over time and the administration actions that were in the table. Agents report load and containers read-only (`collect-host`). Verified with a real manager and agents on three arm64 lab VMs ([E23](../tests/p0/results/e23-server-views.md)) and on an amd64 CI runner; every state (empty, loading, error, missing rights, silent, light, dark, phone, desktop) with the mock backend (`web/e2e/servers.spec.ts`). Fixed on the way, already present before: the agent service ran the manager's image health check, so Swarm replaced every agent about every 45 s. Existing installations must switch it off once ([troubleshooting](guides/en/09-troubleshooting.md)). Open: agents of an older version show "cannot report" until updated; reports are lost on a leader change until the next poll; no MCP access to servers (card K4); not checked in Safari or on a real phone. Observed outside this change: the browser console logs a `ResizeObserver` loop error on the table pages `/clusters`, `/databases`, `/events`, `/host-backups` and `/image-updates`.
 
 ## One-command installation (2026-12-28; arm64 lab VM and CI runners)
 

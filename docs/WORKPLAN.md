@@ -359,3 +359,7 @@ Limitation: the cards are not on the board yet. Next action: create them on the 
 ## K1 one-command installation (2026-12-28, card 2E277CF9)
 
 Built and tested, see [status](STATUS.md#one-command-installation-2026-12-28-arm64-lab-vm-and-ci-runners). Next: merge after acceptance; publishing a version needs the owner's yes (card 71C4C8D6); then K2 (the installation must then enable the agent enrollment).
+
+## K3 server map and server pages (2026-12-29, card 00CFF02C)
+
+Built and run against a real manager and agents, see [status](STATUS.md#server-map-and-server-pages-2026-12-29-lab-vms-and-ci-runner), PR #20. Next: merge after acceptance; MCP read access to servers is card K4.
