@@ -149,6 +149,8 @@ for (const theme of themes) {
 				await expect(main(page)).toContainText('hafen ↔ mole: Datenbank shop gleicht sich ab · gemeinsames Netz shop_front');
 				await expect(main(page)).toContainText('Netzwerk → hafen: erreichbar auf Port 80, 443');
 				await expect(main(page)).toContainText('Ein Kästchen je Dienst');
+				// The map replaced the host table; there is no second list of the same servers.
+				await expect(page.getByRole('table')).toHaveCount(0);
 				await expect(page.locator('path[data-link="database"]')).toHaveCount(3);
 				await expect(page.locator('path[data-link="outside"]')).toHaveCount(1);
 				await shot(page, 'map');
