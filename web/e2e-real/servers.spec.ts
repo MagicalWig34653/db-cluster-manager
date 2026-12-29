@@ -22,9 +22,9 @@ const nodes = (DCM_E2E_NODES ?? '').split(',').filter(Boolean);
 
 test.skip(!URL || !TOKEN || nodes.length < 2 || !SILENCE, 'no prepared Swarm (tests/servers/run.sh)');
 
-const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 844 } };
+const sizes = { desktop: { width: 1280, height: 900 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 
-/** Pictures of the current page on desktop and phone, light and dark. */
+/** Pictures of the current page on desktop, tablet and phone, light and dark. */
 async function pictures(page: Page, name: string, ready: () => Promise<unknown>) {
 	for (const theme of ['light', 'dark']) {
 		await page.evaluate((th) => localStorage.setItem('theme', th), theme);

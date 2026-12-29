@@ -1,10 +1,10 @@
 // The server pages against the development mock backend: the map, the load
 // view and one server, in every state, light and dark, phone and desktop
-// (screenshots in e2e-results/shots/servers).
+// (screenshots in e2e-results/shots/servers), tablet included.
 import { expect, test, type Page } from '@playwright/test';
 
 const themes = ['light', 'dark'] as const;
-const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 844 } };
+const sizes = { desktop: { width: 1280, height: 900 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 type Override = { status: number; body: unknown; hold?: boolean };
 
 const GiB = 2 ** 30;
@@ -80,6 +80,28 @@ async function open(page: Page, path: string, theme: string, overrides: Record<s
 }
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 const main = (page: Page) => page.locator('main');
+
+test.describe('servers (touch)', () => {
+	test.use({ viewport: sizes.phone });
+
+	test('everything that can be tapped is at least 28 px high (HIG H21)', async ({ page }) => {
+		const small = () =>
+			page.locator('main').evaluate((m) =>
+				[...m.querySelectorAll<HTMLElement>('a, button, summary')]
+					.map((el) => ({ text: (el.textContent ?? '').trim().slice(0, 40), h: el.getBoundingClientRect().height }))
+					.filter((t) => t.h > 0 && t.h < 28)
+			);
+		await open(page, '/hosts', 'light', world());
+		await expect(page.getByRole('link', { name: /hafen/ }).first()).toBeVisible();
+		expect(await small()).toEqual([]);
+		await page.getByRole('button', { name: 'Auslastung' }).click();
+		await expect(page.getByRole('heading', { name: 'Wann haben die Server zu tun?' })).toBeVisible();
+		expect(await small()).toEqual([]);
+		await page.getByRole('link', { name: 'hafen' }).click();
+		await expect(page.getByRole('region', { name: 'Auslastung im Verlauf' }).getByRole('img')).toHaveCount(3);
+		expect(await small()).toEqual([]);
+	});
+});
 
 for (const theme of themes) {
 	for (const [size, viewport] of Object.entries(sizes)) {

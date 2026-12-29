@@ -100,8 +100,17 @@
 		// Redraw when the data or the layout changes.
 		void links;
 		void row;
-		const frame = requestAnimationFrame(draw);
-		const watch = new ResizeObserver(draw);
+		// Measuring can switch the layout and drawing can change the padding, so
+		// neither runs inside the observer's callback.
+		const measure = () => {
+			width = root!.clientWidth;
+			draw();
+		};
+		let frame = requestAnimationFrame(measure);
+		const watch = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		watch.observe(root);
 		for (const card of root.querySelectorAll('[data-node]')) watch.observe(card);
 		return () => {
@@ -113,68 +122,66 @@
 	const stroke = { database: 'stroke-primary', network: 'stroke-primary', outside: 'stroke-muted-foreground' };
 </script>
 
-<div bind:clientWidth={width}>
-	<div bind:this={root} class="relative">
-		{#if links.outside.length > 0}
-			<div class={cn('flex', row ? 'justify-center' : 'justify-start')}>
-				<div data-network class="relative rounded-md bg-foreground px-3 py-1 text-sm font-semibold text-background">{t('srvNetwork')}</div>
-			</div>
-		{/if}
-		<svg class="pointer-events-none absolute inset-0 overflow-visible" width={box.w} height={box.h} aria-hidden="true">
-			{#each paths as p, i (i)}
-				<path d={p.d} fill="none" class={stroke[p.kind]} stroke-width={p.kind === 'database' ? 3 : 2} stroke-dasharray={p.kind === 'network' ? '6 5' : undefined} data-link={p.kind} />
-				<circle r="3.5" class="fill-primary motion-reduce:hidden"><animateMotion dur="{4 + (i % 3)}s" repeatCount="indefinite" path={p.d} /></circle>
-			{/each}
-		</svg>
-		<ul class={cn(row ? 'grid items-start gap-4 pt-9' : cn('space-y-5 pt-5', links.between.length > 0 && 'pr-12', links.outside.length > 0 && 'pl-8'))} style={row ? `grid-template-columns: repeat(${hosts.length}, minmax(0, 1fr)); padding-bottom: ${lanes > 0 ? 16 + 16 * lanes : 0}px` : undefined}>
-			{#each hosts as h (h.swarm + '/' + h.nodeId)}
-				{@const summary = updates.get(h.nodeId)}
-				{@const problems = h.enrollment === 'enrolled' ? problemsOf(h, summary) : []}
-				{@const services = h.enrollment === 'enrolled' ? servicesOf(h, clusters) : []}
-				{@const memory = h.reporting === 'current' ? percent(h.report?.memoryUsedBytes, h.report?.memoryTotalBytes) : undefined}
-				{@const stale = h.reporting === 'silent'}
-				{@const power = upsOf(h, ups)}
-				<li class={row ? '' : 'sm:max-w-xl'}>
-					<a
-						data-node={h.nodeId}
-						href="/hosts/{encodeURIComponent(h.nodeId)}"
-						class={cn(
-							'block min-w-0 rounded-xl border-2 bg-card p-3 text-card-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-							problems.length > 0 ? 'border-destructive' : 'border-border',
-							(h.enrollment !== 'enrolled' || stale) && 'border-dashed'
-						)}
-					>
-						{#if services.length > 0}
-							<span class={cn('mb-2 flex flex-wrap gap-1', stale && 'opacity-40')} aria-hidden="true">
-								{#each services.slice(0, blocksShown) as s (s.key)}
-									<span title={serviceName(s)} class={cn('h-4 w-7 rounded-sm', s.state !== 'stopped' && ribs, s.state === 'ok' ? 'bg-primary' : s.state === 'problem' ? 'bg-destructive' : 'border border-dashed border-muted-foreground')}></span>
-								{/each}
-								{#if services.length > blocksShown}<span class="text-xs text-muted-foreground">+{services.length - blocksShown}</span>{/if}
-							</span>
-						{/if}
-						<span class="block break-words text-base font-semibold">{serverName(h)}</span>
-						{#if problems.length === 0}
-							<span class="mt-0.5 flex items-center gap-1.5 text-sm">
-								{#if h.reporting === 'current'}<CircleCheck class="size-4 shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />{:else}<CircleDashed class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
-								{calmText(h)}
-							</span>
-						{:else}
-							{#each problems as p (p.kind)}
-								<span class="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-destructive"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 break-words">{problemText(p, services)}</span></span>
+<div bind:this={root} class="relative">
+	{#if links.outside.length > 0}
+		<div class={cn('flex', row ? 'justify-center' : 'justify-start')}>
+			<div data-network class="relative rounded-md bg-foreground px-3 py-1 text-sm font-semibold text-background">{t('srvNetwork')}</div>
+		</div>
+	{/if}
+	<svg class="pointer-events-none absolute inset-0 overflow-visible" width={box.w} height={box.h} aria-hidden="true">
+		{#each paths as p, i (i)}
+			<path d={p.d} fill="none" class={stroke[p.kind]} stroke-width={p.kind === 'database' ? 3 : 2} stroke-dasharray={p.kind === 'network' ? '6 5' : undefined} data-link={p.kind} />
+			<circle r="3.5" class="fill-primary motion-reduce:hidden"><animateMotion dur="{4 + (i % 3)}s" repeatCount="indefinite" path={p.d} /></circle>
+		{/each}
+	</svg>
+	<ul class={cn(row ? 'grid items-start gap-4 pt-9' : cn('space-y-5 pt-5', links.between.length > 0 && 'pr-12', links.outside.length > 0 && 'pl-8'))} style={row ? `grid-template-columns: repeat(${hosts.length}, minmax(0, 1fr)); padding-bottom: ${lanes > 0 ? 16 + 16 * lanes : 0}px` : undefined}>
+		{#each hosts as h (h.swarm + '/' + h.nodeId)}
+			{@const summary = updates.get(h.nodeId)}
+			{@const problems = h.enrollment === 'enrolled' ? problemsOf(h, summary) : []}
+			{@const services = h.enrollment === 'enrolled' ? servicesOf(h, clusters) : []}
+			{@const memory = h.reporting === 'current' ? percent(h.report?.memoryUsedBytes, h.report?.memoryTotalBytes) : undefined}
+			{@const stale = h.reporting === 'silent'}
+			{@const power = upsOf(h, ups)}
+			<li class={row ? '' : 'sm:max-w-xl'}>
+				<a
+					data-node={h.nodeId}
+					href="/hosts/{encodeURIComponent(h.nodeId)}"
+					class={cn(
+						'block min-w-0 rounded-xl border-2 bg-card p-3 text-card-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+						problems.length > 0 ? 'border-destructive' : 'border-border',
+						(h.enrollment !== 'enrolled' || stale) && 'border-dashed'
+					)}
+				>
+					{#if services.length > 0}
+						<span class={cn('mb-2 flex flex-wrap gap-1', stale && 'opacity-40')} aria-hidden="true">
+							{#each services.slice(0, blocksShown) as s (s.key)}
+								<span title={serviceName(s)} class={cn('h-4 w-7 rounded-sm', s.state !== 'stopped' && ribs, s.state === 'ok' ? 'bg-primary' : s.state === 'problem' ? 'bg-destructive' : 'border border-dashed border-muted-foreground')}></span>
 							{/each}
-						{/if}
-						{#if h.reporting === 'current' && h.report && !h.report.containersUnknown}
-							<span class="mt-1 block text-sm text-muted-foreground">
-								{servicesCount(services.filter((s) => s.running > 0 || s.state === 'problem').length)}{#if memory !== undefined}, {t('srvMemoryShare', { percent: memory })}{/if}
-							</span>
-						{/if}
-						{#if h.maintenance}<span class="mt-1 block text-sm font-medium text-amber-700 dark:text-amber-400">{t(h.maintenance.ready ? 'mntReady' : 'mntInProgress')}</span>{/if}
-						{#if power.length > 0}<span class="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Zap class="size-3.5 shrink-0" aria-hidden="true" />{t('srvPower', { names: power.join(', ') })}</span>{/if}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</div>
+							{#if services.length > blocksShown}<span class="text-xs text-muted-foreground">+{services.length - blocksShown}</span>{/if}
+						</span>
+					{/if}
+					<span class="block break-words text-base font-semibold">{serverName(h)}</span>
+					{#if problems.length === 0}
+						<span class="mt-0.5 flex items-center gap-1.5 text-sm">
+							{#if h.reporting === 'current'}<CircleCheck class="size-4 shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />{:else}<CircleDashed class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
+							{calmText(h)}
+						</span>
+					{:else}
+						{#each problems as p (p.kind)}
+							<span class="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-destructive"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 break-words">{problemText(p, services)}</span></span>
+						{/each}
+					{/if}
+					{#if h.reporting === 'current' && h.report && !h.report.containersUnknown}
+						<span class="mt-1 block text-sm text-muted-foreground">
+							{servicesCount(services.filter((s) => s.running > 0 || s.state === 'problem').length)}{#if memory !== undefined}, {t('srvMemoryShare', { percent: memory })}{/if}
+						</span>
+					{/if}
+					{#if h.maintenance}<span class="mt-1 block text-sm font-medium text-amber-700 dark:text-amber-400">{t(h.maintenance.ready ? 'mntReady' : 'mntInProgress')}</span>{/if}
+					{#if power.length > 0}<span class="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Zap class="size-3.5 shrink-0" aria-hidden="true" />{t('srvPower', { names: power.join(', ') })}</span>{/if}
+				</a>
+			</li>
+		{/each}
+	</ul>
 </div>
 
 <section class="mt-6" aria-labelledby="srv-connections">
