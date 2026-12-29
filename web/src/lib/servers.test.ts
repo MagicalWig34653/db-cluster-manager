@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cluster, Host, HostReport } from './api';
-import { byName, connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, serverName, servicesOf, upsOf } from './servers';
+import { byName, chartRange, connectionsOf, hourlyLoad, percent, problemsOf, routeLinks, serverName, servicesOf, upsOf } from './servers';
 
 const report = (over: Partial<HostReport> = {}): HostReport => ({ cpus: 2, memoryUsedBytes: 4, memoryTotalBytes: 10, diskUsedBytes: 1, diskTotalBytes: 10, ...over });
 const host = (id: string, over: Partial<Host> = {}): Host => ({ swarm: 's1', nodeId: id, hostname: id, enrollment: 'enrolled', state: 'ready', reporting: 'current', report: report(), ...over });
@@ -11,6 +11,15 @@ describe('byName', () => {
 		const list = [host('a', { hostname: 'node10' }), host('b', { hostname: 'node2' }), host('c', { hostname: 'Mole' })];
 		expect(byName(list).map(serverName)).toEqual(['Mole', 'node2', 'node10']);
 		expect(list.map(serverName)).toEqual(['node10', 'node2', 'Mole']);
+	});
+});
+
+describe('chartRange', () => {
+	// The store puts each point on a full step and counts only what came before it.
+	it('ends on the next full step, so that the newest data is in the chart', () => {
+		const now = Date.parse('2026-12-29T06:07:30Z');
+		expect(chartRange(now, 86400, 900)).toEqual({ start: Date.parse('2026-12-28T06:15:00Z'), end: Date.parse('2026-12-29T06:15:00Z') });
+		expect(chartRange(Date.parse('2026-12-29T06:15:00Z'), 3600, 60).end).toBe(Date.parse('2026-12-29T06:15:00Z'));
 	});
 });
 

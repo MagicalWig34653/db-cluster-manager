@@ -195,6 +195,13 @@ export function hourlyLoad(points: MetricPoint[], end: number): HourlyLoad {
 	return { values, peak };
 }
 
+/** The range a load chart asks for. The store counts each point's data up to a
+ * full step, so the range ends on the next one and holds the newest values. */
+export function chartRange(now: number, spanSeconds: number, stepSeconds: number) {
+	const end = Math.ceil(now / (stepSeconds * 1000)) * stepSeconds * 1000;
+	return { start: end - spanSeconds * 1000, end };
+}
+
 /** Where one connection line runs: its lane beside the cards and, on both
  * cards, the point it starts at as a share of the card's side. */
 export type Route = { lane: number; from: number; to: number };

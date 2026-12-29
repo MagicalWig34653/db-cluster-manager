@@ -3,6 +3,7 @@
 	import type { MessageKey } from '../../i18n';
 	import { load } from '../../load.svelte';
 	import { t } from '../../locale.svelte';
+	import { chartRange } from '../../servers';
 	import { Button } from '../ui/button/index.js';
 	import ApiGate from './ApiGate.svelte';
 	import LineChart from './LineChart.svelte';
@@ -22,10 +23,10 @@
 
 	const history = $derived.by(() => {
 		const { span, step } = ranges[range];
-		const end = Date.now();
+		const { start, end } = chartRange(Date.now(), span, step);
 		const selected = labels;
 		return load(() =>
-			Promise.all(metrics.map(([name]) => api.queryMetrics({ selector: name + selected, start: end - span * 1000, end, stepSeconds: step, windowSeconds: step, func: 'avg' })))
+			Promise.all(metrics.map(([name]) => api.queryMetrics({ selector: name + selected, start, end, stepSeconds: step, windowSeconds: step, func: 'avg' })))
 		);
 	});
 
