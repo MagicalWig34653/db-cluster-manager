@@ -88,7 +88,7 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	}
 	await page.goto(`${URL}/swarms`);
 	await page.getByRole('button', { name: 'Agenten bereitstellen' }).click();
-	await expect(main).toContainText('Agents für produktion');
+	await expect(main).toContainText('Agenten für produktion');
 
 	// The agents enroll themselves and then answer with their reports.
 	await page.goto(`${URL}/hosts`);
@@ -122,13 +122,13 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	await expect(main).toContainText(`Netzwerk → ${first}: erreichbar auf Port ${PORT}`);
 	await expect(page.locator('path[data-link="network"]').first()).toBeAttached();
 	await expect(page.locator('path[data-link="outside"]').first()).toBeAttached();
-	await pictures(page, '2-map', () => expect(card(first)).toContainText('Speicher'));
+	await pictures(page, '2-map', () => expect(card(first)).toContainText('Arbeitsspeicher'));
 
 	// The English guide shows the map too. The language is switched with the
 	// button, because every load starts in German.
 	await page.evaluate(() => localStorage.setItem('theme', 'light'));
 	await page.reload();
-	await expect(card(first)).toContainText('Speicher');
+	await expect(card(first)).toContainText('Arbeitsspeicher');
 	await page.getByRole('button', { name: 'EN', exact: true }).click();
 	await expect(main).toContainText('Connections');
 	await page.waitForTimeout(500);
@@ -146,7 +146,7 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	await expect(runs).toContainText(`Port ${PORT}`);
 	await expect(runs).toContainText('Cluster-Manager (Verwaltung)');
 	const updates = page.getByRole('region', { name: 'Offene Updates' });
-	await expect(updates).toContainText(START_UPDATES ? /Updates offen|Alles aktuell/ : 'Die Update-Prüfung ist ausgeschaltet.', { timeout: 60_000 });
+	await expect(updates).toContainText(START_UPDATES ? /Updates? offen|Alles aktuell/ : 'Die Update-Prüfung ist ausgeschaltet.', { timeout: 60_000 });
 	const history = page.getByRole('region', { name: 'Auslastung im Verlauf' });
 	await expect(async () => {
 		await page.reload();
@@ -157,7 +157,9 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 
 	await page.goto(`${URL}/hosts`);
 	await page.getByRole('button', { name: 'Auslastung' }).click();
-	await expect(main.getByRole('img', { name: new RegExp(`^${first}:`) })).toBeVisible();
+	// Choosing a measured hour writes its value out.
+	await main.getByRole('group', { name: first, exact: true }).getByRole('button', { name: /: \d+ %$/ }).last().click();
+	await expect(main).toContainText(new RegExp(`${first}, \\d\\d:\\d\\d bis \\d\\d:\\d\\d Uhr: \\d+ %`));
 	await expect(main).toContainText(/Spitze \d+ % gegen \d\d:\d\d Uhr/);
 	await page.screenshot({ path: 'e2e-results/shots/real-servers-4-load-desktop.png', fullPage: true, animations: 'disabled' });
 
