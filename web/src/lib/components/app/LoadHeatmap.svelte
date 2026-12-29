@@ -64,8 +64,8 @@
 							{r.load.peak ? t('srvPeak', { percent: share(r.load.peak.value), time: clock(r.load.peak.time - hour) }) : t('srvLoadNone')}
 						</span>
 					</div>
-					<!-- Two rows of twelve on a phone: 24 cells side by side could not be tapped. -->
-					<div class="grid grid-cols-12 gap-px sm:grid-cols-[repeat(24,minmax(0,1fr))]" role="group" aria-label={serverName(r.h)}>
+					<!-- Rows of twelve on a phone, of eight on a very narrow one: 24 cells side by side could not be tapped. -->
+					<div class="grid grid-cols-8 gap-px min-[360px]:grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))]" role="group" aria-label={serverName(r.h)}>
 						{#each r.load.values as v, i (i)}
 							<button
 								type="button"
@@ -90,6 +90,6 @@
 		<div class="mt-1 hidden justify-between text-xs text-muted-foreground sm:flex" aria-hidden="true">
 			<span>{clock(end - 24 * hour)}</span><span>{clock(end - 12 * hour)}</span><span>{clock(end)}</span>
 		</div>
-		<p class="mt-2 text-xs text-muted-foreground sm:hidden">{t('srvLoadRows', { from: clock(end - 24 * hour), middle: clock(end - 12 * hour), to: clock(end) })}</p>
+		<p class="mt-2 text-xs text-muted-foreground sm:hidden">{t('srvLoadRows', { from: clock(end - 24 * hour) })}</p>
 	{/if}
 {/if}

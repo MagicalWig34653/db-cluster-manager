@@ -118,6 +118,19 @@ const main = (page: Page) => page.locator('main');
 test.describe('servers (touch)', () => {
 	test.use({ viewport: sizes.phone, hasTouch: true });
 
+	test('at 320 px hours stay tappable and nothing scrolls sideways', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 700 });
+		const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		await open(page, '/hosts', 'light', world(eight));
+		await expect(page.locator('[data-bus]')).toHaveCount(3);
+		expect(await wide()).toBeLessThanOrEqual(0);
+		expect((await page.getByRole('link', { name: /anker/ }).first().boundingBox())!.width).toBeGreaterThanOrEqual(180);
+		await page.getByRole('button', { name: 'Auslastung' }).tap();
+		const box = (await main(page).getByRole('group', { name: 'mole' }).getByRole('button').first().boundingBox())!;
+		expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(28);
+		expect(await wide()).toBeLessThanOrEqual(0);
+	});
+
 	for (const theme of ['light', 'dark'] as const) test(`an hour can be tapped on a phone (${theme})`, async ({ page }) => {
 		await open(page, '/hosts', theme, world([hafen, mole, werft]));
 		await page.getByRole('button', { name: 'Auslastung' }).tap();
