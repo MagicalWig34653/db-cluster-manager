@@ -30,7 +30,7 @@ M1=dbcm-lab-m1
 VMS="dbcm-lab-m1 dbcm-lab-m2 dbcm-lab-m3"
 INST=e21
 IMAGE=db-cluster-manager:e21
-SRC=/root/dbcm-e21-src
+SRC=/var/tmp/dbcm-e21-src
 RUN=/var/lib/dbcm-e21
 VOLBASE=/var/lib/dbcm-e21/volumes
 PORT=4199
@@ -64,6 +64,12 @@ if [ "${E21_REUSE_VMS:-0}" != 1 ]; then
 	(cd "$REPO_ROOT" && rec "bin/lab apply" "$LAB" apply -apply -vms 3 -cpus 2 -ram 3 -disk 20)
 fi
 prepare_guests
+
+if [ "${E21_REUSE_VMS:-0}" = 1 ]; then
+	for vm in $VMS; do
+		rec "reset $vm from an earlier run" vm_sh "$vm" "sudo systemctl stop dbcm-e21 dbcm-e21-patch >/dev/null 2>&1; sudo systemctl reset-failed >/dev/null 2>&1; sudo docker swarm leave --force >/dev/null 2>&1; sudo rm -rf $RUN /var/lib/dbcm-agent /var/lib/dbcm-patch; true"
+	done
+fi
 
 section "Phase swarm"
 # Readable server names, so the pictures can be understood without the lab.

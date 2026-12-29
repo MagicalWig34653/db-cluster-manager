@@ -10,11 +10,17 @@ Der Manager führt nie selbst Befehle auf Hosts aus. Auf jedem eingebundenen Hos
 
 ## Swarm anbinden
 
-In der Oberfläche: Seite **Swarms**, Abschnitt „Swarm verbinden“: Anzeigename und Docker-Endpunkt (`unix:///var/run/docker.sock`), **Verbinden**, danach in der Tabelle **Synchronisieren**. Der Zustand wechselt von „Unbekannt“ auf „Gesund“, und die Seite Hosts listet jeden Knoten als „Entdeckt (nicht verwaltet)“ [Lab-VMs, E16]. Dasselbe über die API:
+In der Oberfläche: Seite **Swarms**, Abschnitt „Swarm verbinden“: Anzeigename und Docker-Endpunkt (`unix:///var/run/docker.sock`), **Verbinden**, danach in der Tabelle **Synchronisieren**. Der Zustand wechselt von „Unbekannt“ auf „Gesund“, und die Seite **Server** zeigt jeden Knoten als „noch nicht eingerichtet“ [Lab-VMs]. Dasselbe über die API:
 
 `POST /api/v1/swarms` mit dem Docker-Endpunkt (E4: `unix:///var/run/docker.sock` auf einem Swarm-Manager-Knoten), dann `POST /api/v1/swarms/{id}/sync`. Der Swarm steht auf `healthy`, `GET /api/v1/hosts` listet Knoten mit Rolle, CPUs, Speicher und Docker-Version [Lab-VMs] (3 Knoten). Die Anbindung an eine entfernte, gegenseitig authentifizierte Docker-API ist ein offener Entwurfspunkt (P04) [Ungetestet]. Eine Docker-Version außerhalb der Kompatibilitätsmatrix (nur Docker 29.x) wird markiert [Fakes].
 
-Die Seite **Hosts** zeigt je Host die Agent-Version und den Zeitpunkt, zu dem der Manager zuletzt eine HTTP-Antwort dieses Agents erhalten hat (`agentVersion`, `agentSeenAt` in `GET /api/v1/hosts`) [Fakes]. Der Manager speichert beides bei jedem Kontakt mit dem Agent, höchstens etwa einmal pro Minute. Es gibt keinen Heartbeat: Ein alter oder fehlender Wert beweist nicht, dass der Agent ausgefallen ist; ein Host ohne bisherigen Kontakt zeigt „noch nicht kontaktiert“. „Zuletzt beobachtet“ bleibt der Zeitpunkt des Swarm-Inventareintrags.
+## Die Seite Server
+
+Die Seite **Server** (früher „Hosts“) zeigt alle Server als Karte mit ihren Diensten und Verbindungen: gemeinsames Netz, Datenbank-Abgleich und von außen erreichbare Ports. Der Reiter **Auslastung** zeigt, wann die Server in den letzten 24 Stunden zu tun hatten. Ein Klick auf einen Server öffnet seine Seite: Zustand, was darauf läuft, offene Updates, Verwaltung (Einrichten, Wartung, Zugang entziehen) und die Auslastung im Verlauf.
+
+Auslastung, Festplatte und Container meldet der Agent des Servers. Der Bericht ist rein lesend und enthält weder Umgebungsvariablen noch Startbefehle, Einhängepfade oder Labels. Kommt länger als eine Minute kein Bericht, steht am Server „meldet sich nicht“, und die letzten Werte sind als alt gekennzeichnet. Unbekannte Werte werden als „unbekannt“ gezeigt, nie als null. Die Berichte liegen nur im Speicher des führenden Managers; nach einem Führungswechsel kommen sie mit der nächsten Abfrage wieder. Ein Agent einer älteren Version kann nicht berichten; die Seite weist darauf hin.
+
+Unter „Technische Angaben“ stehen Agent-Version und der Zeitpunkt, zu dem der Manager zuletzt eine Antwort dieses Agents erhalten hat (`agentVersion`, `agentSeenAt` in `GET /api/v1/hosts`, höchstens etwa einmal pro Minute gespeichert) [Fakes].
 
 ## Voraussetzungen, die Sie selbst schaffen müssen
 
@@ -26,13 +32,13 @@ Der Manager legt sie noch nicht an und prüft sie nicht. Fehlendes führt zu ver
 - Die Manager-`settings` (Installations-ID, Volume-Basis, Agent-Image, Konten, Backup-Einstellungen). Ohne sie antworten die meisten Befehle mit `409 settings_incomplete`.
 - Je Cluster: ein anhängbares Overlay-Netzwerk sowie die Passwort-Secrets für root, Monitoring und Backup, alle mit dem Label `dbcm.installation=<Installations-ID>`.
 
-## Hosts einbinden
+## Server einrichten
 
-1. `POST /api/v1/hosts/{id}/enroll` je Host (`id` ist die Swarm-Knoten-ID). Erfordert die Berechtigung „Host ändern“, wird auditiert. In der Oberfläche drücken Sie in der Host-Tabelle je Zeile **Einschreiben** und danach auf der Seite Swarms **Agents bereitstellen** (Schritt 2); die Meldung nennt den Agent-Dienst und wie viele Hosts das Label erhielten.
+1. `POST /api/v1/hosts/{id}/enroll` je Host (`id` ist die Swarm-Knoten-ID). Erfordert die Berechtigung „Host ändern“, wird auditiert. In der Oberfläche öffnen Sie auf der Seite **Server** jeden Server, drücken unter „Verwaltung“ **Einrichten** und danach auf der Seite Swarms **Agents bereitstellen** (Schritt 2); die Meldung nennt den Agent-Dienst und wie viele Hosts das Label erhielten.
 2. `POST /api/v1/swarms/{id}/agents/deploy` legt bei Bedarf den Agent-Global-Service an und setzt das Einbindungs-Label je Host. Die Antwort listet `labeled`, `unlabeled` und `failed`.
 3. Jeder Agent bindet sich selbst ein: Einmal-Token als Swarm-Secret, Pinning des CA-Fingerabdrucks, Zertifikatsanforderung (CSR) und Prüfung der Quelladresse. Danach spricht der Manager per **mTLS 1.3** mit dem Agenten.
 
-Beobachtet: drei Agenten innerhalb von 2 s eingebunden, `agentIdentity: true` [Lab-VMs]. Die Host-Seite der Oberfläche lief nur gegen Fakes [Fakes].
+Beobachtet: drei Agenten innerhalb von 2 s eingebunden, `agentIdentity: true` [Lab-VMs]. Die Server-Seiten der Oberfläche liefen mit echtem Manager und echten Agenten auf drei Lab-VMs [Lab-VMs].
 
 ![Host-Seite mit Einbindungsstatus (deutsch, nach "Agents bereitstellen")](../../assets/screenshots/real/real-de-hosts.png)
 

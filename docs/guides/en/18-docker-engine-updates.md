@@ -18,7 +18,7 @@ When an exportable version source is configured, use this order:
 
 1. Check the version, Swarm manager quorum, affected Galera nodes and rollback
    material. Only one host in a Swarm may be in maintenance for this plan.
-2. Open **Hosts**, enter guided maintenance for the target and wait until it
+2. Open **Servers**, open the target server, enter guided maintenance and wait until it
    reports **ready**. The manager stops affected Galera nodes after its safety
    checks; it does not drain or reboot the host.
 3. Refresh the update plan. For a Swarm manager host, confirm that a separate
@@ -28,7 +28,7 @@ When an exportable version source is configured, use this order:
    its Docker drain and exact package installation steps manually using the
    host's approved package method. Verify Swarm quorum, Docker version, node
    readiness and Galera health before returning the node to active availability.
-5. End guided host maintenance in **Hosts** and verify every affected Galera
+5. End guided host maintenance on the server's page and verify every affected Galera
    node is Synced. Keep a failed node drained and use guided recovery when
    necessary; do not bootstrap Galera manually.
 

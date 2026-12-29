@@ -19,7 +19,7 @@ Sobald eine passende Versionsquelle konfiguriert ist, gilt diese Reihenfolge:
 1. Version, Swarm-Manager-Quorum, betroffene Galera-Knoten und Material für
    eine mögliche Rückkehr prüfen. Für den Plan darf jeweils nur ein Host des
    Swarms in Wartung sein.
-2. Unter **Hosts** die geführte Wartung starten und auf **bereit** warten. Der
+2. Unter **Server** den Ziel-Server öffnen, die geführte Wartung starten und auf **bereit** warten. Der
    Manager stoppt betroffene Galera-Knoten erst nach seinen Sicherheitsprüfungen;
    er drainiert oder startet den Host nicht neu.
 3. Update-Plan erneut laden. Bei einem Swarm-Manager-Host einen anderen
@@ -29,7 +29,7 @@ Sobald eine passende Versionsquelle konfiguriert ist, gilt diese Reihenfolge:
    Drain und die Installation der exakten Version mit der freigegebenen
    Paketmethode des Hosts manuell ausführen. Swarm-Quorum, Docker-Version,
    Node-Status und Galera prüfen, bevor der Node wieder aktiv gesetzt wird.
-5. Die geführte Wartung unter **Hosts** beenden und prüfen, dass alle betroffenen
+5. Die geführte Wartung auf der Seite des Servers beenden und prüfen, dass alle betroffenen
    Galera-Knoten Synced sind. Einen fehlerhaften Node drainiert lassen und bei
    Bedarf die geführte Recovery verwenden; Galera nicht manuell bootstrappen.
 

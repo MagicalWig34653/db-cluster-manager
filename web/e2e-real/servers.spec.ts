@@ -81,7 +81,7 @@ test('a real Swarm: services, connections, load and a silent server', async ({ p
 	for (const node of nodes) {
 		await openServer(node);
 		await page.getByRole('button', { name: 'Einrichten', exact: true }).click();
-		await expect(page.getByRole('region', { name: 'Verwaltung' })).toContainText('Eingerichtet');
+		await expect(page.getByRole('region', { name: 'Verwaltung' })).toContainText('Dieser Server ist eingerichtet');
 	}
 	await page.goto(`${URL}/swarms`);
 	await page.getByRole('button', { name: 'Agents bereitstellen' }).click();

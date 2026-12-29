@@ -61,7 +61,7 @@ The experiment scripts under `tests/p0/` create and remove their own VMs and run
 
 **Drift** [Fakes]: `GET /api/v1/clusters/{id}/drift` compares the cluster record with the Swarm services carrying its label (missing, recreated outside the manager, foreign labels, changed placement, scaled to 0 or not running outside maintenance and operations, unexpected services). Each finding proposes a manual action; nothing is changed. The leader also checks periodically and records an event when the findings change.
 
-The **Hosts** page offers **Maintenance** per enrolled host: **Show maintenance plan** previews, per cluster, the steps and warnings, or why the cluster refuses (fewer than a strict majority of its nodes would remain). Only a plan without refusals can be started; the manager never reboots or drains the host and says when it is ready. The **cluster detail** page has a **Drift check** card that lists differences between the cluster record and the Swarm services, each with a proposed manual next step; nothing is changed automatically.
+On the **Servers** page, each set-up server's page offers **Maintenance** under "Administration": **Show maintenance plan** previews, per cluster, the steps and warnings, or why the cluster refuses (fewer than a strict majority of its nodes would remain). Only a plan without refusals can be started; the manager never reboots or drains the host and says when it is ready. The **cluster detail** page has a **Drift check** card that lists differences between the cluster record and the Swarm services, each with a proposed manual next step; nothing is changed automatically.
 
 ![Host maintenance plan](../../assets/screenshots/en-light-host-maintenance.png)
 
