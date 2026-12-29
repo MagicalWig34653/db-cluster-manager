@@ -242,6 +242,17 @@ func TestCreateServiceSendsUser(t *testing.T) {
 	jsonEqual(t, f.last().Body, `{"Name":"s","TaskTemplate":{"ContainerSpec":{"Image":"busybox","User":"0:0"}},"Mode":{"Replicated":{"Replicas":0}}}`)
 }
 
+// TestCreateServiceWithoutHealthcheck: an image's HEALTHCHECK can be switched off.
+func TestCreateServiceWithoutHealthcheck(t *testing.T) {
+	f := newFakeDaemon(t)
+	f.route("POST /v1.47/services/create", reply{status: 201, body: cannedServiceCreate})
+	c := f.client(Options{})
+	if _, err := c.CreateService(context.Background(), agent.ServiceSpec{Name: "s", Image: "busybox", NoHealthcheck: true}); err != nil {
+		t.Fatal(err)
+	}
+	jsonEqual(t, f.last().Body, `{"Name":"s","TaskTemplate":{"ContainerSpec":{"Image":"busybox","Healthcheck":{"Test":["NONE"]}}},"Mode":{"Replicated":{"Replicas":0}}}`)
+}
+
 func TestCreateServiceValidation(t *testing.T) {
 	f := newFakeDaemon(t)
 	c := f.client(Options{})

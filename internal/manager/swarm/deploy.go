@@ -166,6 +166,9 @@ func AgentSpec(d AgentDeployment) agent.ServiceSpec {
 		// the agent flags and exited; the agent must also run as root.
 		Command: []string{AgentCommand},
 		User:    AgentUser,
+		// The image's health check probes a manager; an agent would be replaced
+		// as unhealthy again and again.
+		NoHealthcheck: true,
 		Mounts: []agent.Mount{
 			{Type: "bind", Source: DockerSocket, Target: DockerSocket},
 			{Type: "bind", Source: AgentStateDir, Target: AgentStateDir},
