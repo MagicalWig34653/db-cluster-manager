@@ -125,3 +125,53 @@ describe('manager sentences in the reader\'s language', () => {
 		expect(managerText('something new', de)).toBe('something new');
 	});
 });
+
+// internal/manager/health.go, host_sources.go: outages, recovery and failed
+// host backups. The reasons are those of internal/galera/health.go.
+const reasons = [
+	'cluster status non-Primary',
+	'cluster status Disconnected',
+	'not connected',
+	'not ready',
+	'cluster size 0',
+	'local state Joining',
+	'local state Joined',
+	'flow control paused 0.25',
+	'unparsable wsrep_flow_control_paused',
+	'no status observed',
+	'missing wsrep_ready',
+	'unparsable wsrep_cluster_size',
+	'unparsable wsrep_ready or wsrep_connected',
+	'unexpected wsrep_cluster_status "x"',
+	'database unreachable: dial tcp: refused',
+	'no answer from agent: context deadline exceeded'
+];
+const outages = [
+	...reasons.map((r) => `node n1 of cluster orders became unhealthy: ${r}`),
+	'node n1 of cluster orders became unhealthy',
+	'node n1 of cluster orders became degraded: local state Joined',
+	'node n1 of cluster orders became unknown: no status observed',
+	'node n1 of cluster orders reports zero_cluster_uuid_primary: Primary component reports the zero cluster UUID; preserve all node data and logs, inspect Galera state and state-transfer failures, and use an operator-led recovery plan only after the Primary component is gone; do not bootstrap or replace automatically',
+	'node n1 of cluster orders is healthy again',
+	'cluster orders has no Primary component (full outage); run the outage diagnosis, recovery needs an approved plan',
+	'cluster orders has a Primary component again',
+	'host backup source web-data failed',
+	'host backup source web-data did not start',
+	'Host backup failed',
+	'Scheduled host backup did not start'
+];
+
+describe('outages and failed host backups in German', () => {
+	const english = /became|unhealthy|degraded|unknown|cluster status|connected|not ready|cluster size|local state|flow control|unparsable|observed|missing|unexpected|unreachable|no answer|healthy again|Primary component|outage|host backup|did not start|failed|zero_cluster/i;
+	// The technical message of the agent or the database stays as it is.
+	const detail = /(dial tcp: refused|context deadline exceeded)/;
+	it.each(outages)('%s', (s) => {
+		const out = managerText(s, de);
+		expect(out).not.toBe(s);
+		expect(out.replace(detail, '')).not.toMatch(english);
+		expect(managerText(s, en)).toBeTruthy();
+	});
+	it('keeps names and the reason', () => {
+		expect(managerText('node n1 of cluster orders became unhealthy: not ready', de)).toBe('Knoten n1 des Clusters orders ist ausgefallen: Der Knoten ist nicht bereit.');
+	});
+});
