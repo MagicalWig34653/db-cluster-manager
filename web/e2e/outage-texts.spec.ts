@@ -12,7 +12,7 @@ const messages = [
 	'Host backup failed'
 ];
 const items = messages.map((message, i) => ({
-	id: `sample-${i}`, time: new Date(Date.UTC(2026, 11, 31, 2, 30 - i)).toISOString(),
+	id: `sample-${i}`, time: new Date(Date.now() - (i + 1) * 4 * 60_000).toISOString(), cluster: 'orders',
 	severity: i < 2 ? 'critical' : i === 3 || i === 4 ? 'info' : 'warning', message, read: false, acknowledged: false
 }));
 
