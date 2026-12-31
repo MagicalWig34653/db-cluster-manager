@@ -584,16 +584,17 @@ func normalizeNotificationSettings(n NotificationSettings) NotificationSettings 
 
 func (s *server) handleNotificationTest(w http.ResponseWriter, r *http.Request, c *caller) {
 	var in struct {
-		Channel string `json:"channel"`
+		Channel  string `json:"channel"`
+		Language string `json:"language"`
 	}
 	if !decodeJSON(w, r, &in, false) {
 		return
 	}
-	if in.Channel != "webhook" && in.Channel != "email" {
+	if in.Channel != "webhook" && in.Channel != "email" || in.Language != "" && in.Language != "de" && in.Language != "en" {
 		writeError(w, http.StatusBadRequest, errBadRequest)
 		return
 	}
-	res, err := s.settings().TestNotification(r.Context(), c.subject, in.Channel)
+	res, err := s.settings().TestNotification(r.Context(), c.subject, in.Channel, in.Language)
 	if err != nil {
 		s.writeServiceError(w, r, err)
 		return

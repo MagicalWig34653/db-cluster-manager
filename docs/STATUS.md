@@ -1,15 +1,39 @@
 # Current status
 
-Updated: 2026-12-28.
+Updated: 2026-12-31.
 
 Start of a new session: read the summary below; lab rules are in [TESTING](TESTING.md), decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
+
+## Outage messages in German, logical backup marked, missing warnings named (2026-12-31; no Swarm, no VM run of the manager)
+
+- Events and notifications about a failed, recovered or damaged node, a full cluster outage and its end, and a failed or not started host backup now read in German in the UI. The test message of a channel is written in the language of the UI that asks for it (`language` of `POST /settings/notifications/test`, English when omitted).
+- The method "logical" is marked "unverified" in the schedule form and in the shown policy.
+- The notifications page says that the warnings for backup age, certificate expiry, full disk and proxy without a writer node never arrive. Collecting these values is not built.
+- The text a database or an agent itself returns (for example `context deadline exceeded`) is shown unchanged behind the German sentence.
+
+**Still English in the German UI** (events and notifications; complete as of this change):
+
+- Approval of the destructive steps of an operation; guided recovery requested.
+- Damaged-cluster-state repair: both steps, stopped after step 1, automatic recovery turned on or off.
+- Backups: schedule turned on or off, backup started, scheduled runs missed or not started, retention deletions, binary log archive started or not started.
+- Restore checks: inspection requested, not torn down or expired, restore verification started, passed or failed.
+- Copies: started, verified, failed, interrupted; restore of a copy requested.
+- Manager metadata backup done or failed.
+- Services: create, update or deletion requested, deleted, update not successful, unhealthy and healthy again.
+- Cluster: deletion requested and done, a planned operation that awaits approval.
+- Host backup sources configured or deleted.
+- Keys and manager replicas: key rotation approved and completed, keyring set up, certificates revoked or issued, recipient registered, membership change.
+- Vulnerability notifications (their titles) and the notification dispatcher's own entries (suppressed, escalated, acknowledged).
+- Events stored before a sentence was translated are translated too where the sentence is unchanged; API responses and CLI output stay English.
+
+**Outside the UI:** notifications sent by webhook or email are English (including outages), except the test message asked for in German; the field labels of the mail are English. Elsewhere in the UI, step notes, drift details, error messages, image update check results and bootstrap findings can still be English.
 
 ## Unverified pages marked, click-through against the real manager (2026-12-28; no Swarm, no VM)
 
 - **Marked:** every page without a run against a real manager shows "unverified" in the navigation and on the page; unverified actions on proven pages (maintenance, agent runtimes, host revoke, node replacement, scaling and database update, drift, writer switch) say so too. One list: `web/src/lib/verification.ts`; a new page starts out marked.
 - **Click-through:** `web/e2e-real/core.spec.ts` (setup, sign-in, hosts, events, notifications, settings) passed against the real manager binary on linux/amd64 in a container. The Docker API and the NUT server were small stand-ins written into the test; no Docker, Swarm or agent ran.
 - **Fixed on the way:** a manager with nothing to observe filled its inbox with "no usable data" notifications (rules about backups, certificates, disk and proxy have no collector wired in `cmd/manager`); events and alerts appeared in English in the German UI.
-- **Open:** backup age, certificate expiry, disk and proxy alerts never fire in the shipped manager, because nothing collects those metrics. Other manager sentences (backups, recovery, keys, services) are still English in the German UI.
+- **Open:** backup age, certificate expiry, disk and proxy alerts never fire in the shipped manager, because nothing collects those metrics. The sentences still English are listed in the section above.
 - **Release:** the latest published version is v0.2.0 (2026-12-24); it does not contain `setup.sh`.
 
 ## One-command installation (2026-12-28; arm64 lab VM and CI runners)

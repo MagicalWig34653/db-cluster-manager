@@ -172,6 +172,6 @@ describe('outages and failed host backups in German', () => {
 		expect(managerText(s, en)).toBeTruthy();
 	});
 	it('keeps names and the reason', () => {
-		expect(managerText('node n1 of cluster orders became unhealthy: not ready', de)).toBe('Knoten n1 des Clusters orders ist ausgefallen: Der Knoten ist nicht bereit.');
+		expect(managerText('node n1 of cluster orders became unhealthy: not ready', de)).toBe('Knoten n1 des Clusters orders ist ausgefallen. Der Knoten ist nicht bereit.');
 	});
 });

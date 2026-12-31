@@ -29,6 +29,16 @@ const rules: [RegExp, MessageKey][] = [
 	[/^(?<actor>\S+) added the NUT server (?<host>\S+)$/, 'mtUpsAdded'],
 	[/^(?<actor>\S+) changed the NUT server (?<host>\S+)$/, 'mtUpsChanged'],
 	[/^(?<actor>\S+) removed the NUT server (?<host>\S+)$/, 'mtUpsRemoved'],
+	// internal/manager/health.go
+	[/^node (?<node>\S+) of cluster (?<cluster>.+) reports zero_cluster_uuid_primary: /, 'mtNodeZeroUuid'],
+	[/^node (?<node>\S+) of cluster (?<cluster>.+) is healthy again$/, 'mtNodeBack'],
+	[/^cluster (?<cluster>.+) has no Primary component \(full outage\);/, 'mtClusterDown'],
+	[/^cluster (?<cluster>.+) has a Primary component again$/, 'mtClusterBack'],
+	// internal/manager/host_sources.go
+	[/^host backup source (?<source>.+) failed$/, 'mtHostSourceFailed'],
+	[/^host backup source (?<source>.+) did not start$/, 'mtHostSourceNotStarted'],
+	[/^Host backup failed$/, 'mtHostBackupFailed'],
+	[/^Scheduled host backup did not start$/, 'mtHostBackupNotStarted'],
 	// internal/manager/drift.go
 	[/^no service of this node exists in the Swarm$/, 'mtDriftMissing'],
 	[/^find out why the service disappeared;/, 'mtDriftMissingDo'],
@@ -94,6 +104,23 @@ const rules: [RegExp, MessageKey][] = [
 	[/^A daemon restart affects all containers on this host: they stop and restart/, 'mtRestartStops']
 ];
 
+// internal/galera/health.go, internal/manager/health.go: why a node is not
+// healthy. What the agent or the database says itself is kept as it is.
+const reasons: [RegExp, MessageKey][] = [
+	[/^cluster status non-Primary$/, 'mtWhyNonPrimary'],
+	[/^cluster status Disconnected$/, 'mtWhyDisconnected'],
+	[/^not connected$/, 'mtWhyNotConnected'],
+	[/^not ready$/, 'mtWhyNotReady'],
+	[/^cluster size 0$/, 'mtWhySizeZero'],
+	[/^local state (?<state>.+)$/, 'mtWhyLocalState'],
+	[/^flow control paused (?<value>\S+)$/, 'mtWhyFlow'],
+	[/^no status observed$/, 'mtWhyNoStatus'],
+	[/^(?:missing|unparsable|unexpected) wsrep_/, 'mtWhyBadStatus'],
+	[/^database unreachable: (?<detail>.+)$/s, 'mtWhyUnreachable'],
+	[/^no answer from agent: (?<detail>.+)$/s, 'mtWhyNoAgent']
+];
+const nodeStates: Record<string, MessageKey> = { unhealthy: 'mtNodeDown', degraded: 'mtNodeDegraded', unknown: 'mtNodeUnknown' };
+
 // internal/alerts/defaults.go: an alert reads "<summary>: <what> (value <v>)".
 const summaries: Record<string, MessageKey> = {
 	'Galera cluster has fewer nodes than expected': 'mtSumSize',
@@ -114,6 +141,16 @@ const happened: Record<string, MessageKey> = {
 };
 
 export function managerText(text: string, t: Translate): string {
+	const down = /^node (?<node>\S+) of cluster (?<cluster>.+?) became (?<state>unhealthy|degraded|unknown)(?:: (?<reason>.+))?$/s.exec(text)?.groups;
+	if (down) {
+		const sentence = t(nodeStates[down.state], down);
+		if (down.reason === undefined) return sentence;
+		for (const [pattern, key] of reasons) {
+			const match = pattern.exec(down.reason);
+			if (match) return `${sentence} ${t(key, match.groups)}`;
+		}
+		return `${sentence} ${down.reason}`;
+	}
 	const alert = /^(?<summary>[^:]+): (?<what>[^(]+?)(?: \(value (?<value>[^)]+)\))?$/.exec(text)?.groups;
 	if (alert && Object.hasOwn(summaries, alert.summary) && Object.hasOwn(happened, alert.what)) {
 		const parts = { summary: t(summaries[alert.summary]), what: t(happened[alert.what]) };
