@@ -337,6 +337,7 @@ func (m *Monitoring) build(ctx context.Context) (*monRun, context.Context, conte
 		Querier:    store,
 		Authorizer: collect.SeriesAuthorizer(m.cfg.Checker, collect.SystemSubject),
 		Now:        m.cfg.Now,
+		Expected:   func(r alerts.Rule) bool { return m.observable(r, targets) },
 	}
 	eval, err := alerts.New(evalConfig)
 	if err != nil {
@@ -356,6 +357,28 @@ func (m *Monitoring) build(ctx context.Context) (*monRun, context.Context, conte
 	}
 	rctx, cancel := context.WithCancel(ctx)
 	return &monRun{store: store, sched: sched, eval: eval, ups: upsEval, disp: disp}, rctx, cancel, nil
+}
+
+// observable reports whether anything can deliver the metric of r now. A rule
+// about a metric without a collector, or about clusters while there are none,
+// has nothing to report missing.
+func (m *Monitoring) observable(r alerts.Rule, targets func() []collect.Target) bool {
+	galera := m.cfg.Status != nil && len(targets()) > 0
+	host := m.cfg.Stats != nil
+	proxy := m.cfg.HTTP != nil && m.cfg.ProxyTargets != nil
+	switch r.Selector {
+	case collect.MGaleraSizeDeficit, collect.MGaleraPrimary, collect.MGaleraFlowControlPaused:
+		return galera
+	case collect.MHostDiskRatio:
+		return host
+	case collect.MProxyHasWriter:
+		return proxy
+	case collect.MTargetUp:
+		return galera || host || proxy
+	case collect.MBackupAgeRatio, collect.MCertExpirySeconds:
+		return false // no collector emits them yet
+	}
+	return true
 }
 
 // dispatcher wires the channels from the settings. A channel that cannot be

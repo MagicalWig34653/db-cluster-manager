@@ -4,7 +4,7 @@ title: Release candidate (R1 slice) - state, limits and owner quickstart
 
 # Release candidate (R1 slice)
 
-Draft of 2026-10-30. **This is not a release.** No tag, image or release was created or pushed; the owner decides. The R1 exit gates in [RELEASES.md](RELEASES.md) are not met, and the release-candidate lab run (E13) first could not start (host resources, [e13-not-run.md](../tests/p0/results/e13-not-run.md)) and later ran only partly ([e13-rc-lab.md](../tests/p0/results/e13-rc-lab.md)). The honest state: the components were verified earlier on lab VMs and with fakes; the **assembled** candidate was walked through once (E16) by someone who knew the code, in a real browser with real backup data; an independent first-time reader has still not tried it.
+Historical draft of 2026-10-30; v0.1.0 and v0.2.0 were published later. **This draft is not a release.** No tag, image or release was created or pushed; the owner decides. The R1 exit gates in [RELEASES.md](RELEASES.md) are not met, and the release-candidate lab run (E13) first could not start (host resources, [e13-not-run.md](../tests/p0/results/e13-not-run.md)) and later ran only partly ([e13-rc-lab.md](../tests/p0/results/e13-rc-lab.md)). The honest state: the components were verified earlier on lab VMs and with fakes; the **assembled** candidate was walked through once (E16) by someone who knew the code, in a real browser with real backup data; an independent first-time reader has still not tried it.
 
 ## What was run for this candidate
 

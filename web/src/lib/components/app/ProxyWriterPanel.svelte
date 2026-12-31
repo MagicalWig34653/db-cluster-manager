@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import { api, asApiError, type ApiError, type ClusterNode, type ProxyWriterChoice } from '../../api';
 	import { t } from '../../locale.svelte';
 	import * as Alert from '../ui/alert/index.js';
@@ -43,6 +44,7 @@
 		<Card.Description>{t('pwIntro')}</Card.Description>
 	</Card.Header>
 	<Card.Content class="space-y-3 text-sm">
+		<Unverified panel />
 		<form class="max-w-2xl space-y-3" onsubmit={submit} aria-label={t('pwTitle')}>
 			<div class="space-y-1.5">
 				<Label for="pw-writer">{t('pwWriter')}</Label>

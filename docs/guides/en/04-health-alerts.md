@@ -24,7 +24,7 @@ Observed after a `docker kill` of one container: `degraded` and the node `unavai
 
 ## Alert rules and metrics
 
-Default rules exist as a proposed set: Galera size deficit (1 min), no Primary component (30 s), flow control paused above 0.1 for 2 min, host disk above 90%, backup age past the schedule, certificate expiry below 14 and 3 days, target down, proxy without writer. Each has a severity and a cooldown. [Fakes] only: the engine, own time-series store and dashboards API are unit-tested; the collectors for most of these series are not wired to real hosts, so several rules cannot fire in a real installation yet. Metric retention limits and a long-term archive to S3/SFTP are library code [Fakes].
+Default rules exist as a proposed set: Galera size deficit (1 min), no Primary component (30 s), flow control paused above 0.1 for 2 min, host disk above 90%, backup age past the schedule, certificate expiry below 14 and 3 days, target down, proxy without writer. Each has a severity and a cooldown. [Fakes] only: the engine, own time-series store and dashboards API are unit-tested; the collectors for most of these series are not wired to real hosts, so several rules cannot fire in a real installation yet. While nothing can deliver values (no collector, or no cluster yet), such a rule stays unknown and raises no notification. Metric retention limits and a long-term archive to S3/SFTP are library code [Fakes].
 
 Dashboards (`/api/v1/dashboards`, `/api/v1/metrics/query`) render SVG charts in the UI. Rendered once in headless Chromium against fakes [Fakes].
 

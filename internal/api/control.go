@@ -464,8 +464,9 @@ type Settings interface {
 	NotificationSettings(ctx context.Context) (NotificationSettings, error)
 	SetNotificationSettings(ctx context.Context, actor authz.Subject, in NotificationSettingsInput) (NotificationSettings, error)
 	// TestNotification sends a test event through one configured channel
+	// (language of the message: "de", otherwise English)
 	// ("webhook" or "email"); ErrSettingsIncomplete if it is not enabled.
-	TestNotification(ctx context.Context, actor authz.Subject, channel string) (NotificationTest, error)
+	TestNotification(ctx context.Context, actor authz.Subject, channel, language string) (NotificationTest, error)
 }
 
 // Methods of Unavailable for the command services.
@@ -531,7 +532,7 @@ func (Unavailable) NotificationSettings(context.Context) (NotificationSettings, 
 func (Unavailable) SetNotificationSettings(context.Context, authz.Subject, NotificationSettingsInput) (NotificationSettings, error) {
 	return NotificationSettings{}, ErrUnavailable
 }
-func (Unavailable) TestNotification(context.Context, authz.Subject, string) (NotificationTest, error) {
+func (Unavailable) TestNotification(context.Context, authz.Subject, string, string) (NotificationTest, error) {
 	return NotificationTest{}, ErrUnavailable
 }
 

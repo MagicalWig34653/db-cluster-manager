@@ -2193,12 +2193,12 @@ export function createClient(fetchFn: FetchFn) {
 			call('POST', `/clusters/${encodeURIComponent(cluster)}/backups`, isOperationRef, opts),
 		setBackupPolicy: (cluster: string, p: BackupPolicy) =>
 			call('PUT', `/clusters/${encodeURIComponent(cluster)}/backup-policy`, isBackupSummary, p),
-		testNotification: (channel: NotificationChannel) =>
+		testNotification: (channel: NotificationChannel, language?: 'de' | 'en') =>
 			call(
 				'POST',
 				'/settings/notifications/test',
 				(v): v is { channel: string; delivered: boolean } => isObj(v) && isStr(v.channel) && isBool(v.delivered),
-				{ channel }
+				{ channel, language }
 			),
 		backups: () => items(call('GET', '/backups', listOf(isBackupSummary))),
 		backupCopies: () => items(call('GET', '/backup-copies', listOf(isBackupCopy))),

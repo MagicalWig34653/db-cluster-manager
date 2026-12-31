@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Unverified from './Unverified.svelte';
 	import { stepLabel } from '../../names';
 	import { api, asApiError, type ApiError, type Host, type MaintenancePreview, type MaintenanceStarted } from '../../api';
 	import { dateTime } from '../../format';
@@ -54,6 +55,7 @@
 <section class="space-y-3 rounded-md border bg-muted/30 p-3 text-sm" aria-label={t('mntTitle', { host: host.hostname ?? host.nodeId })}>
 	<h3 class="font-medium">{t('mntTitle', { host: host.hostname ?? host.nodeId })}</h3>
 	<p class="text-muted-foreground">{t('mntIntro')}</p>
+	<Unverified panel />
 	{#if host.maintenance}
 		<Alert.Root>
 			<Alert.Title>{maintenanceState(host) === 'ready' ? t('mntReady') : t('mntInProgress')}</Alert.Title>

@@ -337,7 +337,7 @@ Done: `internal/docstore` replaces the adapter in `vuln` and the copied helpers 
 
 Done: README feature table and STATUS summary now separate real-manager evidence, fake/mock-only and missing features, and record that v0.1.0 is published. Documentation only; no code, VM or manager run.
 
-Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the outdated "no release" statements in `docs/index.md`, `INSTALL.md`, `RELEASE-CANDIDATE.md` and the hand-off.
+Next action: the ordered follow-ups in the [STATUS summary](STATUS.md#where-the-project-stands-2026-12-24-inventory-of-records-and-code-no-vm-or-manager-run), starting with the security review (the outdated release statements were corrected on 2026-12-28).
 
 ## UPS devices through NUT (2026-12-26, card AC8C82CB)
 
@@ -359,3 +359,7 @@ Limitation: the cards are not on the board yet. Next action: create them on the 
 ## K1 one-command installation (2026-12-28, card 2E277CF9)
 
 Built and tested, see [status](STATUS.md#one-command-installation-2026-12-28-arm64-lab-vm-and-ci-runners). Next: merge after acceptance; publishing a version needs the owner's yes (card 71C4C8D6); then K2 (the installation must then enable the agent enrollment).
+
+## K5 gaps from the inventory (2026-12-28, card E5A24127)
+
+Done on a branch: unverified pages and actions marked, click-through of sign-in, hosts, events and notifications against the real manager with stand-ins for Docker and NUT, false "unknown" notifications fixed, release statements corrected, see [status](STATUS.md#unverified-pages-marked-click-through-against-the-real-manager-2026-12-28-no-swarm-no-vm). Next: merge after acceptance; the same click-through against a real Swarm with agents.

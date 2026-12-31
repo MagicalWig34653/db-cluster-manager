@@ -8,7 +8,7 @@ These guides describe what the software does **today**. This is pre-release soft
 
 German version: [Benutzerhandbuch (Deutsch)](../de/index.md). Technical details: [INSTALL.md](../../INSTALL.md), [KONZEPT.md](../../KONZEPT.md), [api/openapi.yaml](../../../api/openapi.yaml).
 
-When a version is published, use the [release and verification policy](../../RELEASING.md). The pipeline is configured but has not run for a release.
+The latest published version is [v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0) (2026-12-24); `main` is ahead of it. Verify downloads as described in the [release and verification policy](../../RELEASING.md).
 
 **Installing one manager:** `sudo ./deploy/setup.sh` from an unpacked release archive, see [One server with setup.sh](../../INSTALL.md#one-server-with-setupsh).
 

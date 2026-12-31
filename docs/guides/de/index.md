@@ -8,7 +8,7 @@ Diese Anleitungen beschreiben, was die Software **heute** kann. Es handelt sich 
 
 English version: [User guides (English)](../en/index.md). Technische Details (englisch): [INSTALL.md](../../INSTALL.md), [KONZEPT.md](../../KONZEPT.md), [api/openapi.yaml](../../../api/openapi.yaml).
 
-Für veröffentlichte Versionen gilt die [Release- und Prüfregel](../../RELEASING.md). Die Pipeline ist eingerichtet, wurde aber noch für kein Release ausgeführt.
+Die neueste veröffentlichte Version ist [v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0) (24.12.2026); `main` ist weiter. Downloads prüfst du nach der [Release- und Prüfregel](../../RELEASING.md).
 
 ## Manager auf einem Server installieren
 
@@ -48,7 +48,7 @@ Meldest du dich direkt als `root` an, genügt auf deinem Rechner: `scp root@ADRE
 
 Das Setup-Token für den ersten Administrator steht ebenfalls am Ende der Ausgabe von `setup.sh`.
 
-Ein erneuter Aufruf von `setup.sh` mit derselben Version ist unbedenklich: `rollback` führt weiterhin zur Version vor dem letzten Update. Beim Zurückrollen bleiben die Daten; Einstellungen, die du nach dem Update geändert hast, gehen verloren. Sicherungen des Managers liegen in `/var/backups/dbcm`. Sicherungen aus v0.2.0 werden nach dem Update abgelehnt; das Update sichert deshalb sofort neu. Zurückspielen: [englische Anleitung](../../INSTALL.md#one-server-with-setupsh). Noch ist keine Version mit `setup.sh` veröffentlicht.
+Ein erneuter Aufruf von `setup.sh` mit derselben Version ist unbedenklich: `rollback` führt weiterhin zur Version vor dem letzten Update. Beim Zurückrollen bleiben die Daten; Einstellungen, die du nach dem Update geändert hast, gehen verloren. Sicherungen des Managers liegen in `/var/backups/dbcm`. Sicherungen aus v0.2.0 werden nach dem Update abgelehnt; das Update sichert deshalb sofort neu. Zurückspielen: [englische Anleitung](../../INSTALL.md#one-server-with-setupsh). Die veröffentlichten Versionen (bis v0.2.0) enthalten `setup.sh` noch nicht; das Release-Verzeichnis baust du bis dahin aus dem Repository.
 
 ## Prüfstufen
 

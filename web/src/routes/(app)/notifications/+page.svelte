@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { managerText } from '../../../lib/manager-text';
 	import { plainKinds } from '../../../lib/names';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import * as Alert from '../../../lib/components/ui/alert/index.js';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
 	import { api, asApiError, type ApiError } from '../../../lib/api';
@@ -33,6 +35,12 @@
 <PageHeader title={t('navNotifications')} intro={t('notificationsIntro')} />
 
 <p class="mb-4 text-sm"><a class="underline underline-offset-4" href="/notifications/settings">{t('notifySettingsTitle')}</a></p>
+
+<!-- Nothing collects the values of these four rules yet (docs/STATUS.md). -->
+<Alert.Root class="mb-4" data-testid="alerts-not-collected">
+	<TriangleAlert aria-hidden="true" />
+	<Alert.Description>{t('alertsNotCollected')}</Alert.Description>
+</Alert.Root>
 
 <div class="grid gap-4">
 	<Card.Root>

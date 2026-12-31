@@ -2158,6 +2158,7 @@ paths:
               required: [channel]
               properties:
                 channel: { type: string, enum: [webhook, email] }
+                language: { type: string, enum: [de, en], description: Language of the test message; English when omitted. }
       responses:
         "200":
           description: Outcome

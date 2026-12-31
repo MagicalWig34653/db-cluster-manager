@@ -4,7 +4,7 @@
 
 # cluster-manager
 
-An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation, not production software.** [v0.1.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.1.0) is published (2026-12-06), but nothing has been installed from its archives or images yet.
+An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB Galera on existing Docker Swarm clusters. The name is **cluster-manager** for now (owner decision 2026-10-25); the repository and folder stay `db-cluster-manager`. **Early implementation, not production software.** [v0.2.0](https://github.com/MagicalWig34653/db-cluster-manager/releases/tag/v0.2.0) is published (2026-12-24); its archive is the starting point of the install test, its images have not been installed.
 
 [![Build](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml)
 [![Docs](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml)
@@ -15,10 +15,10 @@ An AGPLv3, self-hosted manager for clusters and services, starting with MariaDB 
 - **Shown on test VMs with a real manager (arm64 only), in the web UI:** sign in, connect a Swarm, create and restart a MariaDB Galera cluster, back up, restore into a test instance (also to a point in time).
 - **Shown with a real manager through the API only, not through the web UI:** detecting a node outage, recovering from a full outage, applying OS updates (Debian), restic host backups (S3).
 - **Also shown:** three manager replicas, and setting up fresh servers (in the web UI only joining a Swarm).
-- **Only tested against fakes or invented data:** logical (SQL export) backups, services, image builds, vulnerabilities, key rotation, notification delivery, dashboards, and most newer web pages, including those for patching and host backups.
+- **Only tested against fakes or invented data:** logical (SQL export) backups (one container run aside), services, image builds, vulnerabilities, key rotation, notification delivery, dashboards, and most newer web pages, including those for patching and host backups.
 - **Missing:** any run on an amd64 server, more users and roles, database and database-user management, adopting existing clusters, an observe-only mode for servers.
 
-Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.1.0.
+Releases are built by a tag-triggered [pipeline](docs/RELEASING.md). `main` is ahead of v0.2.0.
 
 ![Cluster detail page of the web UI](docs/assets/screenshots/real/real-cluster-detail.png)
 
@@ -42,7 +42,7 @@ Nothing has run on a production Swarm; the first Swarm trial has not started. **
 | Delete a cluster | Real (E4 re-run) | Mock |
 | SQL proxy and writer switch | Real, as a lab container (E5, E9, E12); the manager does not deploy it | Mock |
 | Physical backup now, schedule, retention, inspection restore, point-in-time recovery | Real (E14, E16, E19) | Real |
-| Logical backup (SQL export of selected databases) | Fakes; never run on VMs | Mock (method choice in the schedule form) |
+| Logical backup (SQL export of selected databases) | Fakes and one container run (MariaDB 11.4, 2026-12-26); never run on VMs or through the UI | Mock (method choice in the schedule form) |
 | Backup copy to a second target | Real (E14, E19) | Creating a copy: Missing; restore from it: Real |
 | Restore a copy into a new cluster | Fakes | Mock |
 | Back up and restore the manager itself | Fakes | Missing |

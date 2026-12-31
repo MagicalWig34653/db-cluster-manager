@@ -2,6 +2,13 @@
 
 Updated: 2026-10-26. [Requirements](KONZEPT.md) are the canonical detailed record of confirmed user choices. [ADR 0001](decisions/0001-product-direction.md) records the resulting product direction.
 
+## Unverified pages and alerts without data (2026-12-28, card E5A24127)
+
+- Unfinished pages are marked "unverified", not hidden. Reason: they work against fakes and can be tried; hiding them would also hide them from the person who has to check them. The list of proven pages is the only source (`web/src/lib/verification.ts`), so whatever is not listed is marked.
+- A rule that never had a series raises no notification while nothing could deliver one (no collector for the metric, or no cluster to observe). The state stays unknown, never ok. Rejected: making these rules quiet, which would also hide a source that fails once it exists.
+
+- 2026-12-31: the method "logical" is marked "unverified" in the UI instead of changing the status claim. Reason: its one run with real binaries (container, 2026-12-26) did not use the web UI or a Swarm. The missing warnings are named once, on the notifications page. The test message carries the language of the requesting UI (`language`, default English). Rejected: a bilingual message, and a manager-wide language setting nobody asked for.
+
 ## One-command installation (2026-12-28, card 2E277CF9)
 
 `deploy/setup.sh` installs the release binaries as a systemd service with HTTPS from a private CA; `deploy/settings.sh` changes settings. Rejected: a container install (needs Docker on a fresh server and published images) and a self-signed certificate without CA (browsers refuse passkeys). `/etc/dbcm/setup.conf` is the only source; all other files are generated from it. A host name without a dot gets `.internal`, because the passkey library rejects single labels. A rollback restores binaries and configuration and keeps the current data; the rollback point moves only when the release changes, so running `setup.sh` again (certificate renewal) keeps it. Rejected: keeping several earlier states, which nobody asked for. A metadata backup recorded without an origin proof no longer postpones the next one, and none is written before the data key has its recovery envelope (both would otherwise leave only backups that cannot be imported).
