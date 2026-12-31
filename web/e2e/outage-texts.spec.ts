@@ -21,8 +21,11 @@ for (const theme of ['light', 'dark']) {
 		for (const view of ['events', 'notifications']) {
 			test(`outages read in German on ${view} (${size}, ${theme})`, async ({ page }) => {
 				await page.setViewportSize(viewport);
-				await page.addInitScript((th) => { localStorage.setItem('theme', th); localStorage.setItem('locale', 'de'); }, theme);
-				await page.route(`**/api/v1/${view}`, (route) => route.fulfill({ json: { items } }));
+				await page.addInitScript(([th, path, body]) => {
+					localStorage.setItem('theme', th);
+					localStorage.setItem('locale', 'de');
+					(globalThis as any).__mockOverrides = { [`GET /api/v1/${path}`]: { status: 200, body: JSON.parse(body) } };
+				}, [theme, view, JSON.stringify({ items })]);
 				await page.goto(`/${view}`);
 				const main = page.locator('main');
 				await expect(main).toContainText('Cluster orders ist komplett ausgefallen');
