@@ -238,7 +238,7 @@ test.describe('states, choices and events in plain words', () => {
 		test(`events ${theme}`, async ({ page }) => {
 			await open(page, '/events', 'desktop', theme);
 			await shot(page, `f2-events-${theme}`);
-			await expect(page.locator('main')).toContainText('turned automatic recovery of Mock Galera on');
+			await expect(page.locator('main')).toContainText('hat die automatische Wiederherstellung von Mock Galera eingeschaltet');
 			await expect(page.locator('main')).not.toContainText('autoRecover');
 		});
 	}

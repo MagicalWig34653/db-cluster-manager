@@ -108,6 +108,7 @@ func TestMembershipProvisionAddAndRemove(t *testing.T) {
 	if err != nil || !result.Complete {
 		t.Fatalf("add: %+v %v", result, err)
 	}
+	assertPlainTexts(t, l, &recordedNotes{})
 	waitFor(t, "candidate data key", func() bool { _, _, err := ring.Current(); return err == nil })
 	voters, _ := l.node.Members()
 	if len(voters) != 4 {

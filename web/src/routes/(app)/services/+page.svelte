@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { managerText } from '../../../lib/manager-text';
 	import { updateStateLabel } from '../../../lib/names';
 	import StateView from '../../../lib/components/app/StateView.svelte';
 
@@ -184,7 +185,7 @@
 							<Table.Cell>
          {@const health = serviceHealth(s.health, healthNow)}
          <Status kind="service" value={health} />
-         {#if s.health}<p class="text-xs">{s.health.running}/{s.health.desired}{s.health.updateState ? ` · ${t(updateStateLabel(s.health.updateState))}` : ''}</p><Freshness at={s.health.observedAt} />{#each s.health.reasons ?? [] as reason}<p class="text-xs text-muted-foreground">{reason}</p>{/each}{/if}
+         {#if s.health}<p class="text-xs">{s.health.running}/{s.health.desired}{s.health.updateState ? ` · ${t(updateStateLabel(s.health.updateState))}` : ''}</p><Freshness at={s.health.observedAt} />{#each s.health.reasons ?? [] as reason}<p class="text-xs text-muted-foreground">{managerText(reason, t)}</p>{/each}{/if}
         </Table.Cell><Table.Cell><Freshness plain at={s.createdAt} /></Table.Cell>
 							<Table.Cell>
 								{#if s.type === 'galera'}<a class="text-sm underline" href={'/clusters/' + encodeURIComponent(s.id)}>{t('svcOpenCluster')}</a>{/if}

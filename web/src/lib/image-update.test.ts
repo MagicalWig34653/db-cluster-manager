@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createClient } from './api';
 import { imageUpdateMock } from './mock-image-update';
-import { policySummary, planActions } from './image-update';
+import { kindName, policySummary, planActions, routeName, runnerName, sourceName } from './image-update';
+import { translate, type MessageKey, type Params } from './i18n';
 
 const client = createClient(async (url, init) => imageUpdateMock(init?.method ?? 'GET', String(url).replace(/^.*(?=\/api\/)/, ''), init?.body ? JSON.parse(String(init.body)) : undefined) ?? new Response('', { status: 404 }));
 
@@ -11,10 +12,19 @@ describe('image updates', () => {
 		expect(services.map((s) => s.service.id)).toContain('svc-mock-1');
 		expect(services.find((s) => s.service.foreign)?.scope).toBe('opt-in');
 	});
-	it('summarises a policy and treats a missing one as manual', () => {
-		expect(policySummary(undefined)).toBe('manual');
-		expect(policySummary({ mode: 'auto', track: 'patch', windows: [{ days: ['sun'], start: '03:00', durationMinutes: 60 }] })).toBe('auto · patch · sun 03:00 +60 min');
-		expect(policySummary({ mode: 'notify', track: 'digest' })).toBe('notify · digest');
+	it('says a policy in everyday words and treats a missing one as manual', () => {
+		const de = (k: MessageKey, p?: Params) => translate('de', k, p);
+		expect(policySummary(undefined, de)).toBe('Nur von Hand');
+		expect(policySummary({ mode: 'auto', track: 'patch', windows: [{ days: ['sun'], start: '03:00', durationMinutes: 60 }] }, de)).toBe('Automatisch · Fehlerbehebungen · So 03:00 Uhr, 60 Min.');
+		expect(policySummary({ mode: 'notify', track: 'digest' }, de)).toBe('Nur melden · neu gebaute Fassungen derselben Version');
+		expect(policySummary({ mode: 'auto', track: 'brand_new', windows: [{ start: '01:00', durationMinutes: 30, zone: 'UTC' }] }, de)).toBe('Automatisch · täglich 01:00 Uhr, 30 Min. (UTC)');
+	});
+	it('names every kind, source, route and runner without the raw value', () => {
+		for (const locale of ['de', 'en'] as const) {
+			const say = (k: MessageKey) => translate(locale, k);
+			for (const [name, values] of [[kindName, ['digest', 'patch', 'minor', 'major', 'built', 'rollback', 'x_y']], [sourceName, ['registry', 'imagebuild', 'rollback', 'x_y']], [routeName, ['service-update', 'planner', 'report-only', 'x_y']], [runnerName, ['container', 'swarm', 'x_y']]] as const)
+				for (const v of values) expect(say(name(v))).not.toMatch(/_|-only|-update|imagebuild|digest/);
+		}
 	});
 	it('offers only the actions the plan state and route allow', () => {
 		expect(planActions({ state: 'proposed', route: 'service-update' })).toEqual(['approve', 'decline']);

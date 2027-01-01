@@ -53,7 +53,7 @@
 				<Table.Row>
 					<Table.Cell><div class="font-medium">{s.name}</div>
 						<div class="text-xs text-muted-foreground">{s.transport === 'ssh-plan' ? t('hostBackupsExternal') : t(`hostBackupsRuntime_${s.runtime ?? 'none'}`)}</div>
-						{#if s.runtimeNote}<div class="text-xs text-amber-700 dark:text-amber-400">{s.runtimeNote}</div>{/if}</Table.Cell>
+						{#if s.runtimeNote}<div class="text-xs text-amber-700 dark:text-amber-400">{t('hbNoAgentNext')}</div>{/if}</Table.Cell>
 					<Table.Cell class="font-mono text-xs">{s.paths.join(', ')}</Table.Cell>
 					<Table.Cell><div>{s.backend}</div><div class="font-mono text-xs text-muted-foreground">{repo(s.repository)}</div></Table.Cell>
 					<Table.Cell class="text-xs">{s.schedule ? scheduleText(s.schedule, t) : t('hostBackupsManual')}</Table.Cell>

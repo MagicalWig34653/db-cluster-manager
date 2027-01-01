@@ -31,9 +31,37 @@ const rules: [RegExp, MessageKey][] = [
 	[/^(?<actor>\S+) removed the NUT server (?<host>\S+)$/, 'mtUpsRemoved'],
 	// internal/manager/health.go
 	[/^node (?<node>\S+) of cluster (?<cluster>.+) reports zero_cluster_uuid_primary: /, 'mtNodeZeroUuid'],
+	[/^node (?<node>\S+) of cluster (?<cluster>.+) reports a damaged cluster state;/, 'mtNodeZeroUuid'],
 	[/^node (?<node>\S+) of cluster (?<cluster>.+) is healthy again$/, 'mtNodeBack'],
-	[/^cluster (?<cluster>.+) has no Primary component \(full outage\);/, 'mtClusterDown'],
-	[/^cluster (?<cluster>.+) has a Primary component again$/, 'mtClusterBack'],
+	[/^cluster (?<cluster>.+) has no (?:Primary component|working majority) \(full outage\);/, 'mtClusterDown'],
+	[/^cluster (?<cluster>.+) has a (?:Primary component|working majority) again$/, 'mtClusterBack'],
+	// internal/manager/servicehealth.go, service/*.go, servicetypes.go. The
+	// older wordings stay: stored events are a record.
+	[/^service (?<name>.+) is healthy again$/, 'mtSvcBack'],
+	[/^update of service (?<name>.+) did not succeed \(operation /, 'mtSvcUpdateFailed'],
+	[/^the last update failed and is paused$|^Swarm update state paused$/, 'mtSvcUpdatePaused'],
+	[/^the last update failed and the previous version is being restored$|^Swarm update state rollback_started$/, 'mtSvcRollingBack'],
+	[/^the last update failed and restoring the previous version is paused$|^Swarm update state rollback_paused$/, 'mtSvcRollbackPaused'],
+	[/^the last update failed and the previous version was restored$|^Swarm update state rollback_completed$/, 'mtSvcRolledBack'],
+	[/^the service has not been checked yet$|^(?:not observed yet|no observation of the service)$/, 'mtSvcUnchecked'],
+	[/^the last check is out of date$|^observation is stale$/, 'mtSvcStale'],
+	[/^the servers reported no status of the service$|^the Swarm reported no task status$/, 'mtSvcNoStatus'],
+	[/^the service was not found on the servers$|^no owned Swarm service found$/, 'mtSvcMissing'],
+	[/^the service cannot be checked right now$|^not observable: /, 'mtSvcUnreadable'],
+	[/^(?:only the instances are counted here;|task view only;)/, 'mtSvcDatabase'],
+	// internal/manager/zerouuid.go
+	[/^(?<actor>\S+) turned automatic recovery of (?<name>.+) on$/, 'mtAutoRecoveryOn'],
+	[/^(?<actor>\S+) turned automatic recovery of (?<name>.+) off$/, 'mtAutoRecoveryOff'],
+	// internal/manager/membership.go
+	[/^(?<actor>\S+) added manager (?<id>\S+) to the manager group$|^(?<actor2>\S+) completed membership change for (?<id2>\S+) \(remove=false\)$/, 'mtManagerAdded'],
+	[/^(?<actor>\S+) removed manager (?<id>\S+) from the manager group$|^(?<actor2>\S+) completed membership change for (?<id2>\S+) \(remove=true\)$/, 'mtManagerRemoved'],
+	// internal/imageupdate/service.go
+	[/^the image is pinned by digest only;/, 'mtImagePinned'],
+	[/^baseline digest recorded$/, 'mtImageBaseline'],
+	[/^up to date$|^No newer image found\.$/, 'mtImageCurrent'],
+	[/^an earlier plan for this image was declined/, 'mtImageDeclined'],
+	[/^the running image changed since the plan was made$/, 'mtImageChanged'],
+	[/^interrupted by a manager restart or failover:/, 'mtImageInterrupted'],
 	// internal/manager/host_sources.go
 	[/^host backup source (?<source>.+) failed$/, 'mtHostSourceFailed'],
 	[/^host backup source (?<source>.+) did not start$/, 'mtHostSourceNotStarted'],
@@ -107,17 +135,17 @@ const rules: [RegExp, MessageKey][] = [
 // internal/galera/health.go, internal/manager/health.go: why a node is not
 // healthy. What the agent or the database says itself is kept as it is.
 const reasons: [RegExp, MessageKey][] = [
-	[/^cluster status non-Primary$/, 'mtWhyNonPrimary'],
-	[/^cluster status Disconnected$/, 'mtWhyDisconnected'],
-	[/^not connected$/, 'mtWhyNotConnected'],
-	[/^not ready$/, 'mtWhyNotReady'],
-	[/^cluster size 0$/, 'mtWhySizeZero'],
-	[/^local state (?<state>.+)$/, 'mtWhyLocalState'],
-	[/^flow control paused (?<value>\S+)$/, 'mtWhyFlow'],
-	[/^no status observed$/, 'mtWhyNoStatus'],
-	[/^(?:missing|unparsable|unexpected) wsrep_/, 'mtWhyBadStatus'],
-	[/^database unreachable: (?<detail>.+)$/s, 'mtWhyUnreachable'],
-	[/^no answer from agent: (?<detail>.+)$/s, 'mtWhyNoAgent']
+	[/^cluster status non-Primary$|^it does not belong to the majority of the cluster$/, 'mtWhyNonPrimary'],
+	[/^cluster status Disconnected$|^it is disconnected from the cluster$/, 'mtWhyDisconnected'],
+	[/^not connected$|^it has no connection to the cluster$/, 'mtWhyNotConnected'],
+	[/^not ready$|^it is not ready$/, 'mtWhyNotReady'],
+	[/^cluster size 0$|^it sees no cluster member$/, 'mtWhySizeZero'],
+	[/^local state .+$|^it is not fully synchronised$/, 'mtWhyLocalState'],
+	[/^flow control paused \S+$|^replication pauses at times$/, 'mtWhyFlow'],
+	[/^no status observed$|^no status has been read yet$/, 'mtWhyNoStatus'],
+	[/^(?:missing|unparsable|unexpected) wsrep_|^the database reports incomplete status values$/, 'mtWhyBadStatus'],
+	[/^database unreachable: |^the database cannot be reached$/, 'mtWhyUnreachable'],
+	[/^no answer from agent: |^the agent on the server does not answer$/, 'mtWhyNoAgent']
 ];
 const nodeStates: Record<string, MessageKey> = { unhealthy: 'mtNodeDown', degraded: 'mtNodeDegraded', unknown: 'mtNodeUnknown' };
 
@@ -140,14 +168,35 @@ const happened: Record<string, MessageKey> = {
 	'condition cleared': 'mtAlertCleared'
 };
 
+// Named groups cannot repeat inside one pattern: "actor2" stands for "actor".
+const named = (groups: Record<string, string | undefined> | undefined): Params =>
+	Object.fromEntries(Object.entries(groups ?? {}).flatMap(([k, v]) => (v === undefined ? [] : [[k.replace(/2$/, ''), v]])));
+
+const serviceStates: Record<string, MessageKey> = { unhealthy: 'mtSvcDown', degraded: 'mtSvcDegraded', unknown: 'mtSvcUnknown' };
+
+/** "1 of 2 instances run: <why>", the count of a service and what is wrong with it. */
+function serviceCount(text: string, t: Translate): string | undefined {
+	const count = /^(?<running>\d+) of (?<desired>\d+) (?:instances|tasks) run(?:: (?<why>.+))?$/.exec(text)?.groups;
+	if (!count) return;
+	const sentence = t('mtSvcCount', count);
+	return count.why === undefined ? sentence : `${sentence} ${managerText(count.why, t)}`;
+}
+
 export function managerText(text: string, t: Translate): string {
+	const service = /^service (?<name>.+?) became (?<state>unhealthy|degraded|unknown) \((?<running>\d+) of (?<desired>\d+) (?:instances|tasks) run\)(?:: (?<why>.+))?$/.exec(text)?.groups;
+	if (service) {
+		const sentence = `${t(serviceStates[service.state], service)} ${t('mtSvcCount', service)}`;
+		return service.why === undefined ? sentence : `${sentence} ${managerText(service.why, t)}`;
+	}
+	const counted = serviceCount(text, t);
+	if (counted) return counted;
 	const down = /^node (?<node>\S+) of cluster (?<cluster>.+?) became (?<state>unhealthy|degraded|unknown)(?:: (?<reason>.+))?$/s.exec(text)?.groups;
 	if (down) {
 		const sentence = t(nodeStates[down.state], down);
 		if (down.reason === undefined) return sentence;
 		for (const [pattern, key] of reasons) {
 			const match = pattern.exec(down.reason);
-			if (match) return `${sentence} ${t(key, match.groups)}`;
+			if (match) return `${sentence} ${t(key)}`;
 		}
 		return `${sentence} ${down.reason}`;
 	}
@@ -161,7 +210,7 @@ export function managerText(text: string, t: Translate): string {
 	if (again) return t(again.count === '1' ? 'mtUpsAfterOne' : 'mtUpsAfterMany', { text: managerText(again.text, t), count: again.count });
 	for (const [pattern, key] of rules) {
 		const match = pattern.exec(text);
-		if (match) return t(key, match.groups);
+		if (match) return t(key, named(match.groups));
 	}
 	return text;
 }

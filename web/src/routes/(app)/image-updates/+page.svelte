@@ -1,7 +1,8 @@
 <script lang="ts">
 	import ErrorNotice from '../../../lib/components/app/ErrorNotice.svelte';
 	import { api, asApiError, type ApiError, type ImageUpdateImage, type ImageUpdatePlan } from '../../../lib/api';
-	import { planActions, policySummary, type ImageUpdateAction } from '../../../lib/image-update';
+	import { managerText } from '../../../lib/manager-text';
+	import { kindName, planActions, policySummary, routeName, runnerName, sourceName, type ImageUpdateAction } from '../../../lib/image-update';
 	import { load } from '../../../lib/load.svelte';
 	import { locale, t } from '../../../lib/locale.svelte';
 	import { dateTime } from '../../../lib/format';
@@ -26,7 +27,7 @@
 		catch (e) { error = asApiError(e); }
 		finally { busy = ''; }
 	}
-	const check = (id: string) => run('check' + id, async () => { message = (await api.checkImageUpdate(id)).message ?? ''; });
+	const check = (id: string) => run('check' + id, async () => { const answer = (await api.checkImageUpdate(id)).message; message = answer ? managerText(answer, t) : ''; });
 	const act = (p: ImageUpdatePlan, what: ImageUpdateAction) =>
 		run(p.id + what, () => what === 'approve' ? api.approveImageUpdatePlan(p.id, p.digest) : what === 'apply' ? api.applyImageUpdatePlan(p.id) : what === 'decline' ? api.declineImageUpdatePlan(p.id) : api.rollbackImageUpdatePlan(p.id));
 	async function show(id: string) {
@@ -35,7 +36,12 @@
 		try { detail = await api.imageUpdatePlan(id); }
 		catch (e) { error = asApiError(e); }
 	}
-	const image = (i: ImageUpdateImage | undefined) => i?.tag ?? i?.digest?.slice(0, 19) ?? '—';
+	const image = (i: ImageUpdateImage | undefined) => i?.tag ?? (i?.digest ? t('iuNoTag') : '—');
+	// A sentence the UI does not know is technical text of the registry or the engine: say what failed instead.
+	const plain = (text: string, otherwise: 'iuCheckFailed' | 'iuUpdateFailed') => {
+		const out = managerText(text, t);
+		return out === text ? t(otherwise) : out;
+	};
 	const label: Record<ImageUpdateAction, 'iuApprove' | 'iuApply' | 'iuDecline' | 'iuRollback'> = { approve: 'iuApprove', apply: 'iuApply', decline: 'iuDecline', rollback: 'iuRollback' };
 </script>
 
@@ -60,8 +66,8 @@
 						<Table.Cell><div class="font-medium">{s.service.name}</div>
 							<div class="font-mono text-xs text-muted-foreground">{s.service.image ?? '—'}{#if s.database} · {t('iuDatabase')}{/if}</div>
 							{#if s.service.foreign}<div class="text-xs text-amber-700 dark:text-amber-400">{t('iuForeign')}</div>{/if}</Table.Cell>
-						<Table.Cell>{policySummary(s.policy)}</Table.Cell>
-						<Table.Cell>{dateTime(s.state?.lastCheckAt, locale.value) ?? '—'}{#if s.state?.lastError}<div class="text-xs text-destructive">{s.state.lastError}</div>{/if}</Table.Cell>
+						<Table.Cell>{policySummary(s.policy, t)}</Table.Cell>
+						<Table.Cell>{dateTime(s.state?.lastCheckAt, locale.value) ?? '—'}{#if s.state?.lastError}<div class="text-xs text-destructive">{plain(s.state.lastError, 'iuCheckFailed')}</div>{/if}</Table.Cell>
 						<Table.Cell>{#if !s.service.foreign}<Button size="sm" variant="outline" disabled={busy !== ''} onclick={() => check(s.service.id)}>{t('iuCheck')}</Button>{/if}</Table.Cell>
 					</Table.Row>
 				{/each}
@@ -87,11 +93,11 @@
 					<Table.Row>
 						<Table.Cell>{p.serviceName ?? p.serviceId}</Table.Cell>
 						<Table.Cell><div class="font-mono text-sm">{image(p.from)} → {image(p.to)}</div>
-							<div class="text-xs text-muted-foreground">{p.kind ?? '—'}{#if p.auto} · {t('iuAuto')}{/if}</div>
+							<div class="text-xs text-muted-foreground">{p.kind ? t(kindName(p.kind)) : '—'}{#if p.auto} · {t('iuAuto')}{/if}</div>
 							{#if p.kind === 'built'}<div class="text-xs text-amber-700 dark:text-amber-400">{t('iuBuilt')}</div>{/if}
 							{#if p.state === 'proposed' && p.route === 'planner'}<div class="text-xs text-amber-700 dark:text-amber-400">{t('iuPlannerOnly')}</div>{/if}
 							{#if p.state === 'proposed' && p.route === 'report-only'}<div class="text-xs text-amber-700 dark:text-amber-400">{t('iuReportOnly')}</div>{/if}</Table.Cell>
-						<Table.Cell>{t(`iuPlan_${p.state}`)}{#if p.error}<div class="text-xs text-destructive">{p.error}</div>{/if}</Table.Cell>
+						<Table.Cell>{t(`iuPlan_${p.state}`)}{#if p.error}<div class="text-xs text-destructive">{plain(p.error, 'iuUpdateFailed')}</div>{/if}</Table.Cell>
 						<Table.Cell>{dateTime(p.createdAt, locale.value) ?? '—'}</Table.Cell>
 						<Table.Cell class="space-x-2 whitespace-nowrap">
 							<Button size="sm" variant="ghost" aria-expanded={open === p.id} aria-controls="iu-detail-{p.id}" onclick={() => show(p.id)}>{t('iuDetails')}</Button>
@@ -104,13 +110,12 @@
 						<Table.Row id="iu-detail-{p.id}"><Table.Cell colspan={5}>
 							{#if detail?.id === p.id}
 								<dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-									<dt class="text-muted-foreground">{t('iuKind')}</dt><dd>{detail.kind ?? '—'}</dd>
-									<dt class="text-muted-foreground">{t('iuSource')}</dt><dd>{detail.source ?? '—'}</dd>
-									<dt class="text-muted-foreground">{t('iuRoute')}</dt><dd>{detail.route ?? '—'}</dd>
-									<dt class="text-muted-foreground">{t('iuDigest')}</dt><dd class="break-all font-mono text-xs">{detail.digest}</dd>
+									<dt class="text-muted-foreground">{t('iuKind')}</dt><dd>{detail.kind ? t(kindName(detail.kind)) : '—'}</dd>
+									<dt class="text-muted-foreground">{t('iuSource')}</dt><dd>{detail.source ? t(sourceName(detail.source)) : '—'}</dd>
+									<dt class="text-muted-foreground">{t('iuRoute')}</dt><dd>{detail.route ? t(routeName(detail.route)) : '—'}</dd>
 									<dt class="text-muted-foreground">{t('iuApprovedBy')}</dt><dd>{detail.approvedBy ?? '—'}</dd>
 									<dt class="text-muted-foreground">{t('iuOperation')}</dt><dd>{#if detail.operationId}<a class="underline" href="/operations">{detail.operationId}</a>{:else}—{/if}</dd>
-									<dt class="text-muted-foreground">{t('iuExecutedBy')}</dt><dd>{detail.executedBy ?? '—'}</dd>
+									<dt class="text-muted-foreground">{t('iuExecutedBy')}</dt><dd>{detail.executedBy ? t(runnerName(detail.executedBy)) : '—'}</dd>
 								</dl>
 							{:else}<Loading />{/if}
 						</Table.Cell></Table.Row>

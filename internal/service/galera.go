@@ -238,7 +238,7 @@ func (Galera) Health(in HealthInput) (Health, error) {
 	}
 	h := observationHealth(in.Observed)
 	if h.State == HealthHealthy {
-		h.Reasons = append(h.Reasons, "task view only; the wsrep cluster health is reported on the cluster")
+		h.Reasons = append(h.Reasons, "only the instances are counted here; the health of the database is shown on the cluster page")
 	}
 	return h, nil
 }
