@@ -4,7 +4,6 @@ package manager
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
 	"github.com/MagicalWig34653/db-cluster-manager/internal/authz"
@@ -47,7 +46,8 @@ func (b *Backups) RunArchives(ctx context.Context, actor authz.Subject) {
 		}
 		c, _, _ := Get[ClusterRecord](b.store(), CollClusters, rec.Cluster)
 		if _, err := b.startBinlogArchive(ctx, actor, rec.Cluster); err != nil {
-			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, fmt.Sprintf("scheduled binary log archive of %s not started: %v", c.Value.Name, err))
+			b.log("manager: scheduled binary log archive not started", "cluster", rec.Cluster, "err", err)
+			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, "scheduled change-log archive of "+b.clusterLabel(rec.Cluster)+" not started"+notStartedWhy(err))
 		}
 	}
 }

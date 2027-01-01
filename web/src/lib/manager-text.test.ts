@@ -177,6 +177,40 @@ describe('outages and failed host backups in German', () => {
 });
 
 // Card F9FA128A: what the manager writes today and what it stored before.
+const backupMessages = [
+	'scheduled backup of shop not started: the backup setup is incomplete',
+	'scheduled backup of clu-1 not started: manager: settings incomplete (installationId and volumeBase required): backup jobImage, backendSecret, dbCredentialSecret and recipientKey required',
+	'scheduled backup of shop not started: details are in the manager log',
+	'scheduled change-log archive of shop not started: the backup setup is incomplete',
+	'scheduled binary log archive of shop not started: manager: conflict: dial tcp: refused',
+	'3 scheduled backup(s) of shop missed',
+	'3 scheduled backup run(s) of clu-1 missed',
+	'scheduled backup of the manager data failed: details are in the manager log',
+	'scheduled backup of the manager metastore failed: backup: dial tcp: refused',
+	'copy of a backup of shop to dr verified',
+	'copy cp-1 of backup b1 of shop to target dr verified',
+	'copy of a backup of shop to dr failed: details are in the manager log',
+	'copy cp-1 of backup b1 of shop to target dr failed: stream does not match the manifest',
+	'copy of a backup of shop to dr was interrupted; start it again',
+	'copy cp-1 of backup b1 to target dr was interrupted',
+	'old backups of shop deleted: 2',
+	'retention deleted 2 backup set(s) of shop: [b1 b2]',
+	'the test instance for a backup of shop could not be removed: details are in the manager log',
+	'inspection s1 not torn down: swarm: dial tcp: refused',
+	'the test instance for a backup of shop expired and is being removed (operation op-1)',
+	'inspection s1 expired; teardown operation op-1',
+	'scheduled restore test of cluster shop passed',
+	'scheduled restore verification of backup b1 of cluster shop passed',
+	'scheduled restore test of cluster shop failed: the restored data failed the checks',
+	'scheduled restore verification of backup b1 of cluster shop failed: the restored instance failed the checks',
+	'scheduled restore test of cluster shop failed: it did not finish in time',
+	'scheduled restore verification of a backup of cluster shop failed: not started: manager: settings incomplete',
+	'scheduled restore verification of backup b1 of cluster shop failed: operation op-1 ended failed',
+	'scheduled restore test of cluster shop failed: details are in the manager log',
+	'restore test of a backup of cluster shop failed',
+	'restore verification of backup b1 in inspection s1 failed (level instance)',
+];
+
 const disturbances = [
 	'node n1 of cluster orders reports a damaged cluster state; keep all data and logs and do not restart or replace anything before the outage diagnosis',
 	'cluster orders has no working majority (full outage); run the outage diagnosis, recovery needs an approved plan',
@@ -210,6 +244,15 @@ const disturbances = [
 	'the last update failed and restoring the previous version is paused',
 	'only the instances are counted here; the health of the database is shown on the cluster page'
 ];
+
+describe('backup messages without configuration keys and raw errors', () => {
+	const raw = /jobImage|volumeBase|backendSecret|recipientKey|manager:|settings incomplete|dial tcp|manifest|metastore|\[b1|\bb1\b|cp-1|\bs1\b|Inspection|binary log|run\(s\)/;
+	it.each(backupMessages)('%s', (s) => {
+		expect(managerText(s, de)).not.toBe(s);
+		expect(managerText(s, de)).not.toMatch(raw);
+		expect(managerText(s, en)).not.toMatch(raw);
+	});
+});
 
 describe('disturbances without internal names and raw values', () => {
 	const raw = /wsrep|_|remove=|\(operation|Swarm|\bspec\b|\btasks?\b|instances run|local state|Joining|0\.42|dial tcp|deadline|became|unhealthy|degraded|Primary|Galera-Status|Galera state/i;
