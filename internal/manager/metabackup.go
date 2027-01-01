@@ -575,7 +575,8 @@ func (b *Backups) RunMetastoreBackup(ctx context.Context, actor authz.Subject) {
 	b.metaLast = b.now()
 	b.metaMu.Unlock()
 	if _, err := b.CreateMetastoreBackup(ctx, actor); err != nil && ctx.Err() == nil {
-		msg := "scheduled backup of the manager metastore failed: " + err.Error()
+		b.log("manager: scheduled metastore backup failed", "err", err)
+		msg := "scheduled backup of the manager data failed" + seeLog
 		b.Ops.Svc.recordEvent("", "", api.SeverityWarning, msg)
 		b.notify(ctx, notify.SeverityCritical, KindMetastoreBackupFailed, "manager/metastore", msg, nil)
 	}

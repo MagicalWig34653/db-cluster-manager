@@ -104,8 +104,11 @@ func (c *RoutingChecker) restoreVerified(ctx context.Context, session string) (b
 	if !report.Passed {
 		sev, word = api.SeverityWarning, "failed"
 	}
-	svc.recordEvent(ir.Value.Swarm, ir.Value.Cluster, sev, fmt.Sprintf("restore verification of backup %s in inspection %s %s (level %s)",
-		sess.BackupID, session, word, report.Level))
+	name := ir.Value.Cluster
+	if cl, ok, err := Get[ClusterRecord](c.Store, CollClusters, name); err == nil && ok && cl.Value.Name != "" {
+		name = cl.Value.Name
+	}
+	svc.recordEvent(ir.Value.Swarm, ir.Value.Cluster, sev, "restore test of a backup of cluster "+name+" "+word)
 	if !report.Passed {
 		return false, "verification failed", nil
 	}

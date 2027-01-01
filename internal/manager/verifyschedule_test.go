@@ -111,6 +111,7 @@ func TestScheduledVerificationFailureNotifies(t *testing.T) {
 	if n.ev[0].Severity != notify.SeverityCritical || n.ev[0].Details["backup"] != "b1" {
 		t.Fatalf("event %+v", n.ev[0])
 	}
+	wantNotice(t, n, "scheduled restore test of cluster "+clusterName(t, env)+" failed: the restored data failed the checks")
 }
 
 func TestScheduledVerificationOverdueIsAbortedAndNotified(t *testing.T) {

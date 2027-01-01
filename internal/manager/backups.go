@@ -947,7 +947,7 @@ func (b *Backups) RunSchedules(actor authz.Subject) {
 		}
 		c, _, _ := Get[ClusterRecord](b.store(), CollClusters, rec.Cluster)
 		if d.Missed > 0 {
-			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, fmt.Sprintf("%d scheduled backup run(s) of %s missed", d.Missed, rec.Cluster))
+			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, fmt.Sprintf("%d scheduled backup(s) of %s missed", d.Missed, b.clusterLabel(rec.Cluster)))
 		}
 		if !d.Run {
 			continue
@@ -957,7 +957,8 @@ func (b *Backups) RunSchedules(actor authz.Subject) {
 			method = dbbackup.MethodPhysical
 		}
 		if _, err := b.start(actor, rec.Cluster, "schedule", method, rec.Policy.Databases); err != nil {
-			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, fmt.Sprintf("scheduled backup of %s not started: %v", rec.Cluster, err))
+			b.log("manager: scheduled backup not started", "cluster", rec.Cluster, "err", err)
+			b.Ops.Svc.recordEvent(c.Value.Swarm, rec.Cluster, api.SeverityWarning, "scheduled backup of "+b.clusterLabel(rec.Cluster)+" not started"+notStartedWhy(err))
 		}
 	}
 }
@@ -1081,7 +1082,8 @@ func (b *Backups) TeardownExpired(actor authz.Subject) {
 		opID := newID("op")
 		td, err := b.teardownPlan(opID, ir, view, st)
 		if err != nil {
-			b.Ops.Svc.recordEvent(ir.Swarm, ir.Cluster, api.SeverityWarning, fmt.Sprintf("inspection %s not torn down: %v", ir.Session.ID, err))
+			b.log("manager: inspection not torn down", "session", ir.Session.ID, "err", err)
+			b.Ops.Svc.recordEvent(ir.Swarm, ir.Cluster, api.SeverityWarning, "the test instance for a backup of "+b.clusterLabel(ir.Cluster)+" could not be removed"+seeLog)
 			continue
 		}
 		rec := OperationRecord{ID: opID, Kind: td.Kind, Swarm: ir.Swarm, Cluster: ir.Cluster, RequestedBy: actor.ID, RequestedAt: now, Definition: td}
@@ -1097,7 +1099,7 @@ func (b *Backups) TeardownExpired(actor authz.Subject) {
 		if _, err := b.store().Txn(opDoc, irDoc); err != nil {
 			continue
 		}
-		b.Ops.Svc.recordEvent(ir.Swarm, ir.Cluster, api.SeverityInfo, fmt.Sprintf("inspection %s expired; teardown operation %s", ir.Session.ID, opID))
+		b.Ops.Svc.recordEvent(ir.Swarm, ir.Cluster, api.SeverityInfo, fmt.Sprintf("the test instance for a backup of %s expired and is being removed (operation %s)", b.clusterLabel(ir.Cluster), opID))
 		b.Ops.start(l, td, nil)
 	}
 }

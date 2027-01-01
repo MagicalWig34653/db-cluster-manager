@@ -169,7 +169,8 @@ func (b *Backups) retainCluster(ctx context.Context, clusterID string, pol backu
 	if len(removed) > 0 {
 		c, _, _ := Get[ClusterRecord](b.store(), CollClusters, clusterID)
 		b.Ops.Svc.recordEvent(c.Value.Swarm, clusterID, api.SeverityInfo,
-			fmt.Sprintf("retention deleted %d backup set(s) of %s: %v", len(removed), c.Value.Name, removed))
+			fmt.Sprintf("old backups of %s deleted: %d", c.Value.Name, len(removed)))
+		b.log("manager: retention deleted backups", "cluster", clusterID, "backups", removed)
 	}
 	return err
 }

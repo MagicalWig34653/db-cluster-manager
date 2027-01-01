@@ -237,10 +237,11 @@ func (b *Backups) runCopy(ctx context.Context, rec BackupCopyRecord, c ClusterRe
 		return
 	}
 	if rec.Status == CopySucceeded {
-		b.Ops.Svc.recordEvent(c.Swarm, c.ID, api.SeverityInfo, fmt.Sprintf("copy %s of backup %s of %s to target %s verified", rec.ID, rec.Backup, c.Name, rec.Target))
+		b.Ops.Svc.recordEvent(c.Swarm, c.ID, api.SeverityInfo, fmt.Sprintf("copy of a backup of %s to %s verified", c.Name, rec.Target))
 		return
 	}
-	msg := fmt.Sprintf("copy %s of backup %s of %s to target %s failed: %s", rec.ID, rec.Backup, c.Name, rec.Target, rec.Error)
+	b.log("manager: backup copy failed", "copy", rec.ID, "backup", rec.Backup, "err", rec.Error)
+	msg := fmt.Sprintf("copy of a backup of %s to %s failed", c.Name, rec.Target) + seeLog
 	b.Ops.Svc.recordEvent(c.Swarm, c.ID, api.SeverityWarning, msg)
 	b.notify(ctx, notify.SeverityWarning, KindBackupCopyFailed, "swarm/"+c.Swarm+"/cluster/"+c.ID, msg,
 		map[string]string{"swarm": c.Swarm, "cluster": c.ID, "backup": rec.Backup, "target": rec.Target, "copy": rec.ID})
@@ -269,7 +270,7 @@ func (b *Backups) failInterruptedCopies(ctx context.Context) {
 		if _, err := Put(b.store(), CollBackupCopies, v.ID, v, IfVersion(r.Version)); err != nil {
 			continue
 		}
-		msg := fmt.Sprintf("copy %s of backup %s to target %s was interrupted", v.ID, v.Backup, v.Target)
+		msg := fmt.Sprintf("copy of a backup of %s to %s was interrupted; start it again", b.clusterLabel(v.Cluster), v.Target)
 		b.Ops.Svc.recordEvent(v.Swarm, v.Cluster, api.SeverityWarning, msg)
 		b.notify(ctx, notify.SeverityWarning, KindBackupCopyFailed, "swarm/"+v.Swarm+"/cluster/"+v.Cluster, msg,
 			map[string]string{"swarm": v.Swarm, "cluster": v.Cluster, "backup": v.Backup, "target": v.Target, "copy": v.ID})
