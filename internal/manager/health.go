@@ -307,12 +307,12 @@ func (h HealthCollector) report(ctx context.Context, l *Leadership, c ClusterRec
 		msg := fmt.Sprintf("node %s of cluster %s became %s", t.slot, c.Name, t.state)
 		if t.reasonCode == galera.ReasonZeroUUIDPrimary {
 			sev, nsev, kind = api.SeverityCritical, notify.SeverityCritical, KindZeroUUIDPrimary
-			msg = fmt.Sprintf("node %s of cluster %s reports %s: %s", t.slot, c.Name, t.reasonCode, t.reason)
+			msg = fmt.Sprintf("node %s of cluster %s reports a damaged cluster state; keep all data and logs and do not restart or replace anything before the outage diagnosis", t.slot, c.Name)
 		} else if t.recovered {
 			sev, nsev, kind = api.SeverityInfo, notify.SeverityInfo, KindNodeRecovered
 			msg = fmt.Sprintf("node %s of cluster %s is healthy again", t.slot, c.Name)
-		} else if t.reason != "" {
-			msg += ": " + t.reason
+		} else if why := plainNodeReason(t.reason); why != "" {
+			msg += ": " + why
 		}
 		l.svc.recordEvent(c.Swarm, c.ID, sev, msg)
 		if h.Notify == nil {
@@ -325,6 +325,35 @@ func (h HealthCollector) report(ctx context.Context, l *Leadership, c ClusterRec
 	h.reportCluster(ctx, l, c, cc)
 }
 
+// nodeReasons translates the raw reasons of the health checks (database
+// status names, Go error texts) into what an event says. The raw values stay
+// in the cluster's health view and the outage diagnosis.
+var nodeReasons = []struct{ prefix, text string }{
+	{"missing ", "the database reports incomplete status values"},
+	{"unparsable ", "the database reports incomplete status values"},
+	{"unexpected ", "the database reports incomplete status values"},
+	{"cluster status non-Primary", "it does not belong to the majority of the cluster"},
+	{"cluster status Disconnected", "it is disconnected from the cluster"},
+	{"not connected", "it has no connection to the cluster"},
+	{"not ready", "it is not ready"},
+	{"cluster size 0", "it sees no cluster member"},
+	{"local state ", "it is not fully synchronised"},
+	{"flow control paused", "replication pauses at times"},
+	{"no status observed", "no status has been read yet"},
+	{"database unreachable", "the database cannot be reached"},
+	{"no answer from agent", "the agent on the server does not answer"},
+}
+
+// plainNodeReason is empty for a reason it does not know.
+func plainNodeReason(reason string) string {
+	for _, r := range nodeReasons {
+		if strings.HasPrefix(reason, r.prefix) {
+			return r.text
+		}
+	}
+	return ""
+}
+
 // reportCluster records and notifies the start or end of a full-cluster
 // outage. It suggests the diagnosis; it never plans a recovery.
 func (h HealthCollector) reportCluster(ctx context.Context, l *Leadership, c ClusterRecord, cc clusterOutageChange) {
@@ -334,10 +363,10 @@ func (h HealthCollector) reportCluster(ctx context.Context, l *Leadership, c Clu
 	switch cc {
 	case outageStarted:
 		sev, nsev, kind = api.SeverityCritical, notify.SeverityCritical, KindClusterOutage
-		msg = fmt.Sprintf("cluster %s has no Primary component (full outage); run the outage diagnosis, recovery needs an approved plan", c.Name)
+		msg = fmt.Sprintf("cluster %s has no working majority (full outage); run the outage diagnosis, recovery needs an approved plan", c.Name)
 	case outageEnded:
 		sev, nsev, kind = api.SeverityInfo, notify.SeverityInfo, KindClusterOutageEnded
-		msg = fmt.Sprintf("cluster %s has a Primary component again", c.Name)
+		msg = fmt.Sprintf("cluster %s has a working majority again", c.Name)
 	default:
 		return
 	}

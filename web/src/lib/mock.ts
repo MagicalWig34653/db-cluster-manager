@@ -186,11 +186,11 @@ const previousServiceSpecs = new Map<string, Record<string, unknown>>();
 const pendingServiceUpdates = new Map<string, { service: Record<string, unknown>; spec: Record<string, unknown> }>();
 const services: Record<string, unknown>[] = [
 	{ id: 'mock-svc-1', swarm: 'mock-swarm-a', name: 'shop-web', type: 'container', spec: { image: 'nginx:1.27', replicas: 2, placement: {}, resources: { limits: {}, reservations: {} } }, createdBy: 'mock-admin', createdAt: ago(2000), rollbackable: true, health: { state: 'healthy', running: 2, desired: 2, observedAt: ago(0), reasons: [] } },
-	{ id: 'mock-svc-2', swarm: 'mock-swarm-a', name: 'shop-db-files', type: 'container', spec: { image: 'registry.example.invalid/team/files:2.4', replicas: 1, volumes: [{ name: 'data', target: '/srv/files' }], placement: { hostId: 'mock-host-2' }, resources: { limits: {}, reservations: {} } }, createdBy: 'mock-admin', createdAt: ago(900), health: { state: 'degraded', running: 1, desired: 1, observedAt: ago(0), updateState: 'rollback_completed', reasons: ['Mock: update rolled back'] } }
+	{ id: 'mock-svc-2', swarm: 'mock-swarm-a', name: 'shop-db-files', type: 'container', spec: { image: 'registry.example.invalid/team/files:2.4', replicas: 1, volumes: [{ name: 'data', target: '/srv/files' }], placement: { hostId: 'mock-host-2' }, resources: { limits: {}, reservations: {} } }, createdBy: 'mock-admin', createdAt: ago(900), health: { state: 'degraded', running: 1, desired: 1, observedAt: ago(0), updateState: 'rollback_completed', reasons: ['the last update failed and the previous version was restored'] } }
 ];
 services.push(
- { id: 'mock-galera', swarm: 'mock-swarm-a', name: 'Mock Galera', type: 'galera', spec: { image: 'mariadb:11.4', size: 3 }, health: { state: 'unavailable', running: 1, desired: 3, observedAt: ago(0), reasons: ['Mock: wsrep quorum unavailable'] } },
- { id: 'mock-svc-stale', swarm: 'mock-swarm-a', name: 'mock-stale-sftp', type: 'sftp', spec: { image: 'example.invalid/sftp:1', placement: { hostId: 'mock-host-2' } }, health: { state: 'unknown', running: 0, desired: 1, observedAt: ago(300), reasons: ['Mock: observation stale'] } }
+ { id: 'mock-galera', swarm: 'mock-swarm-a', name: 'Mock Galera', type: 'galera', spec: { image: 'mariadb:11.4', size: 3 }, health: { state: 'unavailable', running: 1, desired: 3, observedAt: ago(0), reasons: ['only the instances are counted here; the health of the database is shown on the cluster page'] } },
+ { id: 'mock-svc-stale', swarm: 'mock-swarm-a', name: 'mock-stale-sftp', type: 'sftp', spec: { image: 'example.invalid/sftp:1', placement: { hostId: 'mock-host-2' } }, health: { state: 'unknown', running: 0, desired: 1, observedAt: ago(300), reasons: ['the last check is out of date'] } }
 );
 previousServiceSpecs.set('mock-svc-1', { ...(services[0].spec as Record<string, unknown>), image: 'nginx:1.26' });
 const registries: Record<string, unknown>[] = [

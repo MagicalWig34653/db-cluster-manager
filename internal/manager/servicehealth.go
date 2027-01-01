@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/agent"
@@ -51,13 +52,13 @@ const (
 
 func apiServiceHealth(o *ServiceObservation, now time.Time) *api.ServiceHealth {
 	if o == nil {
-		return &api.ServiceHealth{State: string(service.HealthUnknown), Reasons: []string{"not observed yet"}}
+		return &api.ServiceHealth{State: string(service.HealthUnknown), Reasons: []string{"the service has not been checked yet"}}
 	}
 	h := &api.ServiceHealth{State: string(o.State), Reasons: o.Reasons, Running: o.Running, Desired: o.Desired,
 		UpdateState: o.UpdateState, ObservedAt: o.ObservedAt}
 	if now.Sub(o.ObservedAt) > ServiceHealthMaxAge {
 		h.State = string(service.HealthUnknown)
-		h.Reasons = append([]string{"observation is stale"}, h.Reasons...)
+		h.Reasons = append([]string{"the last check is out of date"}, h.Reasons...)
 	}
 	return h
 }
@@ -73,7 +74,7 @@ func ObservationFromSwarm(serviceID string, objs []agent.Object) (service.Observ
 			continue
 		}
 		if x.RunningTasks == nil {
-			return service.Observation{Reason: "the Swarm reported no task status"}, x.UpdateState
+			return service.Observation{Reason: "the servers reported no status of the service"}, x.UpdateState
 		}
 		o.Known = true
 		o.Desired += int(x.Replicas)
@@ -81,11 +82,17 @@ func ObservationFromSwarm(serviceID string, objs []agent.Object) (service.Observ
 		update = x.UpdateState
 	}
 	if !o.Known {
-		o.Reason = "no owned Swarm service found"
+		o.Reason = "the service was not found on the servers"
 	}
 	switch update {
-	case "paused", "rollback_started", "rollback_paused", "rollback_completed":
-		o.Reason = "Swarm update state " + update
+	case "paused":
+		o.Reason = "the last update failed and is paused"
+	case "rollback_started":
+		o.Reason = "the last update failed and the previous version is being restored"
+	case "rollback_paused":
+		o.Reason = "the last update failed and restoring the previous version is paused"
+	case "rollback_completed":
+		o.Reason = "the last update failed and the previous version was restored"
 	}
 	return o, update
 }
@@ -250,7 +257,7 @@ func (h ServiceHealthCollector) CollectOnce(ctx context.Context, l *Leadership) 
 			return nil
 		}
 		if err != nil {
-			obs = ServiceObservation{State: service.HealthUnknown, Reasons: []string{"not observable: " + err.Error()}, ObservedAt: l.svc.cfg.Now()}
+			obs = ServiceObservation{State: service.HealthUnknown, Reasons: []string{"the service cannot be checked right now"}, ObservedAt: l.svc.cfg.Now()}
 		}
 		var prev *ServiceObservation
 		var rec ServiceRecord
@@ -291,9 +298,16 @@ func (h ServiceHealthCollector) report(ctx context.Context, l *Leadership, r Ser
 		return
 	}
 	sev, nsev, kind := api.SeverityWarning, notify.SeverityWarning, KindServiceUnhealthy
-	msg := fmt.Sprintf("service %s became %s (%d of %d tasks run)", r.Name, next.State, next.Running, next.Desired)
+	msg := fmt.Sprintf("service %s became %s (%d of %d instances run)", r.Name, next.State, next.Running, next.Desired)
 	if len(next.Reasons) > 0 {
-		msg += ": " + next.Reasons[0]
+		// The count is already in the sentence.
+		why := next.Reasons[0]
+		if _, rest, found := strings.Cut(why, "instances run"); found {
+			why = strings.TrimPrefix(rest, ": ")
+		}
+		if why != "" {
+			msg += ": " + why
+		}
 	}
 	if is {
 		sev, nsev, kind = api.SeverityInfo, notify.SeverityInfo, KindServiceRecovered

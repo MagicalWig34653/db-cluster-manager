@@ -278,7 +278,7 @@ func TestServiceUpdateRollbackAndHealthGate(t *testing.T) {
 	// succeeding; once every task runs a resume finishes it.
 	waitFor(t, "health gate pause", func() bool {
 		v := opRecord(t, l, u.Operation.ID).View
-		return v != nil && v.Status == runner.StatusPaused && v.PausedStep == "03-check-health-web" && strings.Contains(v.Reason, "1 of 2 tasks run")
+		return v != nil && v.Status == runner.StatusPaused && v.PausedStep == "03-check-health-web" && strings.Contains(v.Reason, "1 of 2 instances run")
 	})
 	conn.set(tasks(id, 2, 2, "completed"))
 	if err := svcs.Ops.Resume(adminSubject, u.Operation.ID); err != nil {
@@ -345,7 +345,7 @@ func TestServiceHealthCollectorNotifiesTransitions(t *testing.T) {
 		t.Fatalf("%+v", h)
 	}
 	conn.set(tasks("svc-h", 2, 2, "rollback_completed"))
-	if h := collect(); h.State != "degraded" || !strings.Contains(strings.Join(h.Reasons, " "), "rollback_completed") {
+	if h := collect(); h.State != "degraded" || !strings.Contains(strings.Join(h.Reasons, " "), "previous version") {
 		t.Fatalf("rolled back update: %+v", h)
 	}
 	conn.set()
@@ -357,4 +357,5 @@ func TestServiceHealthCollectorNotifiesTransitions(t *testing.T) {
 	if len(events) != 1 || events[0].Kind != KindServiceUnhealthy || events[0].Details["service"] != "svc-h" {
 		t.Fatalf("events %+v", events)
 	}
+	assertPlainTexts(t, l, &recordedNotes{ev: events})
 }

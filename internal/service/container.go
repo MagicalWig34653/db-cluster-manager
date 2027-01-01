@@ -495,13 +495,13 @@ func (Container) Health(in HealthInput) (Health, error) {
 func observationHealth(o Observation) Health {
 	switch {
 	case !o.Known:
-		return Health{State: HealthUnknown, Reasons: []string{"no observation of the service"}}
+		return Health{State: HealthUnknown, Reasons: []string{"the service has not been checked yet"}}
 	case o.Desired > 0 && o.Running >= o.Desired:
 		return Health{State: HealthHealthy}
 	case o.Running > 0:
-		return Health{State: HealthDegraded, Reasons: []string{fmt.Sprintf("%d of %d tasks run", o.Running, o.Desired)}}
+		return Health{State: HealthDegraded, Reasons: []string{fmt.Sprintf("%d of %d instances run", o.Running, o.Desired)}}
 	}
-	r := fmt.Sprintf("0 of %d tasks run", o.Desired)
+	r := fmt.Sprintf("0 of %d instances run", o.Desired)
 	if o.Reason != "" {
 		r += ": " + o.Reason
 	}

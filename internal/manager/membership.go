@@ -253,9 +253,16 @@ func (m *MembershipService) ChangeMembership(ctx context.Context, actor authz.Su
 	if _, err := m.Svc.store.Txn(finish, metastore.DocOp{Collection: CollMembershipChanges, Key: "active", Delete: true, IfVersion: IfVersion(active.Version)}); err != nil {
 		return out, MapCommandError(err)
 	}
-	m.Svc.recordEvent("", "", api.SeverityWarning, fmt.Sprintf("%s completed membership change for %s (remove=%t)", actor.ID, id, in.Remove))
+	m.Svc.recordEvent("", "", api.SeverityWarning, fmt.Sprintf("%s %s", actor.ID, membershipChangeText(id, in.Remove)))
 	out.Complete = true
 	return out, nil
+}
+
+func membershipChangeText(id string, removed bool) string {
+	if removed {
+		return "removed manager " + id + " from the manager group"
+	}
+	return "added manager " + id + " to the manager group"
 }
 
 func (m *MembershipService) prepareAddition(cert PeerCertificateRecord, actor authz.Subject) error {

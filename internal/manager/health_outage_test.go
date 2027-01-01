@@ -25,7 +25,9 @@ func TestHealthCollectorReportsFullOutage(t *testing.T) {
 	var mu sync.Mutex
 	kinds := map[string]int{}
 	var outage notify.Event
-	hc := HealthCollector{Notify: func(_ context.Context, e notify.Event) bool {
+	notes := &recordedNotes{}
+	hc := HealthCollector{Notify: func(ctx context.Context, e notify.Event) bool {
+		notes.add(ctx, e)
 		mu.Lock()
 		defer mu.Unlock()
 		kinds[e.Kind]++
@@ -51,7 +53,7 @@ func TestHealthCollectorReportsFullOutage(t *testing.T) {
 		recs, _ := List[EventRecord](s.Store(), CollEvents)
 		var out []string
 		for _, r := range recs {
-			if strings.Contains(r.Value.Message, "Primary component") {
+			if strings.Contains(r.Value.Message, "working majority") {
 				out = append(out, string(r.Value.Severity)+": "+r.Value.Message)
 			}
 		}
@@ -62,7 +64,7 @@ func TestHealthCollectorReportsFullOutage(t *testing.T) {
 	collect()
 	collect() // still down: no repetition
 	ev := clusterEvents()
-	if len(ev) != 1 || !strings.HasPrefix(ev[0], "critical: cluster shop has no Primary component") {
+	if len(ev) != 1 || !strings.HasPrefix(ev[0], "critical: cluster shop has no working majority") {
 		t.Fatalf("events %v", ev)
 	}
 	mu.Lock()
@@ -76,9 +78,10 @@ func TestHealthCollectorReportsFullOutage(t *testing.T) {
 	}
 	setDown(false)
 	collect()
-	if ev := clusterEvents(); len(ev) != 2 || !strings.HasPrefix(ev[1], "info: cluster shop has a Primary component again") {
+	if ev := clusterEvents(); len(ev) != 2 || !strings.HasPrefix(ev[1], "info: cluster shop has a working majority again") {
 		t.Fatalf("events %v", ev)
 	}
+	assertPlainTexts(t, s, notes)
 	mu.Lock()
 	defer mu.Unlock()
 	if kinds[KindClusterOutageEnded] != 1 {

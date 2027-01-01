@@ -175,3 +175,49 @@ describe('outages and failed host backups in German', () => {
 		expect(managerText('node n1 of cluster orders became unhealthy: not ready', de)).toBe('Knoten n1 des Clusters orders ist ausgefallen. Der Knoten ist nicht bereit.');
 	});
 });
+
+// Card F9FA128A: what the manager writes today and what it stored before.
+const disturbances = [
+	'node n1 of cluster orders reports a damaged cluster state; keep all data and logs and do not restart or replace anything before the outage diagnosis',
+	'cluster orders has no working majority (full outage); run the outage diagnosis, recovery needs an approved plan',
+	'cluster orders has a working majority again',
+	...[
+		'the database reports incomplete status values', 'it does not belong to the majority of the cluster', 'it is disconnected from the cluster',
+		'it has no connection to the cluster', 'it is not ready', 'it sees no cluster member', 'it is not fully synchronised',
+		'replication pauses at times', 'no status has been read yet', 'the database cannot be reached', 'the agent on the server does not answer',
+		'missing wsrep_cluster_status', 'local state Joining', 'flow control paused 0.42', 'database unreachable: dial tcp: refused',
+		'no answer from agent: context deadline exceeded'
+	].map((r) => `node n1 of cluster orders became unhealthy: ${r}`),
+	'service shop became degraded (1 of 2 instances run)',
+	'service shop became unhealthy (0 of 2 instances run): the last update failed and the previous version was restored',
+	'service shop became unknown (0 of 0 instances run): the service was not found on the servers',
+	'service shop became degraded (1 of 1 tasks run): Swarm update state rollback_completed',
+	'service shop is healthy again',
+	'update of service shop did not succeed (operation op-7); the stored spec is unchanged, Swarm may have rolled back or paused the update; check the service health and use the rollback plan if needed',
+	'admin turned automatic recovery of orders on',
+	'admin turned automatic recovery of orders off',
+	'admin added manager m4 to the manager group',
+	'admin removed manager m4 from the manager group',
+	'admin completed membership change for m4 (remove=true)',
+	'admin completed membership change for m4 (remove=false)',
+	'1 of 2 instances run',
+	'0 of 2 instances run: the last update failed and is paused',
+	'the service has not been checked yet',
+	'the last check is out of date',
+	'the servers reported no status of the service',
+	'the service cannot be checked right now',
+	'the last update failed and the previous version is being restored',
+	'the last update failed and restoring the previous version is paused',
+	'only the instances are counted here; the health of the database is shown on the cluster page'
+];
+
+describe('disturbances without internal names and raw values', () => {
+	const raw = /wsrep|_|remove=|\(operation|Swarm|\bspec\b|\btasks?\b|instances run|local state|Joining|0\.42|dial tcp|deadline|became|unhealthy|degraded|Primary|Galera-Status|Galera state/i;
+	it.each(disturbances)('%s', (s) => {
+		for (const t of [de, en]) {
+			const out = managerText(s, t);
+			expect(out).not.toMatch(t === de ? raw : /wsrep|_|remove=|\btasks?\b|Joining|0\.42|dial tcp|deadline|Galera state/i);
+		}
+		expect(managerText(s, de)).not.toBe(s);
+	});
+});

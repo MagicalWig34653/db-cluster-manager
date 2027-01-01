@@ -183,7 +183,8 @@ func TestHealthCollectorZeroUUIDPrimaryIncident(t *testing.T) {
 	}, dbDown: map[string]bool{}}
 	s, _ := healthSetup(t, ha, nil)
 	var got []notify.Event
-	hc := HealthCollector{Notify: func(_ context.Context, e notify.Event) bool { got = append(got, e); return true }}
+	notes := &recordedNotes{}
+	hc := HealthCollector{Notify: func(ctx context.Context, e notify.Event) bool { got = append(got, e); return notes.add(ctx, e) }}
 	collect := func() {
 		t.Helper()
 		if err := hc.CollectOnce(context.Background(), s.Current()); err != nil {
@@ -209,7 +210,7 @@ func TestHealthCollectorZeroUUIDPrimaryIncident(t *testing.T) {
 	for _, e := range got {
 		if e.Kind == KindZeroUUIDPrimary {
 			incidents++
-			if e.Details["reason_code"] != galera.ReasonZeroUUIDPrimary || e.Severity != notify.SeverityCritical || !strings.Contains(e.Message, "do not bootstrap") {
+			if e.Details["reason_code"] != galera.ReasonZeroUUIDPrimary || e.Severity != notify.SeverityCritical || !strings.Contains(e.Message, "damaged cluster state") {
 				t.Fatalf("incident %+v", e)
 			}
 		}
@@ -220,6 +221,7 @@ func TestHealthCollectorZeroUUIDPrimaryIncident(t *testing.T) {
 	if incidents != 2 {
 		t.Fatalf("incident count %d, events %+v", incidents, got)
 	}
+	assertPlainTexts(t, s, notes)
 	if ops, err := List[OperationRecord](s.Store(), CollOperations); err != nil || len(ops) != 0 {
 		t.Fatalf("automatic operation: %+v, %v", ops, err)
 	}
@@ -332,6 +334,7 @@ func TestHealthCollectorReportsNodeOutage(t *testing.T) {
 	if len(got) != 2 || got[1].Kind != KindNodeRecovered {
 		t.Fatalf("notifications %+v", got)
 	}
+	assertPlainTexts(t, s, &recordedNotes{ev: got})
 }
 
 func TestHealthCollectorDatabaseDownAndQuorumLoss(t *testing.T) {

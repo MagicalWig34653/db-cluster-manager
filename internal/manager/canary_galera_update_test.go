@@ -41,7 +41,7 @@ func TestServiceHoldGate(t *testing.T) {
 
 	// The canary is still starting: wait, no failure.
 	conn.set(tasks("svc-x", 2, 3, ""))
-	if ok, why, err := check("op1"); ok || err != nil || !strings.Contains(why, "2 of 3 tasks run") {
+	if ok, why, err := check("op1"); ok || err != nil || !strings.Contains(why, "2 of 3 instances run") {
 		t.Fatalf("starting: %v %q %v", ok, why, err)
 	}
 	// Healthy, but not yet for the whole hold.
