@@ -8,7 +8,7 @@ Start of a new session: read the summary below; lab rules are in [TESTING](TESTI
 
 - Node, cluster, service and manager-membership events and notifications carry no status variables, reason codes, Swarm update states or raw error texts; the web UI shows them in German or English, also for events stored with the old wording.
 - The Image updates page names policy, kind, source, route and runner in everyday words, shows a general sentence for unknown technical errors and no longer shows the plan digest.
-- Limits: backup, archive and copy events were not reviewed and can still carry IDs and error texts; the manager still writes English sentences, so mail and webhook notifications are English.
+- Limits: messages about a user's own actions and the repair messages of the damaged-state recovery stay English in the German UI and carry IDs; vulnerability notifications were not reviewed; the manager writes English sentences, so mail and webhook notifications are English. Nothing of this ran against a real Swarm.
 
 ## Outage messages in German, logical backup marked, missing warnings named (2026-12-31; no Swarm, no VM run of the manager)
 
