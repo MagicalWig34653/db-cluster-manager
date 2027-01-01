@@ -4,6 +4,12 @@ Updated: 2026-12-31.
 
 Start of a new session: read the summary below; lab rules are in [TESTING](TESTING.md), decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
 
+## Disturbance messages and image updates in everyday words (2026-12-31; mock backend and CI, no Swarm)
+
+- Node, cluster, service and manager-membership events and notifications carry no status variables, reason codes, Swarm update states or raw error texts; the web UI shows them in German or English, also for events stored with the old wording.
+- The Image updates page names policy, kind, source, route and runner in everyday words, shows a general sentence for unknown technical errors and no longer shows the plan digest.
+- Limits: messages about a user's own actions and the repair messages of the damaged-state recovery stay English in the German UI and carry IDs; vulnerability notifications were not reviewed; the manager writes English sentences, so mail and webhook notifications are English. Nothing of this ran against a real Swarm.
+
 ## Outage messages in German, logical backup marked, missing warnings named (2026-12-31; no Swarm, no VM run of the manager)
 
 - Events and notifications about a failed, recovered or damaged node, a full cluster outage and its end, and a failed or not started host backup now read in German in the UI. The test message of a channel is written in the language of the UI that asks for it (`language` of `POST /settings/notifications/test`, English when omitted).
