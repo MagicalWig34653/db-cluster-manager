@@ -38,6 +38,11 @@ for (const theme of ['light', 'dark']) {
 				await page.screenshot({ path: `e2e-results/shots/disturbance-${view}-${size}-${theme}.png`, fullPage: true });
 			});
 		}
+		test(`host backup without an agent (${size}, ${theme})`, async ({ page }) => {
+			await open(page, '/host-backups');
+			await expect(page.locator('main')).toContainText('Prüfe den Agent dieses Servers');
+			await expect(page.locator('main')).not.toContainText(/capability/);
+		});
 		test(`image updates in plain words (${size}, ${theme})`, async ({ page }) => {
 			await open(page, '/image-updates');
 			const main = page.locator('main');

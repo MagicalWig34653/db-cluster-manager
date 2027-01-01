@@ -20,7 +20,7 @@ const plan = (id: string, serviceId: string, o: Record<string, unknown>) => ({
 
 const plans: Record<string, any> = {
 	'iup-mock-1': plan('iup-mock-1', 'svc-mock-1', {}),
-	'iup-mock-2': plan('iup-mock-2', 'svc-mock-2', { kind: 'minor', route: 'planner', database: true, to: { tag: '11.4.13' } }),
+	'iup-mock-2': plan('iup-mock-2', 'svc-mock-2', { kind: 'patch', route: 'planner', database: true, from: { tag: '11.4.12' }, to: { tag: '11.4.13' } }),
 	'iup-mock-3': plan('iup-mock-3', 'svc-mock-3', { kind: 'digest', route: 'report-only' }),
 	'iup-mock-4': plan('iup-mock-4', 'svc-mock-1', { kind: 'built', source: 'imagebuild', state: 'proposed', to: { tag: 'build-42' }, createdBy: 'admin', createdAt: ago(5) }),
 	'iup-mock-5': plan('iup-mock-5', 'svc-mock-1', { state: 'rolled_back', approvedBy: 'admin', operationId: 'op-mock-9', executedBy: 'container', error: 'health gate failed, Swarm rolled back', finishedAt: ago(1400), createdAt: ago(1500) })
