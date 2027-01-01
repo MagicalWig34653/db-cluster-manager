@@ -194,6 +194,7 @@ func TestRetentionKeepsVerifiedAndPinnedSets(t *testing.T) {
 	if got := ids(live); !slices.Equal(got, []string{"b1", "b2", "b4"}) || !slices.Equal(ids(deleted), []string{"b3"}) {
 		t.Fatalf("live %v deleted %v", got, ids(deleted))
 	}
+	wantEvent(t, env.svc, "old backups of "+clusterName(t, env)+" deleted: 1")
 }
 
 func TestRetentionReservationAndInspectionPinAreAtomic(t *testing.T) {

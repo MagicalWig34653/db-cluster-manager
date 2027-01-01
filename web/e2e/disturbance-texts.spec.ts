@@ -7,10 +7,11 @@ const sentences = [
 	'node n1 of cluster orders reports a damaged cluster state; keep all data and logs and do not restart or replace anything before the outage diagnosis',
 	'node n2 of cluster orders became unknown: the database reports incomplete status values',
 	'service shop-web became degraded (1 of 2 instances run): the last update failed and the previous version was restored',
-	'admin removed manager m4 from the manager group'
+	'admin removed manager m4 from the manager group',
+	'scheduled backup of orders not started: the backup setup is incomplete'
 ];
 const items = sentences.map((message, i) => ({
-	id: `sample-${i}`, time: new Date(Date.now() - (i + 1) * 4 * 60_000).toISOString(), cluster: i < 2 ? 'orders' : undefined,
+	id: `sample-${i}`, time: new Date(Date.now() - (i + 1) * 4 * 60_000).toISOString(), cluster: i < 2 || i === 4 ? 'orders' : undefined, swarm: i === 3 ? undefined : 'mock-swarm-a',
 	severity: i === 0 ? 'critical' : 'warning', message, read: false, acknowledged: false
 }));
 const raw = /wsrep|zero_cluster|rollback_|remove=|\btasks?\b|became|restore(d)? the previous|patch ·|sun 03:00|\bbuilt\b|report-only|imagebuild|Digest|\bSie\b|Ihre/;
@@ -34,6 +35,7 @@ for (const theme of ['light', 'dark']) {
 				const main = page.locator('main');
 				await expect(main).toContainText('meldet einen beschädigten Clusterzustand');
 				await expect(main).toContainText('Dienst shop-web ist nur eingeschränkt verfügbar. 1 von 2 Exemplaren laufen.');
+				await expect(main).toContainText('Geplantes Backup von orders nicht gestartet: Die Backup-Einrichtung ist unvollständig.');
 				await expect(main).not.toContainText(raw);
 				await page.screenshot({ path: `e2e-results/shots/disturbance-${view}-${size}-${theme}.png`, fullPage: true });
 			});
@@ -48,6 +50,7 @@ for (const theme of ['light', 'dark']) {
 			const main = page.locator('main');
 			await expect(main).toContainText('Automatisch · Fehlerbehebungen · So 03:00 Uhr, 60 Min.');
 			await expect(main).toContainText('Nur melden · neue Funktionsversionen');
+			await expect(main).toContainText(/\d · Datenbank/);
 			await expect(main).toContainText('Das Update ist nicht gelungen. Prüfe den Dienst.');
 			await expect(main).not.toContainText(raw);
 			await expect(main).not.toContainText(/registry unreachable|health gate/);

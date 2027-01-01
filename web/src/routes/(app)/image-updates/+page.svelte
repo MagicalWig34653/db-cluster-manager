@@ -64,7 +64,7 @@
 				{#each services.state.value as s (s.service.id)}
 					<Table.Row>
 						<Table.Cell><div class="font-medium">{s.service.name}</div>
-							<div class="font-mono text-xs text-muted-foreground">{s.service.image ?? '—'}{#if s.database} · {t('iuDatabase')}{/if}</div>
+							<div class="font-mono text-xs text-muted-foreground">{s.service.image ?? '—'}{#if s.database}{' · '}{t('iuDatabase')}{/if}</div>
 							{#if s.service.foreign}<div class="text-xs text-amber-700 dark:text-amber-400">{t('iuForeign')}</div>{/if}</Table.Cell>
 						<Table.Cell>{policySummary(s.policy, t)}</Table.Cell>
 						<Table.Cell>{dateTime(s.state?.lastCheckAt, locale.value) ?? '—'}{#if s.state?.lastError}<div class="text-xs text-destructive">{plain(s.state.lastError, 'iuCheckFailed')}</div>{/if}</Table.Cell>

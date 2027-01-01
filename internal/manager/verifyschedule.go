@@ -5,6 +5,7 @@ package manager
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/MagicalWig34653/db-cluster-manager/internal/api"
@@ -76,17 +77,27 @@ type VerifyRunRecord struct {
 	FinishedAt   time.Time `json:"finishedAt,omitzero"`
 }
 
+// verifyWhy turns the recorded reason of a failed run into a plain one.
+func verifyWhy(reason string) string {
+	switch {
+	case strings.HasPrefix(reason, "not started"):
+		return ": it could not be started"
+	case strings.HasPrefix(reason, "not finished"):
+		return ": it did not finish in time"
+	case strings.Contains(reason, "failed the checks"):
+		return ": the restored data failed the checks"
+	}
+	return seeLog
+}
+
 func (b *Backups) verifyEvent(ctx context.Context, run VerifyRunRecord, name string, passed bool, reason string) {
 	sev, nsev, kind := api.SeverityWarning, notify.SeverityCritical, KindRestoreVerifyFailed
-	// A run that never started has no backup yet (lab E14: the text showed an empty ID).
-	what := "a backup"
-	if run.Backup != "" {
-		what = "backup " + run.Backup
-	}
-	msg := fmt.Sprintf("scheduled restore verification of %s of cluster %s failed: %s", what, name, reason)
+	msg := "scheduled restore test of cluster " + name + " failed" + verifyWhy(reason)
 	if passed {
 		sev, nsev, kind = api.SeverityInfo, notify.SeverityInfo, KindRestoreVerifyPassed
-		msg = fmt.Sprintf("scheduled restore verification of %s of cluster %s passed", what, name)
+		msg = "scheduled restore test of cluster " + name + " passed"
+	} else {
+		b.log("manager: scheduled restore verification failed", "cluster", run.Cluster, "backup", run.Backup, "reason", reason)
 	}
 	b.Ops.Svc.recordEvent(run.Swarm, run.Cluster, sev, msg)
 	b.notify(ctx, nsev, kind, "swarm/"+run.Swarm+"/cluster/"+run.Cluster, msg,
