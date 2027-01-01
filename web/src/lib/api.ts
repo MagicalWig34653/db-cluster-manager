@@ -487,6 +487,41 @@ export interface Host {
 	agentReportError?: string;
 	/** Set while the host is in guided maintenance. */
 	maintenance?: HostMaintenance;
+	/** Whether the manager currently hears from the host; absent for a host that is not enrolled. */
+	reporting?: (typeof hostReportings)[number];
+	/** When the host was last heard. */
+	reportedAt?: string;
+	/** Latest load and container list; with reporting "silent" the last one received. */
+	report?: HostReport;
+}
+
+export const hostReportings = ['none', 'current', 'silent', 'outdated'] as const;
+
+/** Mirrors api.HostReport: a missing value means unknown, never zero. */
+export interface HostReport {
+	cpuRatio?: number;
+	cpus?: number;
+	memoryUsedBytes?: number;
+	memoryTotalBytes?: number;
+	diskUsedBytes?: number;
+	diskTotalBytes?: number;
+	uptimeSeconds?: number;
+	containers?: HostContainer[];
+	containersUnknown?: boolean;
+	containersDropped?: number;
+	servicePorts?: HostServicePort[];
+}
+export interface HostPort { published: number; protocol: string }
+export interface HostServicePort extends HostPort { service: string }
+export interface HostContainer {
+	name: string;
+	service?: string;
+	stack?: string;
+	image?: string;
+	state: string;
+	health?: string;
+	ports?: HostPort[];
+	networks?: string[];
 }
 
 export const agentRuntimes = ['native', 'container'] as const;
@@ -842,6 +877,17 @@ export interface OutageRecoveryStarted {
 
 const strArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr);
 
+const isHostPort = (v: unknown) => isObj(v) && typeof v.published === 'number' && isStr(v.protocol);
+const isHostContainer = (v: unknown) =>
+	isObj(v) && isStr(v.name) && isStr(v.state) && optStr(v.service) && optStr(v.stack) && optStr(v.image) && optStr(v.health) &&
+	(v.ports === undefined || (Array.isArray(v.ports) && v.ports.every(isHostPort))) &&
+	(v.networks === undefined || strArray(v.networks));
+const isHostReport = (v: unknown) =>
+	isObj(v) && optNum(v.cpuRatio) && optNum(v.cpus) && optNum(v.memoryUsedBytes) && optNum(v.memoryTotalBytes) &&
+	optNum(v.diskUsedBytes) && optNum(v.diskTotalBytes) && optNum(v.uptimeSeconds) &&
+	(v.containers === undefined || (Array.isArray(v.containers) && v.containers.every(isHostContainer))) &&
+	(v.servicePorts === undefined || (Array.isArray(v.servicePorts) && v.servicePorts.every((p) => isHostPort(p) && isObj(p) && isStr(p.service))));
+
 export const isHost: Guard<Host> = (v): v is Host =>
 	isObj(v) &&
 	isStr(v.swarm) &&
@@ -869,7 +915,10 @@ export const isHost: Guard<Host> = (v): v is Host =>
 			isStr(v.maintenance.by) &&
 			optStr(v.maintenance.reason) &&
 			strArray(v.maintenance.operations) &&
-			isBool(v.maintenance.ready)));
+			isBool(v.maintenance.ready))) &&
+	(v.reporting === undefined || oneOf(hostReportings)(v.reporting)) &&
+	optDate(v.reportedAt) &&
+	(v.report === undefined || isHostReport(v.report));
 
 export const isOperationRef = (v: unknown): v is { id: string; kind?: string } => isObj(v) && isStr(v.id) && optStr(v.kind);
 
@@ -2167,6 +2216,8 @@ export function createClient(fetchFn: FetchFn) {
 		// --- Command and monitoring endpoints (api/openapi.yaml). 404/503
 		// without a coarse code are shown as "API not available".
 		hosts: () => items(call('GET', '/hosts', listOf(isHost))),
+		// The server pages also need to know whether servers are only hidden.
+		hostList: () => call('GET', '/hosts', (v): v is { items: Host[]; withheld?: boolean } => listOf(isHost)(v) && ((v as { withheld?: unknown }).withheld === undefined || isBool((v as { withheld?: unknown }).withheld))),
 		upsList: () => call('GET', '/ups', isUPSList),
 		probeUPS: (input: UPSConnection & { id?: string }) => call('POST', '/ups/probe', isUPSProbe, input),
 		createUPS: (input: UPSServerInput) => call('POST', '/ups', isUPSServer, input),

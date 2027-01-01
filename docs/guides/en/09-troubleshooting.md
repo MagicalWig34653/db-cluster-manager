@@ -12,6 +12,7 @@ Entries marked "seen in lab" were observed in experiments E4-E6 (see `tests/p0/r
 | --- | --- | --- |
 | API answers `409 settings_incomplete` | Installation ID, volume base, agent image or backup settings missing in the manager `settings` | Complete the `manager.settings` configuration and restart. |
 | Agent tasks `Rejected`: `bind source path does not exist: /var/lib/dbcm-agent` (seen in lab) | Swarm does not create bind sources | Create `/var/lib/dbcm-agent` and the volume base on every host. |
+| Agent containers are replaced about once a minute; `docker service ps dbcm-agent-<installation ID>` lists many failed tasks (seen in lab, fixed) | The agent service was created by an earlier version and runs the manager's image health check | `docker service update --no-healthcheck dbcm-agent-<installation ID>` on a Swarm manager node. **Deploy agents** does not change an existing service. |
 | `refused (not-owned): referenced network/secret ... not in allow-list` (seen in lab) | The network or secret lacks the label `dbcm.installation=<installation ID>`, or the agent service was created before the secret was listed in `agentTransport.dbSecrets` | Add the label, list the secret, redeploy the agents. |
 | Service commands fail on a worker: `This node is not a swarm manager` | No enrolled manager node with an agent | Enroll a Swarm manager node and deploy the agent there. |
 | Pull errors, tasks stay `preparing` | Image absent on a node, no registry | Load or pull the image on every node. |

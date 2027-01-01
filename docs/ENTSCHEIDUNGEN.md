@@ -2,6 +2,19 @@
 
 Updated: 2026-10-26. [Requirements](KONZEPT.md) are the canonical detailed record of confirmed user choices. [ADR 0001](decisions/0001-product-direction.md) records the resulting product direction.
 
+## Server map and server pages (2026-12-29, card 00CFF02C)
+
+Built after the owner approved the visualization draft on 2026-12-28 (question D2C0362B). Colours and navigation stay (ADC0A84B).
+
+- **The host table is replaced**, not supplemented: the route stays `/hosts`, the entry is called "Server", with a map tab, a load tab and one page per server. Reason: one way to each thing.
+- **Read-only host report** (`collect-host`, capability `host-report`): load, memory, disk, uptime, containers with published ports and networks. No environment variables, commands, mounts or labels, so no secret can travel. Alternative: extend the metrics collector with Docker inspect output; rejected because it carries all of those.
+- **Unknown is never zero.** A value the agent could not read is shown as "unbekannt".
+- **Reports live in the leader's memory**, not in the replicated store. Reason: a report every few seconds would grow the Raft log for data that is replaced by the next poll. Limit: after a leader change the pages wait for the next poll.
+- **Silent after one minute** without a report; the last values are marked as old. An agent without the capability is reported as outdated, not as silent.
+- **Host metrics are now recorded** from these reports, so the existing "disk almost full" default alert receives data for the first time.
+- **No MCP tools here**; read-only server list and detail for assistants belong to card K4.
+- **The agent service switches the image health check off.** It runs the product image, whose check probes a manager, so Swarm replaced every agent about every 45 s (found while testing these pages). Rejected: a health check for the agent, which needs a listener or a state file it does not have. Existing services are not changed by "Deploy agents"; the fix for them is in the troubleshooting guide.
+
 ## Unverified pages and alerts without data (2026-12-28, card E5A24127)
 
 - Unfinished pages are marked "unverified", not hidden. Reason: they work against fakes and can be tried; hiding them would also hide them from the person who has to check them. The list of proven pages is the only source (`web/src/lib/verification.ts`), so whatever is not listed is marked.
@@ -174,3 +187,9 @@ Open owner decisions: where the manager runs, and approval of the visualization 
 - 2026-12-26: logical dumps are loaded with `mariadb --sandbox`. Reason: a dump needs SQL only, so client commands for the shell and files stay off as a second line behind the proof of origin. Needs a MariaDB client 11.4.2 or newer in the jobs image (shipped: 11.4.13).
 - 2026-12-27: a backup without any proof of origin is refused with its own reason (message "made before the update …", API reason `backup_no_origin`), a wrong proof keeps the old one. Reason: people with older backups must not be led to suspect a wrong key or an attack.
 - 2026-12-27 (owner): no way to restore backups made before this change; they stay refused and a new backup is made right after the update.
+
+## Server map and server pages (2026-12-29, card 00CFF02C)
+
+- **From five servers on, one numbered line per group of connected servers** replaces a line per pair; up to four servers the map stays as drafted. Reason: eight servers on one network make 28 pairs, which nobody can follow.
+- **`GET /hosts` answers `withheld: true`** when servers exist and the caller may read none. Reason: an empty list read as "there are no servers"; the pages now name the missing role. It tells only that servers exist, not which or how many. Alternative: answer 403, which would break clients that expect the filtered list.
+- 2027-01-01: disconnecting a server keeps the "unverified" note on the server page, where the action moved from the host table. Reason: the marking decision of card E5A24127 covers the action, not the table.

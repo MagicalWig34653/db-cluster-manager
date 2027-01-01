@@ -42,11 +42,12 @@ func (s *server) handleHosts(w http.ResponseWriter, r *http.Request, c *caller) 
 		s.writeServiceError(w, r, err)
 		return
 	}
+	known := len(items)
 	items = authz.Filter(s.cfg.Authorizer, c.subject, authz.ActionRead, items, hostResource)
 	for i := range items {
 		items[i] = normalizeHost(items[i])
 	}
-	writeJSON(w, http.StatusOK, List[Host]{Items: items})
+	writeJSON(w, http.StatusOK, HostList{Items: items, Withheld: known > 0 && len(items) == 0})
 }
 
 // resolveHost finds a host by its Swarm node ID. Node IDs are random and

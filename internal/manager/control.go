@@ -28,6 +28,8 @@ type Control struct {
 	// EngineVersions is an explicitly configured, read-only package version
 	// source. Without one, engine update plans remain blocked.
 	EngineVersions EngineVersionSource
+	// Reports holds the latest host reports. Nil without agents.
+	Reports *HostReports
 }
 
 var _ api.Control = (*Control)(nil)
@@ -72,6 +74,10 @@ func (c *Control) Hosts(context.Context) ([]api.Host, error) {
 	for _, r := range recs {
 		h := toAPIHost(r.Value)
 		h.Maintenance = c.Ops.maintenanceView(r.Value.Maintenance)
+		if c.Reports != nil && r.Value.Enrollment == EnrollEnrolled {
+			st := c.Reports.Status(r.Value)
+			h.Reporting, h.ReportedAt, h.Report = string(st.Reporting), st.At, toAPIReport(st.Report)
+		}
 		out = append(out, h)
 	}
 	return out, nil

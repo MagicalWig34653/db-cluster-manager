@@ -1,0 +1,613 @@
+
+## Phase vms
+
+
+## Step 1b: guest preparation (lab VMs only)
+
+### default network of dbcm-lab-m1
+
+```
+$ vm_sh dbcm-lab-m1 ip -4 -o addr show eth0 | awk "{print \$2, \$4}"
+eth0 192.168.104.1/24
+(exit 0)
+```
+
+### default network of dbcm-lab-m2
+
+```
+$ vm_sh dbcm-lab-m2 ip -4 -o addr show eth0 | awk "{print \$2, \$4}"
+eth0 192.168.104.3/24
+(exit 0)
+```
+
+### default network of dbcm-lab-m3
+
+```
+$ vm_sh dbcm-lab-m3 ip -4 -o addr show eth0 | awk "{print \$2, \$4}"
+eth0 192.168.104.4/24
+(exit 0)
+```
+
+### stop dbcm-lab-m1 for network edit
+
+```
+$ limactl stop dbcm-lab-m1
+time="2026-12-29T06:45:55+01:00" level=info msg="Sending SIGINT to hostagent process 9705"
+time="2026-12-29T06:45:55+01:00" level=info msg="Waiting for the host agent and the driver processes to shut down"
+time="2026-12-29T06:45:55+01:00" level=info msg="[hostagent] Received SIGINT, shutting down the host agent"
+time="2026-12-29T06:45:55+01:00" level=info msg="[hostagent] Shutting down the host agent"
+time="2026-12-29T06:45:55+01:00" level=info msg="[hostagent] Shutting down VZ"
+time="2026-12-29T06:45:56+01:00" level=info msg="[hostagent] [VZ] - vm state change: stopped"
+time="2026-12-29T06:45:56+01:00" level=info msg="Waiting for the instance to shut down"
+time="2026-12-29T06:45:57+01:00" level=info msg="The instance dbcm-lab-m1 has shut down"
+(exit 0)
+```
+
+### attach lima:user-v2 to dbcm-lab-m1
+
+```
+$ limactl edit --tty=false --network=lima:user-v2 dbcm-lab-m1
+time="2026-12-29T06:45:57+01:00" level=info msg="Aborting, no changes made to the instance"
+(exit 0)
+```
+
+### start dbcm-lab-m1
+
+```
+$ limactl start --tty=false dbcm-lab-m1
+time="2026-12-29T06:45:57+01:00" level=info msg="Using the existing instance `dbcm-lab-m1`"
+time="2026-12-29T06:45:57+01:00" level=info msg="Starting the instance `dbcm-lab-m1` with internal VM driver `vz`"
+time="2026-12-29T06:45:58+01:00" level=info msg="[hostagent] hostagent socket created at <lima-home>/dbcm-lab-m1/ha.sock"
+time="2026-12-29T06:45:58+01:00" level=info msg="[hostagent] Starting VZ (hint: to watch the boot progress, see `<lima-home>/dbcm-lab-m1/serial*.log`)"
+time="2026-12-29T06:45:58+01:00" level=info msg="[hostagent] [VZ] - vm state change: running"
+time="2026-12-29T06:46:02+01:00" level=info msg="[hostagent] Started vsock forwarder: 127.0.0.1:50649 -> vsock:22 on VM"
+time="2026-12-29T06:46:02+01:00" level=info msg="[hostagent] Detected SSH server is listening on the vsock port; changed 127.0.0.1:50649 to proxy for the vsock port"
+time="2026-12-29T06:46:03+01:00" level=info msg="SSH Local Port: 50649"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 1/6) 🕐 SSH connection (essential)"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 1/6) ✅ SSH connection"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 2/6) 🕐 User session to be ready for SSH (essential)"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 2/6) ✅ User session to be ready for SSH"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 3/6) 🕐 Persistent SSH ControlMaster (essential)"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 3/6) ✅ Persistent SSH ControlMaster"
+time="2026-12-29T06:46:03+01:00" level=info msg="( 4/6) 🕐 User probe 1/1"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Guest agent is running"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Time sync: guest agent is alive, starting time synchronization"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.54:53"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding TCP 0.0.0.0:22"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.53:53"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:2377 to 127.0.0.1:2377"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding TCP [::]:22"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.54:53"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.53:53"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 192.168.104.1:68"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from 127.0.0.1:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:4789 to 127.0.0.1:4789"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Forwarding UDP from [::1]:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 0.0.0.0:323"
+time="2026-12-29T06:46:03+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:323"
+time="2026-12-29T06:46:06+01:00" level=info msg="( 4/6) ✅ User probe 1/1"
+time="2026-12-29T06:46:06+01:00" level=info msg="( 5/6) 🕐 Guest agent to be running"
+time="2026-12-29T06:46:06+01:00" level=info msg="( 5/6) ✅ Guest agent to be running"
+time="2026-12-29T06:46:06+01:00" level=info msg="( 6/6) 🕐 Boot scripts to be finished"
+time="2026-12-29T06:46:08+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:7443 to 127.0.0.1:7443"
+time="2026-12-29T06:46:08+01:00" level=info msg="( 6/6) ✅ Boot scripts to be finished"
+time="2026-12-29T06:46:08+01:00" level=info msg="READY. Run `limactl shell dbcm-lab-m1` to open the shell."
+time="2026-12-29T06:46:08+01:00" level=info msg="Message from the instance `dbcm-lab-m1`:"
+To run `docker` on the host (assumes docker-cli is installed), run the following commands:
+------
+docker context create lima-dbcm-lab-m1 --docker "host=unix://<lima-home>/dbcm-lab-m1/sock/docker.sock"
+docker context use lima-dbcm-lab-m1
+docker run hello-world
+------
+(exit 0)
+```
+
+### stop dbcm-lab-m2 for network edit
+
+```
+$ limactl stop dbcm-lab-m2
+time="2026-12-29T06:46:08+01:00" level=info msg="Sending SIGINT to hostagent process 10143"
+time="2026-12-29T06:46:08+01:00" level=info msg="Waiting for the host agent and the driver processes to shut down"
+time="2026-12-29T06:46:08+01:00" level=info msg="[hostagent] Received SIGINT, shutting down the host agent"
+time="2026-12-29T06:46:08+01:00" level=info msg="[hostagent] Shutting down the host agent"
+time="2026-12-29T06:46:08+01:00" level=info msg="[hostagent] Shutting down VZ"
+time="2026-12-29T06:46:09+01:00" level=info msg="[hostagent] [VZ] - vm state change: stopped"
+time="2026-12-29T06:46:10+01:00" level=info msg="Waiting for the instance to shut down"
+time="2026-12-29T06:46:10+01:00" level=info msg="The instance dbcm-lab-m2 has shut down"
+(exit 0)
+```
+
+### attach lima:user-v2 to dbcm-lab-m2
+
+```
+$ limactl edit --tty=false --network=lima:user-v2 dbcm-lab-m2
+time="2026-12-29T06:46:10+01:00" level=info msg="Aborting, no changes made to the instance"
+(exit 0)
+```
+
+### start dbcm-lab-m2
+
+```
+$ limactl start --tty=false dbcm-lab-m2
+time="2026-12-29T06:46:10+01:00" level=info msg="Using the existing instance `dbcm-lab-m2`"
+time="2026-12-29T06:46:10+01:00" level=info msg="Starting the instance `dbcm-lab-m2` with internal VM driver `vz`"
+time="2026-12-29T06:46:11+01:00" level=info msg="[hostagent] hostagent socket created at <lima-home>/dbcm-lab-m2/ha.sock"
+time="2026-12-29T06:46:11+01:00" level=info msg="[hostagent] Starting VZ (hint: to watch the boot progress, see `<lima-home>/dbcm-lab-m2/serial*.log`)"
+time="2026-12-29T06:46:11+01:00" level=info msg="[hostagent] [VZ] - vm state change: running"
+time="2026-12-29T06:46:15+01:00" level=info msg="[hostagent] Started vsock forwarder: 127.0.0.1:50721 -> vsock:22 on VM"
+time="2026-12-29T06:46:15+01:00" level=info msg="[hostagent] Detected SSH server is listening on the vsock port; changed 127.0.0.1:50721 to proxy for the vsock port"
+time="2026-12-29T06:46:16+01:00" level=info msg="SSH Local Port: 50721"
+time="2026-12-29T06:46:16+01:00" level=info msg="( 1/6) 🕐 SSH connection (essential)"
+time="2026-12-29T06:46:16+01:00" level=info msg="( 1/6) ✅ SSH connection"
+time="2026-12-29T06:46:16+01:00" level=info msg="( 2/6) 🕐 User session to be ready for SSH (essential)"
+time="2026-12-29T06:46:17+01:00" level=info msg="( 2/6) ✅ User session to be ready for SSH"
+time="2026-12-29T06:46:17+01:00" level=info msg="( 3/6) 🕐 Persistent SSH ControlMaster (essential)"
+time="2026-12-29T06:46:17+01:00" level=info msg="( 3/6) ✅ Persistent SSH ControlMaster"
+time="2026-12-29T06:46:17+01:00" level=info msg="( 4/6) 🕐 User probe 1/1"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Guest agent is running"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Time sync: guest agent is alive, starting time synchronization"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding TCP 0.0.0.0:22"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding TCP from 0.0.0.0:8088 to 127.0.0.1:8088"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.54:53"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.53:53"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding TCP [::]:22"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:8088 to 127.0.0.1:8088"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.54:53"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.53:53"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 192.168.104.3:68"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from 127.0.0.1:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:4789 to 127.0.0.1:4789"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:7946" error="listen tcp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:7946" error="listen tcp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from [::1]:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 0.0.0.0:323"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:323"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:4789" error="listen udp 127.0.0.1:4789: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:4789" error="listen udp 127.0.0.1:4789: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:7946" error="listen udp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:7946" error="listen udp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 0.0.0.0:323"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:323"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:17+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:20+01:00" level=info msg="( 4/6) ✅ User probe 1/1"
+time="2026-12-29T06:46:20+01:00" level=info msg="( 5/6) 🕐 Guest agent to be running"
+time="2026-12-29T06:46:20+01:00" level=info msg="( 5/6) ✅ Guest agent to be running"
+time="2026-12-29T06:46:20+01:00" level=info msg="( 6/6) 🕐 Boot scripts to be finished"
+time="2026-12-29T06:46:20+01:00" level=info msg="( 6/6) ✅ Boot scripts to be finished"
+time="2026-12-29T06:46:20+01:00" level=info msg="READY. Run `limactl shell dbcm-lab-m2` to open the shell."
+time="2026-12-29T06:46:20+01:00" level=info msg="Message from the instance `dbcm-lab-m2`:"
+To run `docker` on the host (assumes docker-cli is installed), run the following commands:
+------
+docker context create lima-dbcm-lab-m2 --docker "host=unix://<lima-home>/dbcm-lab-m2/sock/docker.sock"
+docker context use lima-dbcm-lab-m2
+docker run hello-world
+------
+(exit 0)
+```
+
+### stop dbcm-lab-m3 for network edit
+
+```
+$ limactl stop dbcm-lab-m3
+time="2026-12-29T06:46:21+01:00" level=info msg="Sending SIGINT to hostagent process 10617"
+time="2026-12-29T06:46:21+01:00" level=info msg="Waiting for the host agent and the driver processes to shut down"
+time="2026-12-29T06:46:21+01:00" level=info msg="[hostagent] Received SIGINT, shutting down the host agent"
+time="2026-12-29T06:46:21+01:00" level=info msg="[hostagent] Shutting down the host agent"
+time="2026-12-29T06:46:21+01:00" level=info msg="[hostagent] Shutting down VZ"
+time="2026-12-29T06:46:22+01:00" level=info msg="[hostagent] [VZ] - vm state change: stopped"
+time="2026-12-29T06:46:22+01:00" level=info msg="Waiting for the instance to shut down"
+time="2026-12-29T06:46:23+01:00" level=info msg="The instance dbcm-lab-m3 has shut down"
+(exit 0)
+```
+
+### attach lima:user-v2 to dbcm-lab-m3
+
+```
+$ limactl edit --tty=false --network=lima:user-v2 dbcm-lab-m3
+time="2026-12-29T06:46:23+01:00" level=info msg="Aborting, no changes made to the instance"
+(exit 0)
+```
+
+### start dbcm-lab-m3
+
+```
+$ limactl start --tty=false dbcm-lab-m3
+time="2026-12-29T06:46:23+01:00" level=info msg="Using the existing instance `dbcm-lab-m3`"
+time="2026-12-29T06:46:23+01:00" level=info msg="Starting the instance `dbcm-lab-m3` with internal VM driver `vz`"
+time="2026-12-29T06:46:23+01:00" level=info msg="[hostagent] hostagent socket created at <lima-home>/dbcm-lab-m3/ha.sock"
+time="2026-12-29T06:46:23+01:00" level=info msg="[hostagent] Starting VZ (hint: to watch the boot progress, see `<lima-home>/dbcm-lab-m3/serial*.log`)"
+time="2026-12-29T06:46:23+01:00" level=info msg="[hostagent] [VZ] - vm state change: running"
+time="2026-12-29T06:46:28+01:00" level=info msg="[hostagent] Started vsock forwarder: 127.0.0.1:50818 -> vsock:22 on VM"
+time="2026-12-29T06:46:28+01:00" level=info msg="[hostagent] Detected SSH server is listening on the vsock port; changed 127.0.0.1:50818 to proxy for the vsock port"
+time="2026-12-29T06:46:28+01:00" level=info msg="SSH Local Port: 50818"
+time="2026-12-29T06:46:28+01:00" level=info msg="( 1/6) 🕐 SSH connection (essential)"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 1/6) ✅ SSH connection"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 2/6) 🕐 User session to be ready for SSH (essential)"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 2/6) ✅ User session to be ready for SSH"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 3/6) 🕐 Persistent SSH ControlMaster (essential)"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 3/6) ✅ Persistent SSH ControlMaster"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 4/6) 🕐 User probe 1/1"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Guest agent is running"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Time sync: guest agent is alive, starting time synchronization"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding TCP from 0.0.0.0:8088 to 127.0.0.1:8088"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.53:53"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding TCP 0.0.0.0:22"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding TCP 127.0.0.54:53"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding TCP from [::]:8088 to 127.0.0.1:8088"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding TCP [::]:22"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:4789 to 127.0.0.1:4789"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from 0.0.0.0:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.54:53"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.53:53"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 192.168.104.4:68"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:4789" error="listen udp 127.0.0.1:4789: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:4789" error="listen udp 127.0.0.1:4789: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:7946" error="listen tcp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:7946" error="listen tcp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from 127.0.0.1:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen tcp: 127.0.0.1:8088" error="listen tcp 127.0.0.1:8088: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:5353 to 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from [::]:7946 to 127.0.0.1:7946"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Forwarding UDP from [::1]:323 to 127.0.0.1:323"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 0.0.0.0:323"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:323"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:5353"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:7946" error="listen udp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=warning msg="[hostagent] failed to listen udp: 127.0.0.1:7946" error="listen udp 127.0.0.1:7946: bind: address already in use"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 0.0.0.0:323"
+time="2026-12-29T06:46:29+01:00" level=info msg="[hostagent] Not forwarding UDP 127.0.0.1:323"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 4/6) ✅ User probe 1/1"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 5/6) 🕐 Guest agent to be running"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 5/6) ✅ Guest agent to be running"
+time="2026-12-29T06:46:29+01:00" level=info msg="( 6/6) 🕐 Boot scripts to be finished"
+time="2026-12-29T06:46:32+01:00" level=info msg="( 6/6) ✅ Boot scripts to be finished"
+time="2026-12-29T06:46:32+01:00" level=info msg="READY. Run `limactl shell dbcm-lab-m3` to open the shell."
+time="2026-12-29T06:46:32+01:00" level=info msg="Message from the instance `dbcm-lab-m3`:"
+To run `docker` on the host (assumes docker-cli is installed), run the following commands:
+------
+docker context create lima-dbcm-lab-m3 --docker "host=unix://<lima-home>/dbcm-lab-m3/sock/docker.sock"
+docker context use lima-dbcm-lab-m3
+docker run hello-world
+------
+(exit 0)
+```
+
+### switch dbcm-lab-m1 to rootful docker
+
+```
+$ vm_sh dbcm-lab-m1 
+			set -e
+			systemctl --user disable --now docker.service >/dev/null 2>&1 || true
+			sudo systemctl unmask containerd.service docker.service docker.socket >/dev/null 2>&1
+			sudo systemctl enable --now containerd.service docker.socket docker.service >/dev/null 2>&1
+			echo "rootless user docker: $(systemctl --user is-active docker.service || true)"
+			echo "rootful docker: $(systemctl is-active docker.service)"
+rootless user docker: inactive
+rootful docker: active
+(exit 0)
+```
+
+### switch dbcm-lab-m2 to rootful docker
+
+```
+$ vm_sh dbcm-lab-m2 
+			set -e
+			systemctl --user disable --now docker.service >/dev/null 2>&1 || true
+			sudo systemctl unmask containerd.service docker.service docker.socket >/dev/null 2>&1
+			sudo systemctl enable --now containerd.service docker.socket docker.service >/dev/null 2>&1
+			echo "rootless user docker: $(systemctl --user is-active docker.service || true)"
+			echo "rootful docker: $(systemctl is-active docker.service)"
+rootless user docker: inactive
+rootful docker: active
+(exit 0)
+```
+
+### switch dbcm-lab-m3 to rootful docker
+
+```
+$ vm_sh dbcm-lab-m3 
+			set -e
+			systemctl --user disable --now docker.service >/dev/null 2>&1 || true
+			sudo systemctl unmask containerd.service docker.service docker.socket >/dev/null 2>&1
+			sudo systemctl enable --now containerd.service docker.socket docker.service >/dev/null 2>&1
+			echo "rootless user docker: $(systemctl --user is-active docker.service || true)"
+			echo "rootful docker: $(systemctl is-active docker.service)"
+rootless user docker: inactive
+rootful docker: active
+(exit 0)
+```
+
+### reset dbcm-lab-m1 from an earlier run
+
+```
+$ vm_sh dbcm-lab-m1 sudo systemctl stop dbcm-e23 dbcm-e23-patch >/dev/null 2>&1; sudo systemctl reset-failed >/dev/null 2>&1; sudo docker swarm leave --force >/dev/null 2>&1; sudo rm -rf /var/lib/dbcm-e23 /var/lib/dbcm-agent /var/lib/dbcm-patch; true
+(exit 0)
+```
+
+### reset dbcm-lab-m2 from an earlier run
+
+```
+$ vm_sh dbcm-lab-m2 sudo systemctl stop dbcm-e23 dbcm-e23-patch >/dev/null 2>&1; sudo systemctl reset-failed >/dev/null 2>&1; sudo docker swarm leave --force >/dev/null 2>&1; sudo rm -rf /var/lib/dbcm-e23 /var/lib/dbcm-agent /var/lib/dbcm-patch; true
+(exit 0)
+```
+
+### reset dbcm-lab-m3 from an earlier run
+
+```
+$ vm_sh dbcm-lab-m3 sudo systemctl stop dbcm-e23 dbcm-e23-patch >/dev/null 2>&1; sudo systemctl reset-failed >/dev/null 2>&1; sudo docker swarm leave --force >/dev/null 2>&1; sudo rm -rf /var/lib/dbcm-e23 /var/lib/dbcm-agent /var/lib/dbcm-patch; true
+(exit 0)
+```
+
+
+## Phase swarm
+
+### name m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo hostnamectl set-hostname hafen
+(exit 0)
+```
+
+### name m2
+
+```
+$ vm_sh dbcm-lab-m2 sudo hostnamectl set-hostname mole
+(exit 0)
+```
+
+### name m3
+
+```
+$ vm_sh dbcm-lab-m3 sudo hostnamectl set-hostname werft
+(exit 0)
+```
+
+### restart docker on dbcm-lab-m1 (new name)
+
+```
+$ vm_sh dbcm-lab-m1 sudo systemctl restart docker
+(exit 0)
+```
+
+### restart docker on dbcm-lab-m2 (new name)
+
+```
+$ vm_sh dbcm-lab-m2 sudo systemctl restart docker
+(exit 0)
+```
+
+### restart docker on dbcm-lab-m3 (new name)
+
+```
+$ vm_sh dbcm-lab-m3 sudo systemctl restart docker
+(exit 0)
+```
+
+### swarm init on m1
+
+```
+$ vm_docker dbcm-lab-m1 swarm init --advertise-addr 192.168.104.1
+Swarm initialized: current node (2c03e27r1djjpqalx5dwbwig6) is now a manager.
+
+To add a worker to this swarm, run the following command:
+
+    docker swarm join --token SWMTKN-<redacted> 192.168.104.1:2377
+
+To add a manager to this swarm, run 'docker swarm join-token manager' and follow the instructions.
+(exit 0)
+```
+
+05:46:45Z dbcm-lab-m2 joined
+05:46:45Z dbcm-lab-m3 joined
+### host directories on dbcm-lab-m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo install -d -m 0755 /var/lib/dbcm-agent /var/lib/dbcm-e23 /var/lib/dbcm-e23/volumes
+(exit 0)
+```
+
+### host directories on dbcm-lab-m2
+
+```
+$ vm_sh dbcm-lab-m2 sudo install -d -m 0755 /var/lib/dbcm-agent /var/lib/dbcm-e23 /var/lib/dbcm-e23/volumes
+(exit 0)
+```
+
+### host directories on dbcm-lab-m3
+
+```
+$ vm_sh dbcm-lab-m3 sudo install -d -m 0755 /var/lib/dbcm-agent /var/lib/dbcm-e23 /var/lib/dbcm-e23/volumes
+(exit 0)
+```
+
+
+## Phase images: manager and agent binary (cross-built), agent image from the committed tree
+
+### cross-build manager and agent (linux/arm64)
+
+```
+$ sh -c GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o '<repo>/bin/e23/' ./cmd/manager ./cmd/agent
+(exit 0)
+```
+
+### install the native agent binary on dbcm-lab-m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo install -m 0755 /tmp/dbcm-agent /usr/local/bin/dbcm-agent && rm -f /tmp/dbcm-agent
+(exit 0)
+```
+
+### install the native agent binary on dbcm-lab-m2
+
+```
+$ vm_sh dbcm-lab-m2 sudo install -m 0755 /tmp/dbcm-agent /usr/local/bin/dbcm-agent && rm -f /tmp/dbcm-agent
+(exit 0)
+```
+
+### install the native agent binary on dbcm-lab-m3
+
+```
+$ vm_sh dbcm-lab-m3 sudo install -m 0755 /tmp/dbcm-agent /usr/local/bin/dbcm-agent && rm -f /tmp/dbcm-agent
+(exit 0)
+```
+
+### install the manager on m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo install -m 0755 /tmp/dbcm-manager /usr/local/bin/dbcm-manager && rm -f /tmp/dbcm-manager
+(exit 0)
+```
+
+### copy the committed source tree into m1
+
+```
+$ sh -c cd '<repo>' && git log -1 --format='%h %s' && git archive --format=tar HEAD cmd internal web go.mod go.sum deploy .dockerignore | limactl shell --workdir / dbcm-lab-m1 -- sudo sh -c 'rm -rf /var/tmp/dbcm-e23-src && mkdir -p /var/tmp/dbcm-e23-src && tar -x -C /var/tmp/dbcm-e23-src'
+da4b30a fix: draw the server map outside the resize callback; tablet pictures and touch targets in the browser tests
+(exit 0)
+```
+
+### build the image on m1
+
+```
+$ vm_sh dbcm-lab-m1 cd /var/tmp/dbcm-e23-src && sudo docker build -q -f deploy/Dockerfile -t db-cluster-manager:e23 . 2>&1 | tail -5
+sha256:54eba3de7770ed83e7cfefcff60afccef05c4ffa8d967cf67496251342e113d1
+(exit 0)
+```
+
+### pull the web image on m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo docker pull -q nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de && sudo docker tag nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de dbcm-e23-web:local
+docker.io/library/nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+(exit 0)
+```
+
+### copy the images to dbcm-lab-m2
+
+```
+$ sh -c limactl shell --workdir / dbcm-lab-m1 -- sudo docker save db-cluster-manager:e23 dbcm-e23-web:local | limactl shell --workdir / dbcm-lab-m2 -- sudo docker load
+Loaded image: db-cluster-manager:e23
+Loaded image: dbcm-e23-web:local
+(exit 0)
+```
+
+### copy the images to dbcm-lab-m3
+
+```
+$ sh -c limactl shell --workdir / dbcm-lab-m1 -- sudo docker save db-cluster-manager:e23 dbcm-e23-web:local | limactl shell --workdir / dbcm-lab-m3 -- sudo docker load
+Loaded image: db-cluster-manager:e23
+Loaded image: dbcm-e23-web:local
+(exit 0)
+```
+
+
+## Phase services: one web service per server on a shared network
+
+### overlay network
+
+```
+$ vm_docker dbcm-lab-m1 network create -d overlay shopnet
+vj9eazwmyqd60tbaj79evzbmy
+(exit 0)
+```
+
+### service shop_web on hafen
+
+```
+$ vm_docker dbcm-lab-m1 service create --detach --quiet --no-resolve-image --name shop_web --network shopnet --constraint node.hostname==hafen --publish 8088:80 dbcm-e23-web:local
+jiwkmpxoykk982j5cln27yw7n
+(exit 0)
+```
+
+### service shop_api on mole
+
+```
+$ vm_docker dbcm-lab-m1 service create --detach --quiet --no-resolve-image --name shop_api --network shopnet --constraint node.hostname==mole dbcm-e23-web:local
+0ok69szz6520ndkfnymf3dyey
+(exit 0)
+```
+
+### service shop_worker on werft
+
+```
+$ vm_docker dbcm-lab-m1 service create --detach --quiet --no-resolve-image --name shop_worker --network shopnet --constraint node.hostname==werft dbcm-e23-web:local
+risgup9d792fj0lviqc0qmhzd
+(exit 0)
+```
+
+
+## Phase manager
+
+### start the manager on m1
+
+```
+$ vm_sh dbcm-lab-m1 sudo install -m 0600 /tmp/manager.json /var/lib/dbcm-e23/manager.json && rm -f /tmp/manager.json && sudo systemd-run --quiet --unit dbcm-e23 /usr/local/bin/dbcm-manager -listen 127.0.0.1:4199 -config /var/lib/dbcm-e23/manager.json
+(exit 0)
+```
+
+05:47:42Z wait ok after 2s: manager reachable from the host
+05:47:42Z wait ok after 0s: manager printed its setup token
+
+## Phase test: browser on the host against the manager on m1
+
+### browser test
+
+```
+$ env DCM_E2E_URL=http://localhost:4199 DCM_E2E_SETUP_TOKEN=24LG1x22KMAKx_2H6ej6JRTqDwTzHsxKYaItRZfwVgs DCM_E2E_NODES=hafen,mole,werft DCM_E2E_PORT=8088 DCM_E2E_SILENCE=limactl shell --workdir / dbcm-lab-m2 -- sudo sh -c 'docker pause $(docker ps -q --filter label=com.docker.swarm.service.name=dbcm-agent-e23)' DCM_E2E_UPDATES=<repo>/bin/e23/start-patch-agents.sh sh -c cd '<repo>/web' && npx playwright test -c playwright.real.config.ts servers
+
+Running 1 test using 1 worker
+
+4221a3085bc1
+  ✓  1 [chromium] › e2e-real/servers.spec.ts:46:1 › a real Swarm: services, connections, load and a silent server (1.9m)
+
+  1 passed (1.9m)
+(exit 0)
+```
+
+### what the manager logged about reports (setup token removed)
+
+```
+$ vm_sh dbcm-lab-m1 sudo journalctl -u dbcm-e23 --no-pager -o cat | grep -v 'setup token' | grep -i -E 'report|enroll|warn|error' | tail -30
+2026/12/29 06:43:42 INFO manager: agent enrollment endpoint listening addr=192.168.104.1:7444
+2026/12/29 06:43:51 INFO enroll: agent enrolled host=54lgitowpdcmh3l6wxh92gpnc serial=9be7742ec80d575f17b997f8eda5c52 not_after=2027-01-28T05:43:51Z
+2026/12/29 06:43:51 INFO enroll: agent enrolled host=swggr16qabclu5aluloz6e9p5 serial=489f7fcebcf073e9dc07b01031634515 not_after=2027-01-28T05:43:51Z
+2026/12/29 06:43:51 INFO enroll: agent enrolled host=ulda2cbxcv4ae68ds2w56eb5r serial=18598abdffe1d7d7231bb14a34d722f8 not_after=2027-01-28T05:43:51Z
+2026/12/29 06:44:06 INFO enroll: agent enrolled host=54lgitowpdcmh3l6wxh92gpnc serial=7b3101323bb407769153e1c31c308e3a not_after=2027-01-28T05:44:06Z
+2026/12/29 06:44:06 INFO enroll: agent enrolled host=swggr16qabclu5aluloz6e9p5 serial=54e1e333346c558942595ddaf8f10ae1 not_after=2027-01-28T05:44:06Z
+2026/12/29 06:44:07 INFO enroll: agent enrolled host=ulda2cbxcv4ae68ds2w56eb5r serial=12635239531bf6d61b105c831bc80a65 not_after=2027-01-28T05:44:07Z
+2026/12/29 06:47:40 INFO manager: agent enrollment endpoint listening addr=192.168.104.1:7444
+2026/12/29 06:47:49 INFO enroll: agent enrolled host=2c03e27r1djjpqalx5dwbwig6 serial=49dbbe2f326eaaba8373c16aaf1ad9c0 not_after=2027-01-28T05:47:49Z
+2026/12/29 06:47:49 INFO enroll: agent enrolled host=q5pz6160rwv2sd1hwnn0pd5tj serial=6b7258d1428b226b4b61221ceff1cd94 not_after=2027-01-28T05:47:49Z
+2026/12/29 06:47:49 INFO enroll: agent enrolled host=i0lcfscz7ipvkavhunjg475ie serial=1e2fd647266980826065e0caeeabe387 not_after=2027-01-28T05:47:49Z
+2026/12/29 06:48:04 INFO enroll: agent enrolled host=2c03e27r1djjpqalx5dwbwig6 serial=656292f70a2005f434b2ee39fdf6b93d not_after=2027-01-28T05:48:04Z
+2026/12/29 06:48:05 INFO enroll: agent enrolled host=q5pz6160rwv2sd1hwnn0pd5tj serial=7f070268926e1c72994939e2b866f697 not_after=2027-01-28T05:48:05Z
+2026/12/29 06:48:05 INFO enroll: agent enrolled host=i0lcfscz7ipvkavhunjg475ie serial=2b7513d8700b3dbdb490b716c6261589 not_after=2027-01-28T05:48:05Z
+(exit 0)
+```
+
+05:49:36Z E23_KEEP_VMS=1: VMs kept; run bin/lab cleanup -apply
+05:49:36Z E23 finished with exit 0

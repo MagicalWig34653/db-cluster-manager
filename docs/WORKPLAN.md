@@ -363,3 +363,7 @@ Built and tested, see [status](STATUS.md#one-command-installation-2026-12-28-arm
 ## K5 gaps from the inventory (2026-12-28, card E5A24127)
 
 Done on a branch: unverified pages and actions marked, click-through of sign-in, hosts, events and notifications against the real manager with stand-ins for Docker and NUT, false "unknown" notifications fixed, release statements corrected, see [status](STATUS.md#unverified-pages-marked-click-through-against-the-real-manager-2026-12-28-no-swarm-no-vm). Next: merge after acceptance; the same click-through against a real Swarm with agents.
+
+## K3 server map and server pages (2026-12-29, card 00CFF02C)
+
+Built and run against a real manager and agents, see [status](STATUS.md#server-map-and-server-pages-2026-12-29-lab-vms-and-ci-runner), PR #20, accepted by the owner. Next: MCP read access to servers is card K4.

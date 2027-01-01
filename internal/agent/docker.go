@@ -87,7 +87,9 @@ type ServiceSpec struct {
 	Command []string `json:"command,omitempty"`
 	Args    []string `json:"args,omitempty"`
 	// User overrides the image user ("uid:gid"); empty keeps the image's.
-	User          string         `json:"user,omitempty"`
+	User string `json:"user,omitempty"`
+	// NoHealthcheck switches off the image's HEALTHCHECK.
+	NoHealthcheck bool           `json:"no_healthcheck,omitempty"`
 	Mounts        []Mount        `json:"mounts,omitempty"`
 	Constraints   []string       `json:"constraints,omitempty"` // for example "node.id==abc"
 	Replicas      uint64         `json:"replicas"`

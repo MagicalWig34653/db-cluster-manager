@@ -10,29 +10,35 @@
 		from,
 		to,
 		step,
-		label
-	}: { series: MetricSeries; gaps?: MetricGap[]; from: number; to: number; step: number; label: string } = $props();
+		label,
+		percent = false
+	}: { series: MetricSeries; gaps?: MetricGap[]; from: number; to: number; step: number; label: string; percent?: boolean } = $props();
 
 	let width = $state(640);
 	const W = $derived(width || 640);
 	const H = 220;
 	const pad = { l: 48, r: 24, t: 10, b: 24 };
-	const chart = $derived(buildChart({ series, gaps, from, to, step, width: W, height: H, pad }));
+	const chart = $derived(buildChart({ series, gaps, from, to, step, width: W, height: H, pad, domain: percent ? [0, 100] : undefined }));
 	const fmt = (v: number) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }).format(v);
 	const fmtTime = (ms: number) =>
 		new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
 	const hasUnavailable = $derived(chart.gaps.some((g) => g.kind === 'unavailable'));
 	const hasOther = $derived(chart.gaps.some((g) => g.kind !== 'unavailable'));
 	const summary = $derived(
-		chart.hasData
-			? t('chartSummary', { label, points: chart.valuePoints, min: fmt(chart.yMin), max: fmt(chart.yMax), gaps: chart.gaps.length })
-			: t('chartNoData', { label })
+		!chart.hasData
+			? t('chartNoData', { label })
+			: percent
+				? fmt(chart.dataMin) === fmt(chart.dataMax)
+					? t('chartSummaryPercentOne', { label, value: fmt(chart.dataMin) })
+					: t('chartSummaryPercent', { label, min: fmt(chart.dataMin), max: fmt(chart.dataMax) })
+				: t('chartSummary', { label, points: chart.valuePoints, min: fmt(chart.yMin), max: fmt(chart.yMax), gaps: chart.gaps.length })
 	);
 </script>
 
 <!-- Colors come from tokens. Gaps differ from the line by pattern; unavailable differs from no data by a cross pattern, not only by color. -->
 <div bind:clientWidth={width}>
-<svg viewBox="0 0 {W} {H}" class="h-auto w-full text-primary" role="img" aria-label={summary}>
+<!-- A fixed height: a height that follows the measured width makes the measuring run in circles. -->
+<svg viewBox="0 0 {W} {H}" height={H} class="block w-full text-primary" role="img" aria-label={summary}>
 	<defs>
 		<pattern id="gap-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
 			<line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1.5" class="text-muted-foreground" opacity="0.5" />

@@ -89,6 +89,60 @@ type Host struct {
 	AgentReportError string `json:"agentReportError,omitempty"`
 	// Maintenance is set while the host is in guided maintenance.
 	Maintenance *HostMaintenance `json:"maintenance,omitempty"`
+	// Reporting says whether the manager currently hears from the host's
+	// agent: none, current, silent or outdated. Empty for a host that is not
+	// enrolled. ReportedAt is when it was last heard.
+	Reporting  string    `json:"reporting,omitempty"`
+	ReportedAt time.Time `json:"reportedAt,omitzero"`
+	// Report is the latest host report; with Reporting "silent" it is the
+	// last one received before the silence.
+	Report *HostReport `json:"report,omitempty"`
+}
+
+// HostReport is the load of one host and what runs on it. A missing value
+// means unknown, never zero load.
+type HostReport struct {
+	CPURatio         *float64 `json:"cpuRatio,omitempty"` // 0..1 over all CPUs
+	CPUs             int      `json:"cpus,omitempty"`
+	MemoryUsedBytes  uint64   `json:"memoryUsedBytes,omitempty"`
+	MemoryTotalBytes uint64   `json:"memoryTotalBytes,omitempty"`
+	// Disk: the filesystem that holds the database volumes.
+	DiskUsedBytes  uint64 `json:"diskUsedBytes,omitempty"`
+	DiskTotalBytes uint64 `json:"diskTotalBytes,omitempty"`
+	UptimeSeconds  uint64 `json:"uptimeSeconds,omitempty"`
+	// Containers is every container of the host; ContainersUnknown: the list
+	// could not be read, which is not the same as none.
+	Containers        []HostContainer `json:"containers,omitempty"`
+	ContainersUnknown bool            `json:"containersUnknown,omitempty"`
+	ContainersDropped int             `json:"containersDropped,omitempty"`
+	// ServicePorts are ports the Swarm publishes on every node; only manager
+	// nodes can tell.
+	ServicePorts []HostServicePort `json:"servicePorts,omitempty"`
+}
+
+// HostContainer is one container on a host.
+type HostContainer struct {
+	Name     string     `json:"name"`
+	Service  string     `json:"service,omitempty"`
+	Stack    string     `json:"stack,omitempty"`
+	Image    string     `json:"image,omitempty"`
+	State    string     `json:"state"`
+	Health   string     `json:"health,omitempty"`
+	Ports    []HostPort `json:"ports,omitempty"`
+	Networks []string   `json:"networks,omitempty"`
+}
+
+// HostPort is a port a container publishes on its host.
+type HostPort struct {
+	Published uint16 `json:"published"`
+	Protocol  string `json:"protocol"`
+}
+
+// HostServicePort is a port the Swarm publishes for a service.
+type HostServicePort struct {
+	Service   string `json:"service"`
+	Published uint16 `json:"published"`
+	Protocol  string `json:"protocol"`
 }
 
 // HostAgentRuntime is one agent's runtime report.

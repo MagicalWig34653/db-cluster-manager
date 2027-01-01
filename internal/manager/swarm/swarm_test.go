@@ -265,3 +265,16 @@ func TestAgentSpecCommandAndUser(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentSpecHasNoImageHealthcheck: the product image's HEALTHCHECK probes a
+// manager, so Swarm kept replacing every agent task as unhealthy.
+func TestAgentSpecHasNoImageHealthcheck(t *testing.T) {
+	for _, d := range []AgentDeployment{
+		{InstallationID: "i", Image: "a", VolumeBase: "/v"},
+		{InstallationID: "i", Image: "a", VolumeBase: "/v", MTLS: &AgentMTLS{ManagerURL: "https://m:7444", CAFingerprint: fp, TokenSecret: "dbcm-t"}},
+	} {
+		if !AgentSpec(d).NoHealthcheck {
+			t.Fatalf("image health check left on: %+v", d)
+		}
+	}
+}

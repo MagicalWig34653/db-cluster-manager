@@ -66,6 +66,11 @@ type Config struct {
 	// DiskFree reports the bytes available below a directory; nil uses
 	// statfs. snapshot-data refuses when it is too small.
 	DiskFree func(dir string) (uint64, error)
+	// ProcDir is where collect-host reads the host load (default /proc).
+	ProcDir string
+	// DiskUsage reports used and total bytes of the file system holding a
+	// directory; nil uses statfs.
+	DiskUsage func(dir string) (used, total uint64, err error)
 }
 
 // StatusQuerier runs SHOW GLOBAL STATUS LIKE 'wsrep_%' against a local
@@ -89,6 +94,9 @@ type Executor struct {
 	state      *persistentState
 	// deny is the distributed deny list for TLS handshakes (denylist.go).
 	deny atomic.Pointer[map[string]bool]
+	// cpuPrev is the processor sample of the previous host report.
+	cpuMu   sync.Mutex
+	cpuPrev cpuTimes
 }
 
 var _ Handler = (*Executor)(nil)
@@ -132,6 +140,12 @@ func NewExecutor(cfg Config) (*Executor, error) {
 		if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {
 			return nil, fmt.Errorf("agent: invalid restic allowed path")
 		}
+	}
+	if cfg.ProcDir == "" {
+		cfg.ProcDir = "/proc"
+	}
+	if cfg.DiskUsage == nil {
+		cfg.DiskUsage = statfsUsage
 	}
 	resolvedBase, err := filepath.EvalSymlinks(cfg.VolumeBase)
 	if err != nil {
@@ -247,6 +261,8 @@ func (e *Executor) handleRead(ctx context.Context, d decoded) (Result, error) {
 		res = e.collectHealth(ctx, *a)
 	case *ReadGrastateArgs:
 		res = e.readGrastate(*a)
+	case *CollectHostArgs:
+		res = e.collectHost(ctx)
 	default:
 		res = Result{Status: StatusFailed, Code: CodeIO, Message: "internal: unhandled read-only args type"}
 	}

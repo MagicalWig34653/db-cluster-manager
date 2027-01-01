@@ -42,8 +42,15 @@ for (const theme of ['light', 'dark']) {
 
 test('unverified actions on proven pages are marked', async ({ page }) => {
 	await open(page, '/hosts');
-	await page.getByRole('button', { name: 'Runtimes' }).first().click();
-	await expect(page.getByTestId('unverified-panel').first()).toContainText('Unverified');
+	await page.locator('a[data-node]').first().click();
+	// Agent details, maintenance and disconnecting have not run for real.
+	const marks = page.getByTestId('unverified-panel');
+	await page.getByRole('button', { name: 'Show agent' }).click();
+	await expect(marks).toContainText('Unverified');
+	await page.getByRole('button', { name: 'Show agent' }).click();
+	await expect(marks).toHaveCount(0);
+	await page.getByRole('button', { name: 'Disconnect server' }).click();
+	await expect(marks).toContainText('Unverified');
 });
 
 test('the marks fit into the navigation on a phone', async ({ page }) => {

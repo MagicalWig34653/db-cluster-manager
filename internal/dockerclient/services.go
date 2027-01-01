@@ -74,6 +74,11 @@ type wireContainerSpec struct {
 	StopGracePeriod int64             `json:"StopGracePeriod,omitempty"` // nanoseconds
 	Secrets         []wireSecretRef   `json:"Secrets,omitempty"`
 	Configs         []wireConfigRef   `json:"Configs,omitempty"`
+	Healthcheck     *wireHealthcheck  `json:"Healthcheck,omitempty"`
+}
+
+type wireHealthcheck struct {
+	Test []string `json:"Test"`
 }
 
 // wireConfigRef is an item of TaskSpec.ContainerSpec.Configs: like a secret
@@ -213,6 +218,9 @@ func toWireSpec(s agent.ServiceSpec, secrets, configs []agent.Object) wireServic
 		Mode:           wireServiceMode{Replicated: &wireReplicated{Replicas: s.Replicas}},
 		UpdateConfig:   toWireUpdate(s.UpdateConfig),
 		RollbackConfig: toWireUpdate(s.RollbackConfig),
+	}
+	if s.NoHealthcheck {
+		w.TaskTemplate.ContainerSpec.Healthcheck = &wireHealthcheck{Test: []string{"NONE"}}
 	}
 	for _, n := range s.Networks {
 		w.TaskTemplate.Networks = append(w.TaskTemplate.Networks, wireNetworkAttachment{Target: n})

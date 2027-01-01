@@ -124,31 +124,30 @@ for (const theme of themes) {
 
 	test.describe(`agent runtimes (${theme})`, () => {
 		test('slots show identity, certificate expiry and capabilities; one slot can be revoked', async ({ page }) => {
-			await open(page, '/hosts', theme);
-			const row = page.getByRole('row', { name: /mock-host-1/ });
-			await row.getByRole('button', { name: 'Runtimes' }).click();
-			const panel = page.getByRole('region', { name: 'Agent runtimes of mock-host-1' });
-			const native = panel.getByRole('row', { name: /Native agent/ });
+			await open(page, '/hosts/mock-host-1', theme);
+			await page.getByRole('button', { name: 'Show agent', exact: true }).click();
+			const panel = page.getByRole('region', { name: 'Agent on mock-host-1' });
+			const native = panel.getByRole('row', { name: /Installed directly/ });
 			await expect(native).toContainText('Certificate recorded');
-			await expect(native).toContainText('patch, restic');
+			await expect(native).toContainText('Install updates, Back up files');
 			await expect(native).toContainText('Expires');
-			await expect(panel.getByRole('row', { name: /Container agent/ })).toContainText('docker-objects');
+			await expect(panel.getByRole('row', { name: /As a container/ })).toContainText('Manage services');
 			await shot(page, 'runtimes', theme);
 
 			await native.getByRole('button', { name: 'Revoke certificate' }).click();
 			await expect(panel.getByRole('alert')).toContainText('enroll again');
 			await panel.getByRole('button', { name: 'Yes, revoke' }).click();
-			await expect(panel.getByRole('row', { name: /Native agent/ })).toContainText('No certificate');
-			await expect(panel.getByRole('row', { name: /Container agent/ })).toContainText('Certificate recorded');
+			await expect(panel.getByRole('row', { name: /Installed directly/ })).toContainText('No certificate');
+			await expect(panel.getByRole('row', { name: /As a container/ })).toContainText('Certificate recorded');
 			const post = (await calls(page)).filter((c) => c.path.endsWith('/revoke'));
 			expect(post.map((c) => c.path)).toEqual(['/api/v1/hosts/mock-host-1/agents/native/revoke']);
 			await shot(page, 'runtimes-revoked', theme);
 		});
 
 		test('a host without agent slots says so', async ({ page }) => {
-			await open(page, '/hosts', theme);
-			await page.getByRole('row', { name: /mock-host-3/ }).getByRole('button', { name: 'Runtimes' }).click();
-			await expect(page.getByRole('region', { name: 'Agent runtimes of mock-host-3' })).toContainText('No agent runtime reported');
+			await open(page, '/hosts/mock-host-3', theme);
+			await page.getByRole('button', { name: 'Show agent', exact: true }).click();
+			await expect(page.getByRole('region', { name: 'Agent on mock-host-3' })).toContainText('No agent reported yet');
 		});
 	});
 }
@@ -159,9 +158,9 @@ test('German texts of the three views', async ({ page }) => {
 	await expect(page.getByRole('form', { name: /Quelle bearbeiten/ })).toBeVisible();
 	await page.getByRole('row', { name: /mock-worker-1 \/etc/ }).getByRole('button', { name: 'Wiederherstellen' }).click();
 	await expect(page.getByRole('form', { name: /Quelle wiederherstellen/ })).toBeVisible();
-	await page.goto('/hosts');
-	await page.getByRole('row', { name: /mock-host-1/ }).getByRole('button', { name: 'Laufzeiten' }).click();
-	await expect(page.getByRole('region', { name: /Agent-Laufzeiten von mock-host-1/ })).toContainText('Nativer Agent');
+	await page.goto('/hosts/mock-host-1');
+	await page.getByRole('button', { name: 'Agent anzeigen', exact: true }).click();
+	await expect(page.getByRole('region', { name: /Agent auf mock-host-1/ })).toContainText('Direkt installiert');
 	await page.goto('/patch');
 	await page.getByRole('row', { name: /docker-ce/ }).filter({ hasText: 'Vorgeschlagen' }).getByRole('button', { name: 'Guard-Details' }).click();
 	await expect(page.getByRole('region', { name: 'Engine-Guard' })).toContainText('Blockiert');

@@ -3,6 +3,7 @@
 	import { api, asApiError, type AgentRuntime, type ApiError, type Host } from '../../api';
 	import { t, locale } from '../../locale.svelte';
 	import { dateTime } from '../../format';
+	import { capabilityText } from '../../server-text';
 	import ErrorNotice from './ErrorNotice.svelte';
 	import * as Alert from '../ui/alert/index.js';
 	import * as Table from '../ui/table/index.js';
@@ -41,7 +42,7 @@
 						<Table.Cell class="font-medium">{runtimeName(a.runtime)}</Table.Cell>
 						<Table.Cell>{a.identity ? t('hostsRuntimeCertYes') : t('hostsRuntimeCertNo')}
 							{#if a.identity && a.certificateExpiresAt}<div class="text-xs text-muted-foreground">{t('hostsRuntimeExpires', { when: dateTime(a.certificateExpiresAt, locale.value) ?? a.certificateExpiresAt })}</div>{/if}</Table.Cell>
-						<Table.Cell class="font-mono text-xs">{a.capabilities.join(', ') || '—'}</Table.Cell>
+						<Table.Cell class="whitespace-normal text-sm">{capabilityText(a.capabilities) || '—'}</Table.Cell>
 						<Table.Cell>{#if a.identity && host.enrollment === 'enrolled' && confirming !== a.runtime}<Button size="sm" variant="outline" disabled={busy} onclick={() => (confirming = a.runtime)}>{t('hostsRuntimeRevoke')}</Button>{/if}</Table.Cell>
 					</Table.Row>
 				{/each}

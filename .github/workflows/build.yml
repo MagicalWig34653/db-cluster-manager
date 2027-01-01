@@ -104,13 +104,18 @@ jobs:
       - name: Test the UPS flow against the real manager
         if: matrix.arch == 'amd64'
         run: tests/nut/run.sh sh -c 'cd web && npx playwright test -c playwright.real.config.ts'
+      # The server pages against a real two-server Swarm, the real manager and
+      # agents deployed by it.
+      - name: Test the server pages against real agents
+        if: matrix.arch == 'amd64'
+        run: tests/servers/run.sh sh -c 'cd web && npx playwright test -c playwright.real.config.ts servers'
       # Screenshots of the browser tests (invented data), to debug a red run.
       - name: Keep browser test screenshots
         if: matrix.arch == 'amd64' && failure()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-screenshots
+          name: review-pictures
           path: web/e2e-results/shots
           if-no-files-found: ignore
           retention-days: 3

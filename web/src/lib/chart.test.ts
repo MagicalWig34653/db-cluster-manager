@@ -49,6 +49,12 @@ describe('chart geometry', () => {
 		const c = buildChart({ ...base, gaps: [{ from: -1000, to: 120_000, reason: 'archive' }, { from: 900_000, to: 990_000, reason: 'x' }], series: series(ok(0, 1), ok(1, 1), ok(2, 1), ok(3, 1), ok(4, 1), ok(5, 1), ok(6, 1), ok(7, 1), ok(8, 1), ok(9, 1), ok(10, 1)) });
 		expect(c.gaps).toEqual([{ x1: 0, x2: 120, kind: 'unavailable' }]);
 	});
+	it('keeps a given value range and still reports the real extremes', () => {
+		const c = buildChart({ ...base, domain: [0, 100], series: series(ok(0, 0.6), ok(1, 0.8)) });
+		expect([c.yMin, c.yMax]).toEqual([0, 100]);
+		expect([c.dataMin, c.dataMax]).toEqual([0.6, 0.8]);
+		expect(c.yTicks.map((t) => t.value)).toEqual([0, 20, 40, 60, 80, 100]);
+	});
 	it('handles a flat series and produces ticks', () => {
 		const c = buildChart({ ...base, series: series(ok(0, 5), ok(1, 5)) });
 		expect(c.yMax).toBeGreaterThan(c.yMin);

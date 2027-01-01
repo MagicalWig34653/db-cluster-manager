@@ -825,6 +825,11 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/Host" }
+                  withheld:
+                    type: boolean
+                    description: >-
+                      Present and true when servers exist and the caller may
+                      read none of them.
         "401": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /hosts/{id}/enroll:
@@ -4986,6 +4991,61 @@ components:
             reason: { type: string }
             operations: { type: array, items: { type: string } }
             ready: { type: boolean, description: Every maintenance operation succeeded; the operator may reboot the host }
+        reporting:
+          type: string
+          enum: [none, current, silent, outdated]
+          description: "Whether the manager currently hears from the host's agent. Absent for hosts that are not enrolled. silent: no answer for a minute or more. outdated: the agent is too old to report."
+        reportedAt: { type: string, format: date-time, description: When the host was last heard }
+        report: { $ref: "#/components/schemas/HostReport" }
+    HostReport:
+      type: object
+      description: "Load of a host and what runs on it, as reported by its agent. A missing value means unknown, never zero. With reporting=silent it is the last report received."
+      properties:
+        cpuRatio: { type: number, description: "Processor load over all CPUs, 0 to 1" }
+        cpus: { type: integer }
+        memoryUsedBytes: { type: integer, format: int64 }
+        memoryTotalBytes: { type: integer, format: int64 }
+        diskUsedBytes: { type: integer, format: int64, description: Filesystem that holds the database volumes }
+        diskTotalBytes: { type: integer, format: int64 }
+        uptimeSeconds: { type: integer, format: int64 }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/HostContainer" }
+        containersUnknown: { type: boolean, description: The container list could not be read }
+        containersDropped: { type: integer, description: Containers beyond the report limit }
+        servicePorts:
+          type: array
+          description: Ports the Swarm publishes on every node (known only to manager nodes)
+          items: { $ref: "#/components/schemas/HostServicePort" }
+    HostContainer:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string }
+        service: { type: string }
+        stack: { type: string }
+        image: { type: string }
+        state: { type: string, description: Docker container state }
+        health: { type: string }
+        ports:
+          type: array
+          items: { $ref: "#/components/schemas/HostPort" }
+        networks:
+          type: array
+          items: { type: string }
+    HostPort:
+      type: object
+      required: [published, protocol]
+      properties:
+        published: { type: integer }
+        protocol: { type: string }
+    HostServicePort:
+      type: object
+      required: [service, published, protocol]
+      properties:
+        service: { type: string }
+        published: { type: integer }
+        protocol: { type: string }
     HostAgentRuntime:
       type: object
       required: [runtime, capabilities, identity]
@@ -4995,7 +5055,7 @@ components:
         certificateExpiresAt: { type: string, format: date-time, description: Current certificate expiry; absent when identity is false }
         capabilities:
           type: array
-          items: { type: string, enum: [docker-objects, galera-steps, restic, patch, host-maintenance, diagnostics] }
+          items: { type: string, enum: [docker-objects, galera-steps, host-report, restic, patch, host-maintenance, diagnostics] }
     PlanStep:
       type: object
       required: [id, kind]

@@ -23,7 +23,7 @@ const get = (path: string, body: unknown = { items: [] }, status = 200): Record<
 const failed = { error: 'internal' };
 
 const routes = [
-	'/', '/kubernetes', '/bootstrap', '/provision', '/swarms', '/clusters', '/clusters/new', '/clusters/mock-galera', '/hosts', '/patch', '/engine-updates',
+	'/', '/kubernetes', '/bootstrap', '/provision', '/swarms', '/clusters', '/clusters/new', '/clusters/mock-galera', '/hosts', '/hosts/mock-host-1', '/patch', '/engine-updates',
 	'/databases', '/services', '/image-updates', '/images', '/image-composer', '/vulnerabilities', '/vulnerabilities/f-traefik',
 	'/vulnerabilities/settings', '/vulnerabilities/audit', '/registries', '/backups', '/backups/copy-restore', '/host-backups', '/dashboards', '/operations',
 	'/events', '/notifications', '/notifications/settings', '/settings', '/settings/replicas', '/settings/modules'

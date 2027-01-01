@@ -145,7 +145,7 @@ test('sign in, hosts, events and notifications work against the real manager', a
 	await test.step('empty hosts and notifications', async () => {
 		// Nothing to observe yet: the inbox stays empty (no "unknown" noise).
 		await page.goto(`${BASE}/hosts`);
-		await expect(page.locator('#page-title')).toHaveText('Hosts');
+		await expect(page.locator('#page-title')).toHaveText('Server');
 		await pictures(page, 'hosts-empty');
 		await page.goto(`${BASE}/notifications`);
 		await page.waitForTimeout(65_000);
@@ -162,27 +162,28 @@ test('sign in, hosts, events and notifications work against the real manager', a
 		await expect(page.getByRole('cell', { name: /Werkstatt/ }).first()).toBeVisible();
 		await page.getByRole('button', { name: /Abgleichen|Synchronisieren/ }).click();
 		await page.goto(`${BASE}/hosts`);
-		await expect(page.getByRole('row', { name: /swarm-3/ })).toBeVisible();
+		await expect(page.locator('a[data-node]').filter({ hasText: 'swarm-3' })).toBeVisible();
 		await pictures(page, 'hosts');
 	});
 
 	await test.step('enroll, panels, revoke', async () => {
-		const row = page.getByRole('row', { name: /swarm-2/ });
-		await row.getByRole('button', { name: 'Einschreiben' }).click();
-		await expect(row).toContainText('Eingebunden');
-		await row.getByRole('button', { name: 'Laufzeiten' }).click();
-		await row.getByRole('button', { name: 'Wartung' }).click();
+		await page.locator('a[data-node]').filter({ hasText: 'swarm-2' }).click();
+		const admin = page.getByRole('region', { name: 'Verwaltung' });
+		const marks = admin.getByTestId('unverified-panel');
+		await admin.getByRole('button', { name: 'Einrichten', exact: true }).click();
+		await expect(admin).toContainText('Dieser Server ist eingerichtet');
+		await admin.getByRole('button', { name: 'Agent anzeigen' }).click();
+		await expect(marks).toHaveCount(1);
+		await admin.getByRole('button', { name: 'Wartung' }).click();
+		await admin.getByRole('button', { name: 'Wartungsplan anzeigen' }).click();
+		await expect(marks).toHaveCount(1);
 		await page.waitForTimeout(1500);
 		await pictures(page, 'hosts-enrolled');
-		await row.getByRole('button', { name: 'Wartung' }).click();
-		await page.getByRole('button', { name: 'Wartungsplan anzeigen' }).click();
-		await row.getByRole('button', { name: 'Laufzeiten' }).click();
-		await expect(page.getByTestId('unverified-panel')).toHaveCount(2);
-		await page.waitForTimeout(1500);
+		await admin.getByRole('button', { name: 'Server trennen' }).click();
+		await expect(marks).toHaveCount(1);
 		await page.screenshot({ path: 'e2e-results/shots/core-hosts-panel.png', fullPage: true });
-		await row.getByRole('button', { name: 'Widerrufen' }).click();
-		await page.getByRole('button', { name: 'Ja, widerrufen' }).click();
-		await expect(row).toContainText(/Widerrufen|Entzogen/);
+		await admin.getByRole('button', { name: 'Ja, trennen' }).click();
+		await expect(admin).toContainText('Getrennt');
 	});
 
 	await test.step('events', async () => {

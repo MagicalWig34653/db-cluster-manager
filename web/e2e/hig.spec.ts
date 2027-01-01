@@ -83,20 +83,16 @@ test.describe('H-1 tables are never cut off', () => {
 test.describe('B1 revoke confirmation shows name, whole warning and both buttons', () => {
 	for (const theme of themes) {
 		for (const size of ['phone', 'desktop'] as const) {
-			test(`hosts ${size} ${theme}`, async ({ page }) => {
-				await open(page, '/hosts', size, theme);
-				const row = page.getByRole('row', { name: /mock-host-1/ }).first();
-				await row.getByRole('button', { name: 'Widerrufen', exact: true }).click();
-				// The confirmation is a row of its own below the host.
-				const confirm = page.getByRole('row').filter({ hasText: /widerrufen\?/ });
-				await expectWhole(confirm.getByText(/Agent von mock-host-1 widerrufen/));
-				await expectWhole(confirm.getByRole('button', { name: 'Ja, widerrufen' }));
+			test(`server ${size} ${theme}`, async ({ page }) => {
+				await open(page, '/hosts/mock-host-1', size, theme);
+				const admin = page.getByRole('region', { name: 'Verwaltung' });
+				await admin.getByRole('button', { name: 'Server trennen', exact: true }).click();
+				const confirm = admin.getByRole('alert');
+				await expectWhole(confirm.getByText(/mock-host-1 trennen\?/));
+				await expectWhole(confirm.getByRole('button', { name: 'Ja, trennen' }));
 				await expectWhole(confirm.getByRole('button', { name: 'Abbrechen' }));
-				// Asking must not re-lay out the table under the pointer.
-				if (size === 'desktop') await expect(page.locator('[data-slot="table-container"]').first()).not.toHaveAttribute('data-stacked', '');
-				await expectWhole(row.getByRole('cell').first());
-				await confirm.getByRole('button', { name: 'Ja, widerrufen' }).scrollIntoViewIfNeeded();
-				await shot(page, `b1-hosts-${size}-${theme}`);
+				await confirm.getByRole('button', { name: 'Ja, trennen' }).scrollIntoViewIfNeeded();
+				await shot(page, `b1-server-${size}-${theme}`);
 			});
 		}
 		test(`replicas phone ${theme}`, async ({ page }) => {
@@ -178,9 +174,9 @@ test.describe('H-5 red on red reaches 4.5 : 1', () => {
 			expect(await contrast(badge)).toBeGreaterThanOrEqual(4.5);
 			await badge.scrollIntoViewIfNeeded();
 			await shot(page, `h5-badge-${theme}`);
-			await page.goto('/hosts');
-			await page.getByRole('row', { name: /mock-host-1/ }).getByRole('button', { name: 'Widerrufen', exact: true }).click();
-			const yes = page.getByRole('button', { name: 'Ja, widerrufen' });
+			await page.goto('/hosts/mock-host-1');
+			await page.getByRole('button', { name: 'Server trennen', exact: true }).click();
+			const yes = page.getByRole('button', { name: 'Ja, trennen' });
 			await page.mouse.move(0, 0);
 			expect(await contrast(yes)).toBeGreaterThanOrEqual(4.5);
 			await yes.hover();

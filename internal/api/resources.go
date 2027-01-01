@@ -282,6 +282,13 @@ type List[T any] struct {
 	Items []T `json:"items"`
 }
 
+// HostList is the host list. Withheld says that there are servers and the
+// caller may read none of them: an empty list would otherwise read as "none".
+type HostList struct {
+	Items    []Host `json:"items"`
+	Withheld bool   `json:"withheld,omitempty"`
+}
+
 func (s *server) handleSwarms(w http.ResponseWriter, r *http.Request, c *caller) {
 	items, err := s.cfg.Inventory.Swarms(r.Context())
 	if err != nil {
