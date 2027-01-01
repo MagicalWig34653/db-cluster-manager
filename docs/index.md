@@ -12,7 +12,7 @@ layout: landing
 <p class="lead">A self-hosted, AGPLv3 manager for MariaDB Galera clusters on existing Docker Swarm clusters, with risky actions shown as plans that wait for your approval.</p>
 
 <div class="badges" markdown="1">
-<span class="status-badge">Early implementation · no release yet</span>
+<span class="status-badge">Early implementation · v0.2.0 published, not production ready</span>
 [![Build](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/build.yml)
 [![Docs](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml/badge.svg)](https://github.com/MagicalWig34653/db-cluster-manager/actions/workflows/docs-check.yml)
 </div>

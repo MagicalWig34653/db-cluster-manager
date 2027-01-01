@@ -15,6 +15,13 @@ Built after the owner approved the visualization draft on 2026-12-28 (question D
 - **No MCP tools here**; read-only server list and detail for assistants belong to card K4.
 - **The agent service switches the image health check off.** It runs the product image, whose check probes a manager, so Swarm replaced every agent about every 45 s (found while testing these pages). Rejected: a health check for the agent, which needs a listener or a state file it does not have. Existing services are not changed by "Deploy agents"; the fix for them is in the troubleshooting guide.
 
+## Unverified pages and alerts without data (2026-12-28, card E5A24127)
+
+- Unfinished pages are marked "unverified", not hidden. Reason: they work against fakes and can be tried; hiding them would also hide them from the person who has to check them. The list of proven pages is the only source (`web/src/lib/verification.ts`), so whatever is not listed is marked.
+- A rule that never had a series raises no notification while nothing could deliver one (no collector for the metric, or no cluster to observe). The state stays unknown, never ok. Rejected: making these rules quiet, which would also hide a source that fails once it exists.
+
+- 2026-12-31: the method "logical" is marked "unverified" in the UI instead of changing the status claim. Reason: its one run with real binaries (container, 2026-12-26) did not use the web UI or a Swarm. The missing warnings are named once, on the notifications page. The test message carries the language of the requesting UI (`language`, default English). Rejected: a bilingual message, and a manager-wide language setting nobody asked for.
+
 ## One-command installation (2026-12-28, card 2E277CF9)
 
 `deploy/setup.sh` installs the release binaries as a systemd service with HTTPS from a private CA; `deploy/settings.sh` changes settings. Rejected: a container install (needs Docker on a fresh server and published images) and a self-signed certificate without CA (browsers refuse passkeys). `/etc/dbcm/setup.conf` is the only source; all other files are generated from it. A host name without a dot gets `.internal`, because the passkey library rejects single labels. A rollback restores binaries and configuration and keeps the current data; the rollback point moves only when the release changes, so running `setup.sh` again (certificate renewal) keeps it. Rejected: keeping several earlier states, which nobody asked for. A metadata backup recorded without an origin proof no longer postpones the next one, and none is written before the data key has its recovery envelope (both would otherwise leave only backups that cannot be imported).
@@ -185,3 +192,4 @@ Open owner decisions: where the manager runs, and approval of the visualization 
 
 - **From five servers on, one numbered line per group of connected servers** replaces a line per pair; up to four servers the map stays as drafted. Reason: eight servers on one network make 28 pairs, which nobody can follow.
 - **`GET /hosts` answers `withheld: true`** when servers exist and the caller may read none. Reason: an empty list read as "there are no servers"; the pages now name the missing role. It tells only that servers exist, not which or how many. Alternative: answer 403, which would break clients that expect the filtered list.
+- 2027-01-01: disconnecting a server keeps the "unverified" note on the server page, where the action moved from the host table. Reason: the marking decision of card E5A24127 covers the action, not the table.

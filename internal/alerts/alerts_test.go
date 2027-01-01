@@ -371,3 +371,24 @@ func TestNewestSampleIsVisibleImmediately(t *testing.T) {
 		t.Fatalf("a sample between step boundaries must be evaluated at once: %v", kinds(ev))
 	}
 }
+
+func TestNotExpectedRuleIsUnknownWithoutNotification(t *testing.T) {
+	r := Rule{ID: "r", Summary: "x", Selector: "m", Cmp: Above, Severity: notify.SeverityWarning, For: 30 * time.Second}
+	e := newEnv(t, []Rule{r}, nil)
+	expected := false
+	e.ev.cfg.Expected = func(Rule) bool { return expected }
+	e.eval()
+	e.advance(time.Hour)
+	if ev := e.eval(); len(ev) != 0 || state(t, e, "r") != StateUnknown {
+		t.Fatalf("%v %s", kinds(ev), state(t, e, "r"))
+	}
+	// Once data could arrive, the missing data is reported after For.
+	expected = true
+	if ev := e.eval(); len(ev) != 0 {
+		t.Fatalf("too early: %v", kinds(ev))
+	}
+	e.advance(time.Minute)
+	if ev := e.eval(); len(ev) != 1 || ev[0].Kind != KindUnknown {
+		t.Fatalf("%v", kinds(ev))
+	}
+}

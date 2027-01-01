@@ -412,9 +412,11 @@ func TestNotificationSettingsSealSecretsAndTestDelivery(t *testing.T) {
 	ctx := context.Background()
 	var mu sync.Mutex
 	var got []http.Header
+	var bodies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
+		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
+		bodies = append(bodies, string(body))
 		got = append(got, r.Header.Clone())
 		mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
@@ -452,7 +454,7 @@ func TestNotificationSettingsSealSecretsAndTestDelivery(t *testing.T) {
 	if view, err = ss.SetNotificationSettings(ctx, adminSubject, in); err != nil || !view.Webhook.SecretSet || view.MinSeverity != "error" {
 		t.Fatalf("%+v %v", view, err)
 	}
-	res, err := ss.TestNotification(ctx, adminSubject, "webhook")
+	res, err := ss.TestNotification(ctx, adminSubject, "webhook", "")
 	if err != nil || !res.Delivered {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -461,7 +463,17 @@ func TestNotificationSettingsSealSecretsAndTestDelivery(t *testing.T) {
 		t.Fatalf("webhook not signed: %v", got)
 	}
 	mu.Unlock()
-	if _, err := ss.TestNotification(ctx, adminSubject, "email"); !errors.Is(err, api.ErrSettingsIncomplete) {
+	// The test message is written in the language of the person who asks for it.
+	if _, err := ss.TestNotification(ctx, adminSubject, "webhook", "de"); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	if len(bodies) != 2 || !strings.Contains(bodies[0], "Test notification from the DB cluster manager") ||
+		!strings.Contains(bodies[1], "Testbenachrichtigung vom DB Cluster Manager") {
+		t.Fatalf("language of the test message: %v", bodies)
+	}
+	mu.Unlock()
+	if _, err := ss.TestNotification(ctx, adminSubject, "email", ""); !errors.Is(err, api.ErrSettingsIncomplete) {
 		t.Fatalf("email not enabled: %v", err)
 	}
 	// Enabling email without an SMTP address is invalid.

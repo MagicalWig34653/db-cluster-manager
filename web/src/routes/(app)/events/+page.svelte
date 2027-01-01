@@ -48,7 +48,7 @@
 							{#if e.swarm}<span class="font-mono text-muted-foreground">{e.swarm}</span>{/if}
 							{#if !e.cluster && !e.swarm}<span class="text-muted-foreground">{t('managerLevel')}</span>{/if}
 						</Table.Cell>
-						<Table.Cell class="whitespace-normal">{plainKinds(managerText(e.message, t), t)}</Table.Cell>
+						<Table.Cell class="min-w-48 whitespace-normal">{plainKinds(managerText(e.message, t), t)}</Table.Cell>
 					</Table.Row>
 				{/each}
 			</Table.Body>

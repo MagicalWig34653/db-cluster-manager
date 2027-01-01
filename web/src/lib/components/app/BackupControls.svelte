@@ -8,6 +8,7 @@
 	import { Label } from '../ui/label/index.js';
 	import { checkClass, selectClass } from './fieldClass';
 	import ApiGate from './ApiGate.svelte';
+	import Unverified from './Unverified.svelte';
 	import ScheduleField from './ScheduleField.svelte';
 	import TimezoneSelect from './TimezoneSelect.svelte';
 	import { presetOf, scheduleText } from '../../schedule';
@@ -140,6 +141,7 @@
 				</select>
 			</div>
 			{#if form.method === 'logical'}
+				<Unverified panel />
 				<div class="space-y-1.5">
 					<Label for="bp-dbs-{cluster}">{t('policyDatabases')}</Label>
 					<Input id="bp-dbs-{cluster}" class="font-mono" bind:value={form.databases} autocomplete="off" aria-invalid={invalid.includes('databases')} aria-describedby="bp-dbs-hint-{cluster}" placeholder={t('exampleDatabases')} />

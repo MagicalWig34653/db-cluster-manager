@@ -3,7 +3,7 @@
 	import { api, asApiError, minSeverities, type ApiError, type NotificationChannel, type NotificationSettings } from '../../../../lib/api';
 	import { buildNotify, isMinSeverity, notifyFormOf, validateNotify, type NotifyError, type NotifyForm } from '../../../../lib/lifecycle';
 	import { load } from '../../../../lib/load.svelte';
-	import { t } from '../../../../lib/locale.svelte';
+	import { locale, t } from '../../../../lib/locale.svelte';
 	import type { MessageKey } from '../../../../lib/i18n';
 	import { checkClass, selectClass } from '../../../../lib/components/app/fieldClass';
 	import * as Card from '../../../../lib/components/ui/card/index.js';
@@ -66,7 +66,7 @@
 		tested = undefined;
 		testError = undefined;
 		try {
-			tested = { channel, delivered: (await api.testNotification(channel)).delivered };
+			tested = { channel, delivered: (await api.testNotification(channel, locale.value)).delivered };
 		} catch (err) {
 			testError = asApiError(err);
 		} finally {

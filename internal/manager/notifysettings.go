@@ -182,7 +182,7 @@ func (s *SettingsService) set(actor authz.Subject, in api.NotificationSettingsIn
 
 // TestNotification implements api.Settings. It needs the settings operate
 // permission (audited). The delivery outcome carries no error text.
-func (s *SettingsService) TestNotification(ctx context.Context, actor authz.Subject, channel string) (api.NotificationTest, error) {
+func (s *SettingsService) TestNotification(ctx context.Context, actor authz.Subject, channel, language string) (api.NotificationTest, error) {
 	if l := s.Svc.Current(); l == nil || !l.Valid() {
 		return api.NotificationTest{}, MapCommandError(ErrNotLeader)
 	}
@@ -216,8 +216,12 @@ func (s *SettingsService) TestNotification(ctx context.Context, actor authz.Subj
 		s.Svc.log.Warn("manager: test notification channel not built", "channel", channel, "err", err)
 		return api.NotificationTest{Channel: channel}, nil
 	}
+	message := "Test notification from the DB cluster manager (requested by " + actor.ID + ")"
+	if language == "de" {
+		message = "Testbenachrichtigung vom DB Cluster Manager (angefordert von " + actor.ID + ")"
+	}
 	e := notify.Event{ID: newID("test"), Time: s.Svc.cfg.Now(), Severity: notify.SeverityInfo, Kind: notify.KindPrefix + "test",
-		Resource: "manager", Message: "Test notification from the DB cluster manager (requested by " + actor.ID + ")"}
+		Resource: "manager", Message: message}
 	if err := ch.Send(ctx, e); err != nil {
 		s.Svc.log.Warn("manager: test notification not delivered", "channel", channel, "err", err)
 		return api.NotificationTest{Channel: channel}, nil

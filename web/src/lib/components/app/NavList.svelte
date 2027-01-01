@@ -18,35 +18,34 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Settings from '@lucide/svelte/icons/settings';
 	import BatteryCharging from '@lucide/svelte/icons/battery-charging';
-	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
 	import type { MessageKey } from '../../i18n';
 
 	/** `module` names the optional module (internal/modules) the page belongs to. */
-	export const navItems: { href: string; label: MessageKey; icon: typeof Settings; available: boolean; module?: string }[] = [
-		{ href: '/', label: 'navOverview', icon: LayoutDashboard, available: true },
-		{ href: '/kubernetes', label: 'kubeTitle', icon: Boxes, available: true, module: 'kubernetes' },
-		{ href: '/bootstrap', label: 'navBootstrap', icon: Server, available: true, module: 'bootstrap' },
-		{ href: '/provision', label: 'provisionTitle', icon: Server, available: true, module: 'provisioning' },
-		{ href: '/swarms', label: 'navSwarms', icon: Boxes, available: true },
-		{ href: '/clusters', label: 'navClusters', icon: Database, available: true },
-		{ href: '/hosts', label: 'navHosts', icon: Server, available: true },
-		{ href: '/patch', label: 'navPatch', icon: PackageCheck, available: true, module: 'patch' },
-		{ href: '/image-updates', label: 'navImageUpdates', icon: RefreshCw, available: true, module: 'image-update' },
-		{ href: '/ups', label: 'navUps', icon: BatteryCharging, available: true },
-		{ href: '/engine-updates', label: 'engineTitle', icon: Server, available: true },
-		{ href: '/databases', label: 'navDatabases', icon: HardDrive, available: true },
-		{ href: '/services', label: 'navServices', icon: Layers, available: true },
-		{ href: '/images', label: 'navImages', icon: Hammer, available: true, module: 'image-build' },
-		{ href: '/image-composer', label: 'navComposer', icon: Blocks, available: true, module: 'image-composer' },
-		{ href: '/vulnerabilities', label: 'navVulnerabilities', icon: ShieldAlert, available: true, module: 'vuln' },
-		{ href: '/registries', label: 'navRegistries', icon: PackageOpen, available: true },
-		{ href: '/backups', label: 'navBackups', icon: Archive, available: true },
-		{ href: '/host-backups', label: 'navHostBackups', icon: Archive, available: true, module: 'host-backups' },
-		{ href: '/dashboards', label: 'navDashboards', icon: ChartColumn, available: true },
-		{ href: '/operations', label: 'navOperations', icon: ListChecks, available: true },
-		{ href: '/events', label: 'navEvents', icon: Activity, available: true },
-		{ href: '/notifications', label: 'navNotifications', icon: Bell, available: true },
-		{ href: '/settings', label: 'navSettings', icon: Settings, available: true }
+	export const navItems: { href: string; label: MessageKey; icon: typeof Settings; module?: string }[] = [
+		{ href: '/', label: 'navOverview', icon: LayoutDashboard },
+		{ href: '/kubernetes', label: 'kubeTitle', icon: Boxes, module: 'kubernetes' },
+		{ href: '/bootstrap', label: 'navBootstrap', icon: Server, module: 'bootstrap' },
+		{ href: '/provision', label: 'provisionTitle', icon: Server, module: 'provisioning' },
+		{ href: '/swarms', label: 'navSwarms', icon: Boxes },
+		{ href: '/clusters', label: 'navClusters', icon: Database },
+		{ href: '/hosts', label: 'navHosts', icon: Server },
+		{ href: '/patch', label: 'navPatch', icon: PackageCheck, module: 'patch' },
+		{ href: '/image-updates', label: 'navImageUpdates', icon: RefreshCw, module: 'image-update' },
+		{ href: '/ups', label: 'navUps', icon: BatteryCharging },
+		{ href: '/engine-updates', label: 'engineTitle', icon: Server },
+		{ href: '/databases', label: 'navDatabases', icon: HardDrive },
+		{ href: '/services', label: 'navServices', icon: Layers },
+		{ href: '/images', label: 'navImages', icon: Hammer, module: 'image-build' },
+		{ href: '/image-composer', label: 'navComposer', icon: Blocks, module: 'image-composer' },
+		{ href: '/vulnerabilities', label: 'navVulnerabilities', icon: ShieldAlert, module: 'vuln' },
+		{ href: '/registries', label: 'navRegistries', icon: PackageOpen },
+		{ href: '/backups', label: 'navBackups', icon: Archive },
+		{ href: '/host-backups', label: 'navHostBackups', icon: Archive, module: 'host-backups' },
+		{ href: '/dashboards', label: 'navDashboards', icon: ChartColumn },
+		{ href: '/operations', label: 'navOperations', icon: ListChecks },
+		{ href: '/events', label: 'navEvents', icon: Activity },
+		{ href: '/notifications', label: 'navNotifications', icon: Bell },
+		{ href: '/settings', label: 'navSettings', icon: Settings }
 	];
 
 	export function isCurrent(href: string, pathname: string) {
@@ -59,6 +58,7 @@
 	import { t } from '../../locale.svelte';
 	import { cn } from '../../utils';
 	import { modules } from '../../modules.svelte';
+	import { isProven } from '../../verification';
 
 	let { onnavigate }: { onnavigate?: () => void } = $props();
 </script>
@@ -78,12 +78,9 @@
 					)}
 				>
 					<item.icon class={cn('size-4 shrink-0', current && 'text-primary')} aria-hidden="true" />
-					<span class="flex-1">{t(item.label)}</span>
-					{#if !item.available}
-						<span title={t('notAvailableTitle')}>
-							<CircleDashed class="size-3.5 text-muted-foreground" aria-hidden="true" />
-							<span class="sr-only">({t('notAvailableTitle')})</span>
-						</span>
+					<span class="min-w-0 flex-1 break-words hyphens-auto">{t(item.label)}</span>
+					{#if !isProven(item.href)}
+						<span class="shrink-0 rounded border px-1 text-[0.6875rem] leading-4 font-normal text-muted-foreground" data-testid="unverified-mark">{t('unverifiedMark')}</span>
 					{/if}
 				</a>
 			</li>

@@ -210,7 +210,7 @@ func (f *fakeSettings) SetNotificationSettings(_ context.Context, a authz.Subjec
 	return f.cur, nil
 }
 
-func (f *fakeSettings) TestNotification(_ context.Context, a authz.Subject, ch string) (NotificationTest, error) {
+func (f *fakeSettings) TestNotification(_ context.Context, a authz.Subject, ch, _ string) (NotificationTest, error) {
 	if err := f.record(a, "test %s", ch); err != nil {
 		return NotificationTest{}, err
 	}

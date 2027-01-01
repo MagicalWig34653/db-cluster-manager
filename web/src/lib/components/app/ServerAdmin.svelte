@@ -14,6 +14,7 @@
 	import Help from './Help.svelte';
 	import HostRuntimes from './HostRuntimes.svelte';
 	import MaintenancePanel from './MaintenancePanel.svelte';
+	import Unverified from './Unverified.svelte';
 
 	// Everything that changes what the manager may do on one server.
 	let { host, onchange }: { host: Host; onchange: () => void } = $props();
@@ -59,6 +60,7 @@
 	<Alert.Root variant="destructive" class="mt-3">
 		<Alert.Description class="space-y-2">
 			<p>{t('revokeConfirm', { host: serverName(host) })}</p>
+			<Unverified panel />
 			<div class="flex flex-wrap gap-2">
 				<Button variant="destructive" disabled={busy} onclick={() => act('revoke')}>{t('srvDisconnectYes')}</Button>
 				<Button variant="ghost" onclick={() => (confirming = false)}>{t('cancel')}</Button>

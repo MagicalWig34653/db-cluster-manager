@@ -32,7 +32,11 @@ type Config struct {
 	Now           func() time.Time
 	// Subject names an instance in messages of rules with Resolved set
 	// (default: its "name" or "ups" label).
-	Subject      func(labels map[string]string) string
+	Subject func(labels map[string]string) string
+	// Expected reports whether anything could deliver data for a rule at the
+	// moment (default: always). While it cannot and no series ever existed, the
+	// rule stays unknown without a notification.
+	Expected     func(Rule) bool
 	MaxInstances int           // per evaluator, default 10000; excess is dropped and reported
 	ForgetAfter  time.Duration // drop vanished instances after this (default 24h)
 }
@@ -190,6 +194,10 @@ func (e *Evaluator) evalRule(ctx context.Context, r Rule, now time.Time) ([]noti
 			e.state[sk] = st
 		}
 		st.seen = now
+		if o.key == noSeries && e.cfg.Expected != nil && !e.cfg.Expected(r) {
+			st.unknownFrom, st.unkNotified = now, false
+			continue
+		}
 		if ev := e.step(r, st, o, now); ev != nil {
 			events = append(events, *ev)
 		}

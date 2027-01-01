@@ -80,7 +80,8 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
           node e2e-install/browser.mjs "$url" ../dist/token ../dist/pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: failure()
+        continue-on-error: true
         with:
           name: install-smoke-${{ matrix.arch }}
           path: |
@@ -88,3 +89,4 @@ jobs:
             dist/smoke-${{ matrix.arch }}.log
             dist/setup.log
           if-no-files-found: warn
+          retention-days: 3

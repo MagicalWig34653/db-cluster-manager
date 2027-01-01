@@ -109,15 +109,16 @@ jobs:
       - name: Test the server pages against real agents
         if: matrix.arch == 'amd64'
         run: tests/servers/run.sh sh -c 'cd web && npx playwright test -c playwright.real.config.ts servers'
-      # Screenshots of the browser tests (invented data), for review.
+      # Screenshots of the browser tests (invented data), to debug a red run.
       - name: Keep browser test screenshots
-        if: matrix.arch == 'amd64' && !cancelled()
+        if: matrix.arch == 'amd64' && failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: review-pictures
           path: web/e2e-results/shots
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       # OCI outputs retain attestations without registry access or a push.
       - name: Build manager and agent image

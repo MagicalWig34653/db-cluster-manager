@@ -7,6 +7,8 @@
 	import * as Alert from '../../lib/components/ui/alert/index.js';
 	import LanguageSwitch from '../../lib/components/app/LanguageSwitch.svelte';
 	import Loading from '../../lib/components/app/Loading.svelte';
+	import Unverified from '../../lib/components/app/Unverified.svelte';
+	import { isProven } from '../../lib/verification';
 	import ErrorNotice from '../../lib/components/app/ErrorNotice.svelte';
 
 	let { children } = $props();
@@ -47,6 +49,7 @@
 				</Alert.Description>
 			</Alert.Root>
 		{:else}
+			{#if !isProven(page.url.pathname)}<Unverified />{/if}
 			{@render children()}
 		{/if}
 	</main>

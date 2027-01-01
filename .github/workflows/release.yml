@@ -55,6 +55,7 @@ jobs:
           path: internal/webui/assets
           include-hidden-files: true
           if-no-files-found: error
+          retention-days: 3
 
   binaries:
     needs: web
@@ -111,6 +112,7 @@ jobs:
             dist/*.tar.gz
             dist/*.bom.json
           if-no-files-found: error
+          retention-days: 3
 
   release:
     needs: [binaries, image]
