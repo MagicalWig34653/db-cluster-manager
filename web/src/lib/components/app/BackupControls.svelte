@@ -16,7 +16,9 @@
 
 	// Start a backup now and edit the schedule of one cluster. The manager
 	// validates the schedule and enforces permissions again.
-	let { cluster, name, summary, onchange }: { cluster: string; name: string; summary?: BackupSummary; onchange: () => void } = $props();
+	// `loaded` is false while the stored policy is unknown: editing then would
+	// start from defaults and saving would replace the real schedule.
+	let { cluster, name, summary, loaded, onchange }: { cluster: string; name: string; summary?: BackupSummary; loaded: boolean; onchange: () => void } = $props();
 
 	let starting = $state(false);
 	let startError = $state<ApiError | undefined>();
@@ -93,7 +95,7 @@
 	<div class="flex flex-wrap gap-2">
 		<Button size="sm" variant="outline" disabled={starting} onclick={start}>{t('backupStart')}</Button>
 		<Button size="sm" variant="outline" disabled={archiving} onclick={archive} aria-describedby="bp-arch-hint-{cluster}">{t('binlogArchive')}</Button>
-		{#if !editing}<Button size="sm" variant="outline" onclick={edit}>{t('policyEdit')}</Button>{/if}
+		{#if !editing}<Button size="sm" variant="outline" disabled={!loaded} onclick={edit}>{t('policyEdit')}</Button>{/if}
 	</div>
 	<p class="text-xs text-muted-foreground">{t('backupStartHint')}</p>
 	<p id="bp-arch-hint-{cluster}" class="text-xs text-muted-foreground">{t('binlogArchiveHint')}</p>

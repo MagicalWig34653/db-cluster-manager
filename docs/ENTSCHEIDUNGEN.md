@@ -15,6 +15,12 @@ Built after the owner approved the visualization draft on 2026-12-28 (question D
 - **No MCP tools here**; read-only server list and detail for assistants belong to card K4.
 - **The agent service switches the image health check off.** It runs the product image, whose check probes a manager, so Swarm replaced every agent about every 45 s (found while testing these pages). Rejected: a health check for the agent, which needs a listener or a state file it does not have. Existing services are not changed by "Deploy agents"; the fix for them is in the troubleshooting guide.
 
+## Dead ends in the web UI (2027-01-02)
+
+- **A failed operation offers "Abort operation".** The manager keeps its locks until it is aborted, so the next operation was refused and only the CLI could end it. An operation whose locks are already released can be aborted too; that only closes the record.
+- **A refused recovery request can be repeated** without reloading the page; the button disappears only once a plan exists.
+- **A backup schedule can be edited only after the stored one was loaded.** Rejected: an editable form with defaults, because saving it replaces the real schedule.
+
 ## Unverified pages and alerts without data (2026-12-28, card E5A24127)
 
 - Unfinished pages are marked "unverified", not hidden. Reason: they work against fakes and can be tried; hiding them would also hide them from the person who has to check them. The list of proven pages is the only source (`web/src/lib/verification.ts`), so whatever is not listed is marked.

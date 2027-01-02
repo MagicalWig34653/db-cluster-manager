@@ -270,7 +270,7 @@
 						</div>
 					{/if}
 					<Alert.Root><Alert.Description>{t('approvalRequired')}</Alert.Description></Alert.Root>
-					{#if canRequestRecovery(d) && !outagePlan}
+					{#if canRequestRecovery(d) && outagePlan?.status !== 'ok'}
 						<div class="space-y-2 rounded-md border p-3">
 							<p class="text-xs text-muted-foreground">{t('outageRequestHint')}</p>
 							<Button disabled={planning} onclick={() => requestRecovery(d.candidate ?? '')}>{t('outageRequest', { candidate: d.candidate ?? '' })}</Button>

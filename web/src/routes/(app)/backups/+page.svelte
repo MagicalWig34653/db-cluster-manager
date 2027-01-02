@@ -177,7 +177,7 @@
 			<Card.Header><Card.Title><h2>{t('backupManage')}</h2></Card.Title></Card.Header>
 			<Card.Content class="grid gap-6 md:grid-cols-2">
 				{#each clusters.state.value as c (c.id)}
-					<BackupControls cluster={c.id} name={c.name} summary={summary(c.id)} onchange={backups.refresh} />
+					<BackupControls cluster={c.id} name={c.name} summary={summary(c.id)} loaded={backups.state.status === 'ok'} onchange={backups.refresh} />
 				{/each}
 			</Card.Content>
 		</Card.Root>

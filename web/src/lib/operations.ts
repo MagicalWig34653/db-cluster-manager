@@ -22,7 +22,8 @@ const finished = (op: Pick<Operation, 'state'>) => op.state === 'succeeded' || o
 export const canApprove = (op: Operation): boolean => approvalView(op).kind === 'required' && !finished(op);
 /** Paused operations report state "pending"; one that still waits for approval is resumed by the approval. */
 export const canResume = (op: Operation): boolean => op.state === 'pending' && approvalView(op).kind !== 'required';
-export const canAbort = (op: Operation): boolean => op.state === 'pending' || op.state === 'running';
+/** A failed operation keeps its locks on the manager until it is aborted, so it can still be ended. */
+export const canAbort = (op: Operation): boolean => op.state === 'pending' || op.state === 'running' || op.state === 'failed';
 
 /** Hosts an agent can be enrolled on or revoked from. */
 export const canEnroll = (h: Pick<Host, 'enrollment'>): boolean => h.enrollment !== 'enrolled';
