@@ -4,6 +4,10 @@ Updated: 2027-01-02.
 
 Start of a new session: read the summary below; lab rules are in [TESTING](TESTING.md), decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
 
+## CI does not test the same files twice (2027-01-02)
+
+`build.yml` skips the run on `main` when the pull request run of the same files was green (`scripts/green_tree.py`) and cancels superseded pull request runs; see [decisions](ENTSCHEIDUNGEN.md#ci-does-not-test-the-same-files-twice-2027-01-02). Limitation: not yet observed on a push to `main`.
+
 ## Dead ends in the web UI removed (2027-01-02; mock backend only)
 
 Failed operations offer "Abort operation", a refused recovery request can be repeated without reloading, and a backup schedule can be edited only after the stored one was loaded. Tests: `web/e2e/dead-ends.spec.ts` (five cases) and `web/src/lib/operations.test.ts`. Not run against a real manager. Still open: the operations list and the cluster page do not refresh on their own.

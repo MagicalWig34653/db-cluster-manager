@@ -12,7 +12,28 @@ on:
   workflow_call:
 permissions:
   contents: read
+# A newer commit cancels the run of its pull request. On main one run at a time and only the newest commit waits: a run
+# that started always finishes, and every run covers all files. Releases (workflow_call) and runs by hand stand alone.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Looks for the green pull request run of exactly these files; then main does not repeat it.
+  reuse:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: find
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/green_tree.py --unused govulncheck gosec --unless-changed go.sum web/package-lock.json
+
   govulncheck:
     if: github.event_name == 'workflow_dispatch' && inputs.security_checks
     runs-on: ubuntu-24.04
@@ -47,6 +68,9 @@ jobs:
 
   build:
     name: Native ${{ matrix.arch }}
+    needs: reuse
+    # !cancelled(): a skipped (pull request) or failed search must not skip the tests with it
+    if: ${{ !cancelled() && needs.reuse.outputs.run == '' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -82,6 +106,7 @@ jobs:
           make check
           python3 scripts/check_deploy.py
           python3 scripts/test_check_deploy.py
+          python3 -B scripts/test_green_tree.py
           scripts/test-release-step.sh
       - name: Test Go with race detector
         run: go test -race -count=1 -p 4 ./...

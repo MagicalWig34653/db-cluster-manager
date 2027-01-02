@@ -201,3 +201,8 @@ Open owner decisions: where the manager runs, and approval of the visualization 
 - **From five servers on, one numbered line per group of connected servers** replaces a line per pair; up to four servers the map stays as drafted. Reason: eight servers on one network make 28 pairs, which nobody can follow.
 - **`GET /hosts` answers `withheld: true`** when servers exist and the caller may read none. Reason: an empty list read as "there are no servers"; the pages now name the missing role. It tells only that servers exist, not which or how many. Alternative: answer 403, which would break clients that expect the filtered list.
 - 2027-01-01: disconnecting a server keeps the "unverified" note on the server page, where the action moved from the host table. Reason: the marking decision of card E5A24127 covers the action, not the table.
+
+## CI does not test the same files twice (2027-01-02)
+
+- A push to `main` first looks for the green pull request run of exactly the same files (`scripts/green_tree.py`). Found: the native builds do not start again. Anything unclear (the branch did not contain `main`, a job missing or red, a run older than 24 hours, changed dependencies, no answer from GitHub) gets a full run. Releases and runs by hand always run in full. Reason: runners are scarce, and all nine runs on `main` since 2026-12-28 repeated the pull request run. No test is removed.
+- A newer commit cancels the run of its pull request. On `main` one run at a time and only the newest commit waits; a run that started always finishes. Consequence: a replaced commit has no result of its own.

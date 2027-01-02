@@ -367,3 +367,7 @@ Done on a branch: unverified pages and actions marked, click-through of sign-in,
 ## K3 server map and server pages (2026-12-29, card 00CFF02C)
 
 Built and run against a real manager and agents, see [status](STATUS.md#server-map-and-server-pages-2026-12-29-lab-vms-and-ci-runner), PR #20, accepted by the owner. Next: MCP read access to servers is card K4.
+
+## Shorter CI (2027-01-02)
+
+Built, see [status](STATUS.md#ci-does-not-test-the-same-files-twice-2027-01-02). Next: a full run on the branch, then merge; afterwards check that the next push to `main` names the reused run.
