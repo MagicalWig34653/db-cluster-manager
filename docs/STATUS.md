@@ -1,8 +1,12 @@
 # Current status
 
-Updated: 2026-12-31.
+Updated: 2027-01-02.
 
 Start of a new session: read the summary below; lab rules are in [TESTING](TESTING.md), decisions in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md).
+
+## Dead ends in the web UI removed (2027-01-02; mock backend only)
+
+Failed operations offer "Abort operation", a refused recovery request can be repeated without reloading, and a backup schedule can be edited only after the stored one was loaded. Tests: `web/e2e/dead-ends.spec.ts` (five cases) and `web/src/lib/operations.test.ts`. Not run against a real manager. Still open: the operations list and the cluster page do not refresh on their own.
 
 ## Disturbance messages and image updates in everyday words (2026-12-31; mock backend and CI, no Swarm)
 
