@@ -24,6 +24,8 @@ describe('operation rules', () => {
 		expect(canAbort(op({ state: 'running' }))).toBe(true);
 		expect(canAbort(op({ state: 'succeeded' }))).toBe(false);
 		expect(canAbort(op({ state: 'unknown' }))).toBe(false);
+		// The manager keeps a failed operation's locks until it is aborted.
+		expect(canAbort(op({ state: 'failed' }))).toBe(true);
 	});
 	it('enrolls unmanaged hosts and revokes enrolled ones', () => {
 		expect(canEnroll(host({ enrollment: 'discovered' }))).toBe(true);
